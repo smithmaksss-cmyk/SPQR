@@ -116,18 +116,20 @@ export function WipePage({ st, isAdmin, open }) {
   </section>`;
 }
 
-const OPEN_STATS = 'Чтобы открыть: Steam → «Редактировать профиль» → «Приватность» → «Доступ к игровой информации»: «Открытый».';
+export const OPEN_STATS = 'Чтобы открыть: Steam → «Редактировать профиль» → «Приватность» → «Доступ к игровой информации»: «Открытый».';
 
-/* Полная статистика одного игрока за текущий вайп */
-export function PlayerStats({ st, p }) {
+/* Полная статистика одного игрока: за вайп и за всё время */
+export function PlayerStats({ st, p, quiet }) {
+  const [ever, setEver] = useState(false);
   const cur = currentWipe(st);
   const row = cur && (st.stats[cur.id] || []).find((r) => r.player_id === p.id);
-  if (!row) return p.stats_hidden ? html`<div class="servers"><h3>За этот вайп</h3><p class="muted">Steam не отдаёт статистику. ${OPEN_STATS}</p></div>` : null;
-  const g = gain(row);
+  if (!row) return p.stats_hidden && !quiet ? html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">Steam не отдаёт статистику. ${OPEN_STATS}</p></div>` : null;
+  const g = ever ? row.last : gain(row);
   const groups = STAT_GROUPS.map(([k, label, a, b]) => [k, label, [...a, ...b].filter(([, key]) => statOf(g, key) > 0)]).filter(([, , l]) => l.length);
   const other = otherStats(g);
-  return html`<div class="player-stats"><h3>За этот вайп</h3>
-    ${!groups.length && !other.length && html`<p class="muted">Пока без изменений с ${fmtDate(row.since)}.</p>`}
+  return html`<div class="player-stats"><div class="stats-head"><h3>Статистика Rust</h3>
+      <div class="segments" role="group" aria-label="Период"><button type="button" aria-pressed=${!ever} onClick=${() => setEver(false)}>За этот вайп</button><button type="button" aria-pressed=${ever} onClick=${() => setEver(true)}>За всё время</button></div></div>
+    ${!groups.length && !other.length && html`<p class="muted">Счёт начат ${fmtDate(row.since)}, с тех пор изменений нет.</p>`}
     <div class="stat-cols">${groups.map(([k, label, list]) => html`<section key=${k}><h4>${label}</h4><dl>${list.map(([name, key]) => html`<div key=${key}><dt>${name}</dt><dd>${show(key, statOf(g, key))}</dd></div>`)}</dl></section>`)}</div>
     ${other.length > 0 && html`<details><summary>Остальные счётчики Steam (${other.length})</summary><dl class="stat-other">${other.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${whole(v)}</dd></div>`)}</dl></details>`}
   </div>`;

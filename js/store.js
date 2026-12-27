@@ -253,6 +253,14 @@ export class LiveStore extends Base {
     await this.enter(true);
     await this.loadMine();
   }
+  // Обновить свои данные Steam прямо сейчас. Возвращает, открыта ли статистика Rust
+  async refreshMe() {
+    const data = await this.steam({ action: 'me' });
+    if (data.no_key) throw new AppError('Ключ Steam ещё не подключён.');
+    if (data.skipped) throw new AppError('Данные обновлялись только что. Подожди 20 секунд.');
+    await Promise.all([this.loadMine(), ...(this.state.phase === 'ready' ? [this.load('players'), this.loadStats()] : [])]);
+    return data.stats;
+  }
   async loadMine() {
     const { data, error } = await this.db.rpc('my_profile');
     if (error) throw explain(error);

@@ -7,6 +7,7 @@ const STEAM = "https://api.steampowered.com";
 const FULL_SYNC_SECONDS = 110;
 const HOURS_PER_RUN = 30;
 const HOURS_FRESH_MS = 6 * 3_600_000;
+const ME_PAUSE_MS = 20_000;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -34,17 +35,20 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, secretKey, {
 
 class SteamError extends Error {}
 
-async function steam(path: string, params: Record<string, string>) {
+async function ask(path: string, params: Record<string, string>) {
   const url = new URL(STEAM + path);
   url.searchParams.set("key", Deno.env.get("STEAM_API_KEY")!.trim());
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  let res: Response;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    return await fetch(url, { signal: AbortSignal.timeout(10_000) });
   } catch {
     // Текст исходной ошибки не показываем: в нём может быть адрес с ключом
     throw new SteamError("Steam не отвечает");
   }
+}
+
+async function steam(path: string, params: Record<string, string>) {
+  const res = await ask(path, params);
   if (res.status === 401 || res.status === 403) throw new SteamError("Steam не принял ключ");
   if (res.status === 429) throw new SteamError("Steam просит подождать: слишком много запросов");
   if (!res.ok) throw new SteamError(`Steam ответил ошибкой ${res.status}`);
@@ -121,6 +125,26 @@ async function syncProfiles(ids: string[]) {
 
 const tenth = (minutes: number) => Math.round(minutes / 6) / 10;
 
+async function hoursOf(steam_id: string) {
+  const r = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steam_id, include_played_free_games: "1" });
+  const patch: Record<string, unknown> = { hours_synced_at: new Date().toISOString() };
+  const games: any[] | undefined = r?.response?.games;
+  if (games?.length) {
+    const total = games.reduce((n, g) => n + (g.playtime_forever ?? 0), 0);
+    // Нули при открытом списке игр значат, что время скрыто настройками приватности
+    if (total > 0) {
+      const rust = games.find((g) => g.appid === RUST_APP_ID);
+      patch.steam_hours = Math.round(total / 60);
+      patch.steam_hours_2w = tenth(games.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0));
+      if (rust) {
+        patch.rust_hours = Math.round(rust.playtime_forever / 60);
+        patch.rust_hours_2w = tenth(rust.playtime_2weeks ?? 0);
+      }
+    }
+  }
+  await db.from("players").update(patch).eq("steam_id", steam_id);
+}
+
 // Часы запрашиваются по одному игроку, поэтому раз в 6 часов и небольшими порциями
 async function syncHours(ids: string[] | null) {
   const old = new Date(Date.now() - HOURS_FRESH_MS).toISOString();
@@ -131,27 +155,33 @@ async function syncHours(ids: string[] | null) {
   if (ids) q = q.in("steam_id", ids.slice(0, 100));
   const { data, error } = await q;
   if (error) throw error;
-  for (const part of chunks(data ?? [], 5)) {
-    await Promise.all(part.map(async ({ steam_id }) => {
-      const r = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steam_id, include_played_free_games: "1" });
-      const patch: Record<string, unknown> = { hours_synced_at: new Date().toISOString() };
-      const games: any[] | undefined = r?.response?.games;
-      if (games?.length) {
-        const total = games.reduce((n, g) => n + (g.playtime_forever ?? 0), 0);
-        // Нули при открытом списке игр значат, что время скрыто настройками приватности
-        if (total > 0) {
-          const rust = games.find((g) => g.appid === RUST_APP_ID);
-          patch.steam_hours = Math.round(total / 60);
-          patch.steam_hours_2w = tenth(games.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0));
-          if (rust) {
-            patch.rust_hours = Math.round(rust.playtime_forever / 60);
-            patch.rust_hours_2w = tenth(rust.playtime_2weeks ?? 0);
-          }
-        }
-      }
-      await db.from("players").update(patch).eq("steam_id", steam_id);
-    }));
+  for (const part of chunks(data ?? [], 5)) await Promise.all(part.map(({ steam_id }) => hoursOf(steam_id)));
+}
+
+// Кнопка «Обновить» в личном профиле: только свой Steam, привязанный к этому входу
+async function syncMe(steamId: string) {
+  const { data: p, error } = await db.from("players").select("side, hours_synced_at").eq("steam_id", steamId).maybeSingle();
+  if (error) throw error;
+  if (!p) return reply({ error: "Твоего Steam нет в базе" }, 404);
+  if (p.hours_synced_at && Date.now() - Date.parse(p.hours_synced_at) < ME_PAUSE_MS) return reply({ skipped: true });
+  await Promise.all([syncProfiles([steamId]), hoursOf(steamId)]);
+  if (p.side !== "clan") return reply({ stats: "guest" });
+
+  const res = await ask("/ISteamUserStats/GetUserStatsForGame/v2/", { appid: String(RUST_APP_ID), steamid: steamId });
+  let stats: Record<string, number> | null = null;
+  if (res.ok) {
+    const list = (await res.json())?.playerstats?.stats;
+    if (Array.isArray(list) && list.length) {
+      stats = {};
+      for (const s of list) if (typeof s.name === "string" && Number.isFinite(s.value)) stats[s.name] = s.value;
+    }
+  } else if (res.status !== 403 && res.status !== 400) {
+    // 403 и пустой 400 значат, что игровая информация закрыта. Остальное: временный сбой
+    return reply({ stats: "error" });
   }
+  const { error: failed } = await db.rpc("stats_apply", { rows: [{ steam_id: steamId, stats }] });
+  if (failed) throw failed;
+  return reply({ stats: stats ? "open" : "hidden" });
 }
 
 Deno.serve(async (req) => {
@@ -163,17 +193,21 @@ Deno.serve(async (req) => {
   if (!token) return reply({ error: "Нужно войти" }, 401);
   const { data: auth } = await db.auth.getUser(token);
   if (!auth?.user) return reply({ error: "Нужно войти" }, 401);
-  const { data: profile } = await db.from("profiles").select("access").eq("id", auth.user.id).maybeSingle();
+  const { data: profile } = await db.from("profiles").select("access, steam_id").eq("id", auth.user.id).maybeSingle();
   const access = profile?.access;
   const isAdmin = access === "admin" || access === "owner";
-  if (!isAdmin && access !== "viewer") return reply({ error: "Нет доступа" }, 403);
-
-  if (!Deno.env.get("STEAM_API_KEY")?.trim()) return reply({ no_key: true });
 
   let body: any;
   try { body = await req.json(); } catch { return reply({ error: "Неверный запрос" }, 400); }
 
+  const forMe = body?.action === "me";
+  if (!isAdmin && access !== "viewer" && !forMe) return reply({ error: "Нет доступа" }, 403);
+  if (forMe && !profile?.steam_id) return reply({ error: "Сначала привяжи Steam" }, 400);
+  if (!Deno.env.get("STEAM_API_KEY")?.trim()) return reply({ no_key: true });
+
   try {
+    if (forMe) return await syncMe(profile!.steam_id);
+
     if (body?.action === "resolve") {
       if (!isAdmin) return reply({ error: "Нет доступа" }, 403);
       const names = (Array.isArray(body.names) ? body.names : [])

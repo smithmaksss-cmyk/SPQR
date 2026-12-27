@@ -1,9 +1,18 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Avatar, Rank, Status, hours, copy } from './ui.js';
-import { PlayerStats } from './wipe.js';
-import { playerName, playerAvatar, fmtDay } from './logic.js';
+import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
+import { PlayerStats, OPEN_STATS } from './wipe.js';
+import { playerName, playerAvatar, fmtDay, ago } from './logic.js';
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
+
+async function refresh() {
+  try {
+    const stats = await store.refreshMe();
+    if (stats === 'hidden') toast('Часы и статус обновлены, но статистика Rust закрыта в настройках Steam.', { error: true });
+    else if (stats === 'error') toast('Часы и статус обновлены, а статистику Steam сейчас не отдал. Попробуй позже.', { error: true });
+    else toast('Данные Steam обновлены');
+  } catch (e) { fail(e); }
+}
 
 export function MePage({ st, waiting }) {
   useEffect(() => { store.loadMine().catch(() => {}); }, []);
@@ -14,7 +23,10 @@ export function MePage({ st, waiting }) {
   return html`<section class="me-page">
     ${waiting && html`<p class="notice">Заявка в клан отправлена. База откроется сама, когда админ её одобрит или ты получишь роль клана в Discord.</p>`}
     <header class="me-head"><${Avatar} src=${(p && playerAvatar(p)) || m?.avatar_url || me?.avatar_url} name=${name} />
-      <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div></header>
+      <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
+      ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>
+        ${p.synced_at && html`<span class="muted">Обновлено ${ago(p.synced_at)}</span>`}</div>`}</header>
+    ${!waiting && p?.stats_hidden && html`<p class="notice">Статистика Rust закрыта. ${OPEN_STATS} Потом нажми «Обновить данные Steam».</p>`}
     <div class="me-cols">
       <section><h2>Steam</h2>
         ${p ? html`<dl class="facts">
@@ -39,6 +51,6 @@ export function MePage({ st, waiting }) {
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}
     </div>
-    ${!waiting && p && html`<${PlayerStats} st=${st} p=${p} />`}
+    ${!waiting && p && html`<${PlayerStats} st=${st} p=${p} quiet />`}
   </section>`;
 }

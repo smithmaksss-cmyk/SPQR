@@ -111,6 +111,11 @@ export class DemoStore extends Base {
     this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
     if (p) await this.removePlayer(p.id);
   }
+  async refreshMe() {
+    const now = new Date().toISOString();
+    this.set({ mine: { ...this.state.mine, player: { ...this.state.mine.player, synced_at: now, stats_at: now } } });
+    return 'open';
+  }
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];

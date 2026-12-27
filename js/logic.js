@@ -140,8 +140,8 @@ export const STAT_GROUPS = [
     ['Самоубийства', 'death_suicide'], ['Погиб сам от себя', 'death_selfinflicted'], ['Разбился', 'death_fall']]],
   ['res', 'Добыча', [
     ['Дерево', 'harvested_wood|harvest.wood'], ['Камень', 'harvested_stones|harvest.stones'], ['Металл', 'acquired_metal.ore|harvest.metal_ore'],
-    ['Сера', 'harvest.sulfur_ore'], ['Скрап', 'acquired_scrap'], ['Ткань', 'harvested_cloth|harvest.cloth']], [
-    ['Кожа', 'harvested_leather'], ['Топливо', 'acquired_lowgradefuel'], ['Жир', 'harvest.fat_animal'], ['Кости', 'harvest.bone_fragments'],
+    ['Скрап', 'acquired_scrap'], ['Топливо', 'acquired_lowgradefuel'], ['Ткань', 'harvested_cloth|harvest.cloth']], [
+    ['Кожа', 'harvested_leather'], ['Сера', 'harvest.sulfur_ore'], ['Жир', 'harvest.fat_animal'], ['Кости', 'harvest.bone_fragments'],
     ['Разбил бочек', 'destroyed_barrels'], ['Ударов по руде', 'ORE_HIT'], ['Ударов по деревьям', 'TREE_HIT']]],
   ['build', 'Стройка', [
     ['Поставил блоков', 'placed_blocks'], ['Улучшил блоков', 'upgraded_blocks'], ['Провода', 'wires_connected'], ['Трубы', 'pipes_connected'],
