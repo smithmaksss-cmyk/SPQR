@@ -54,7 +54,42 @@ export function matchPlayer(p, query) {
   const asSteam = parseSteam(query);
   if (asSteam?.id) return p.steam_id === asSteam.id;
   return norm(p.nickname).includes(q) || norm(p.alias).includes(q) || norm(p.discord_nick).includes(q) || p.steam_id.includes(q)
-    || (p.discord_id || '').includes(q);
+    || (p.discord_id || '').includes(q) || norm(p.enemy_clan).includes(q);
+}
+
+export function parseBattlemetrics(raw) {
+  const t = raw.trim();
+  if (!t) return { id: null };
+  const m = t.match(/^(?:https?:\/\/)?(?:www\.)?battlemetrics\.com\/(?:rcon\/)?players\/(\d{1,15})(?:[/?#].*)?$/i) || t.match(/^(\d{1,15})$/);
+  return m ? { id: m[1] } : { bad: true };
+}
+
+export function parseChannel(raw) {
+  const m = raw.trim().match(/^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/(@[^/\s?#]+|channel\/UC[\w-]{22})(?:[/?#].*)?$/i);
+  if (m) return `https://www.youtube.com/${m[1]}`;
+  return /^@[^/\s?#]+$/.test(raw.trim()) ? `https://www.youtube.com/${raw.trim()}` : null;
+}
+
+export function ago(d) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(d)) / 60_000));
+  if (min < 2) return 'только что';
+  if (min < 60) return `${min} мин назад`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} ч назад`;
+  const days = Math.round(h / 24);
+  if (days < 60) return `${days} ${plural(days, 'день', 'дня', 'дней')} назад`;
+  const mon = Math.round(days / 30.4);
+  if (mon < 24) return `${mon} мес. назад`;
+  const y = Math.round(days / 365);
+  return `${y} ${plural(y, 'год', 'года', 'лет')} назад`;
+}
+
+// Где человек играет или играл последним: сначала Steam, потом BattleMetrics
+export function whereabouts(p) {
+  if (p.server_addr) return { now: true, name: p.server_name || p.server_addr };
+  const s = p.bm_servers?.[0];
+  if (!s) return null;
+  return s.online ? { now: true, name: s.name } : { now: false, name: s.name, when: s.last ? ago(s.last) : '' };
 }
 
 export function steamStatus(p) {
@@ -75,4 +110,5 @@ export function plural(n, one, few, many) {
 }
 export const people = (n) => `${n} ${plural(n, 'человек', 'человека', 'человек')}`;
 export const fmt = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+export const fmtDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 export const fmtDate = (d) => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

@@ -1,4 +1,4 @@
-// Данные Steam для сайта: ник, аватар, статус, баны, часы в Rust.
+// Данные Steam для сайта: ник, аватар, статус, текущий сервер, баны, часы.
 // Ключ хранится в секрете STEAM_API_KEY и в браузер не попадает.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -6,6 +6,7 @@ const RUST_APP_ID = 252490;
 const STEAM = "https://api.steampowered.com";
 const FULL_SYNC_SECONDS = 110;
 const HOURS_PER_RUN = 30;
+const HOURS_FRESH_MS = 6 * 3_600_000;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -56,6 +57,30 @@ function chunks<T>(list: T[], size: number): T[][] {
   return out;
 }
 
+const isRust = (p: any) => String(p.gameid ?? "") === String(RUST_APP_ID);
+const addrOf = (p: any): string | null =>
+  isRust(p) && /^\d+\.\d+\.\d+\.\d+:\d+$/.test(p.gameserverip ?? "") && !p.gameserverip.startsWith("0.0.0.0") ? p.gameserverip : null;
+
+// Названия серверов по адресу. Запоминаем на сутки, чтобы не спрашивать Steam лишний раз
+async function serverNames(addrs: string[]) {
+  const names = new Map<string, string | null>();
+  if (!addrs.length) return names;
+  const dayAgo = Date.now() - 86_400_000;
+  const { data } = await db.from("game_servers").select("addr, name, checked_at").in("addr", addrs);
+  for (const s of data ?? []) if (Date.parse(s.checked_at) > dayAgo) names.set(s.addr, s.name);
+  for (const addr of addrs.filter((a) => !names.has(a)).slice(0, 10)) {
+    try {
+      const [ip, port] = addr.split(":");
+      const r = await steam("/IGameServersService/GetServerList/v1/", { filter: `\\appid\\${RUST_APP_ID}\\gameaddr\\${ip}`, limit: "100" });
+      const hit = (r?.response?.servers ?? []).find((s: any) => String(s.gameport) === port);
+      const name = hit?.name ? String(hit.name).slice(0, 160) : null;
+      names.set(addr, name);
+      await db.from("game_servers").upsert({ addr, name, checked_at: new Date().toISOString() });
+    } catch { /* без названия покажем адрес */ }
+  }
+  return names;
+}
+
 async function syncProfiles(ids: string[]) {
   let changed = 0;
   for (const part of chunks(ids, 100)) {
@@ -63,9 +88,12 @@ async function syncProfiles(ids: string[]) {
       steam("/ISteamUser/GetPlayerSummaries/v2/", { steamids: part.join(",") }),
       steam("/ISteamUser/GetPlayerBans/v1/", { steamids: part.join(",") }).catch(() => null),
     ]);
+    const people: any[] = sum?.response?.players ?? [];
+    const names = await serverNames([...new Set(people.map(addrOf).filter((a): a is string => !!a))]);
     const banOf = new Map<string, any>((bans?.players ?? []).map((b: any) => [b.SteamId, b]));
-    const rows = (sum?.response?.players ?? []).map((p: any) => {
+    const rows = people.map((p: any) => {
       const b = banOf.get(p.steamid);
+      const addr = addrOf(p);
       return {
         steam_id: p.steamid,
         nickname: p.personaname,
@@ -75,6 +103,8 @@ async function syncProfiles(ids: string[]) {
         persona_state: p.personastate ?? 0,
         game_id: p.gameid ?? null,
         game_name: p.gameextrainfo ?? null,
+        server_addr: addr,
+        server_name: addr ? names.get(addr) ?? null : null,
         steam_created_at: p.timecreated ? new Date(p.timecreated * 1000).toISOString() : null,
         vac_bans: b ? b.NumberOfVACBans : null,
         game_bans: b ? b.NumberOfGameBans : null,
@@ -89,11 +119,13 @@ async function syncProfiles(ids: string[]) {
   return changed;
 }
 
-// Часы запрашиваются по одному игроку, поэтому раз в сутки и небольшими порциями
+const tenth = (minutes: number) => Math.round(minutes / 6) / 10;
+
+// Часы запрашиваются по одному игроку, поэтому раз в 6 часов и небольшими порциями
 async function syncHours(ids: string[] | null) {
-  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const old = new Date(Date.now() - HOURS_FRESH_MS).toISOString();
   let q = db.from("players").select("steam_id")
-    .or(`hours_synced_at.is.null,hours_synced_at.lt.${dayAgo}`)
+    .or(`hours_synced_at.is.null,hours_synced_at.lt.${old}`)
     .order("hours_synced_at", { ascending: true, nullsFirst: true })
     .limit(HOURS_PER_RUN);
   if (ids) q = q.in("steam_id", ids.slice(0, 100));
@@ -101,14 +133,22 @@ async function syncHours(ids: string[] | null) {
   if (error) throw error;
   for (const part of chunks(data ?? [], 5)) {
     await Promise.all(part.map(async ({ steam_id }) => {
-      const r = await steam("/IPlayerService/GetOwnedGames/v1/", {
-        steamid: steam_id,
-        include_played_free_games: "1",
-        "appids_filter[0]": String(RUST_APP_ID),
-      });
-      const game = (r?.response?.games ?? []).find((g: any) => g.appid === RUST_APP_ID);
+      const r = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steam_id, include_played_free_games: "1" });
       const patch: Record<string, unknown> = { hours_synced_at: new Date().toISOString() };
-      if (game) patch.rust_hours = Math.round(game.playtime_forever / 60);
+      const games: any[] | undefined = r?.response?.games;
+      if (games?.length) {
+        const total = games.reduce((n, g) => n + (g.playtime_forever ?? 0), 0);
+        // Нули при открытом списке игр значат, что время скрыто настройками приватности
+        if (total > 0) {
+          const rust = games.find((g) => g.appid === RUST_APP_ID);
+          patch.steam_hours = Math.round(total / 60);
+          patch.steam_hours_2w = tenth(games.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0));
+          if (rust) {
+            patch.rust_hours = Math.round(rust.playtime_forever / 60);
+            patch.rust_hours_2w = tenth(rust.playtime_2weeks ?? 0);
+          }
+        }
+      }
       await db.from("players").update(patch).eq("steam_id", steam_id);
     }));
   }
