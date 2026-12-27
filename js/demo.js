@@ -41,11 +41,11 @@ export class DemoStore extends Base {
     const nameOf = Object.fromEntries(buildings.map((b) => [b.id, b.name]));
     const wipe_log = authorizations.map((a) => ({ player_id: a.player_id, building_id: a.building_id, building_name: nameOf[a.building_id], first_at: a.created_at }));
     wipe_log.push({ player_id: 'clan14', building_id: 'b1', building_name: 'Главный дом', first_at: back(66) });
-    const wipes = [{ id: 'w1', server_name: 'Пример Vanilla Main', server_addr: '203.0.113.5:28015', started_at: back(830), ended_at: back(72) }, { id: 'w2', server_name: 'Пример Vanilla Long', server_addr: '203.0.113.7:28015', started_at: back(72), ended_at: null }];
+    const wipes = [{ id: 'w1', started_at: back(830), ended_at: back(72) }, { id: 'w2', started_at: back(72), ended_at: null }];
     const tally = (i, k) => ({ kill_player: (i * 37 + k * 11) % 64, deaths: 9 + (i * 23 + k) % 41, headshot: (i * 19) % 33, bullet_hit_player: 90 + (i * 71) % 420, bullet_fired: 700 + (i * 977) % 5200, arrow_hit_player: i % 9, wounded: i % 12, wounded_assisted: i % 7,
-      harvested_wood: 9000 + (i * 7919) % 88000, harvested_stones: 14000 + (i * 10007) % 120000, 'acquired_metal.ore': 6000 + (i * 6101) % 52000, 'harvest.sulfur_ore': 4000 + (i * 5077) % 61000, acquired_scrap: 300 + (i * 433) % 5200, harvested_cloth: (i * 211) % 1900, destroyed_barrels: (i * 31) % 300,
-      placed_blocks: (i * 173) % 1400, upgraded_blocks: (i * 131) % 1100, wires_connected: i === 2 ? 212 : i % 4, blueprint_studied: i % 21, rocket_fired: i % 5 ? 0 : 8 + i, grenades_thrown: i % 14, kill_scientist: (i * 13) % 70, kill_bear: i % 6, kill_boar: i % 8, missions_completed: i % 4, MAP_OPENED: 200 + i * 9 });
-    const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: {}, last: tally(i, k), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
+      harvested_wood: 9000 + (i * 7919) % 88000, harvested_stones: 14000 + (i * 10007) % 120000, 'acquired_metal.ore': 6000 + (i * 6101) % 52000, acquired_scrap: 300 + (i * 433) % 5200, harvested_cloth: (i * 211) % 1900, destroyed_barrels: (i * 31) % 300,
+      placed_blocks: (i * 173) % 1400, upgraded_blocks: (i * 131) % 1100, wires_connected: i === 2 ? 212 : i % 4, blueprint_studied: i % 21, rocket_fired: i % 5 ? 0 : 8 + i, grenades_thrown: i % 14, kill_scientist: (i * 13) % 70, kill_bear: i % 6, kill_boar: i % 8, missions_completed: i % 4, MAP_OPENED: 200 + i * 9, bullet_hit_bear: i * 3, cold_exposure_duration: 900 + i * 4000, seconds_speaking: i * 37, ...(i === 7 ? {} : { rust_minutes: 300 + (i * 611) % 3400 }) });
+    const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
@@ -139,18 +139,14 @@ export class DemoStore extends Base {
     await this.remove('authorizations', { player_id: id });
     await this.remove('wipe_log', { player_id: id });
   }
-  async startWipe(server) {
+  async startWipe() {
     const now = new Date().toISOString(), wid = crypto.randomUUID(), s = this.state;
     const old = s.wipes.find((w) => !w.ended_at);
     this.set({
       buildings: [], authorizations: [], wipe_log: [], settings: { ...s.settings, wipe_started_at: now },
-      wipes: [...s.wipes.map((w) => (w.ended_at ? w : { ...w, ended_at: now })), { id: wid, server_name: server?.name || null, server_addr: server?.addr || null, started_at: now, ended_at: null }],
+      wipes: [...s.wipes.map((w) => (w.ended_at ? w : { ...w, ended_at: now })), { id: wid, started_at: now, ended_at: null }],
       stats: { ...s.stats, [wid]: s.stats[old.id].map((r) => ({ ...r, wipe_id: wid, base: r.last, since: now, updated_at: now })) },
     });
-  }
-  async findServers(q) {
-    return ['Main', 'Long', 'Medium', 'Small', 'Mondays', 'Low Pop'].map((n, i) => ({ name: `Rustoria Пример ${n}`, addr: `203.0.113.${20 + i}:28010`, players: 320 - i * 48, max: 350 }))
-      .filter((s) => s.name.toLowerCase().includes(q.toLowerCase()));
   }
   async loadStats() {}
   async syncStats() {}

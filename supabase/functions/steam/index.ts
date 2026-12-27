@@ -125,10 +125,12 @@ async function syncProfiles(ids: string[]) {
 
 const tenth = (minutes: number) => Math.round(minutes / 6) / 10;
 
-async function hoursOf(steam_id: string) {
+// Возвращает минуты в Rust за всё время, если они открыты
+async function hoursOf(steam_id: string): Promise<number> {
   const r = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steam_id, include_played_free_games: "1" });
   const patch: Record<string, unknown> = { hours_synced_at: new Date().toISOString() };
   const games: any[] | undefined = r?.response?.games;
+  let minutes = 0;
   if (games?.length) {
     const total = games.reduce((n, g) => n + (g.playtime_forever ?? 0), 0);
     // Нули при открытом списке игр значат, что время скрыто настройками приватности
@@ -137,12 +139,14 @@ async function hoursOf(steam_id: string) {
       patch.steam_hours = Math.round(total / 60);
       patch.steam_hours_2w = tenth(games.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0));
       if (rust) {
-        patch.rust_hours = Math.round(rust.playtime_forever / 60);
+        minutes = rust.playtime_forever ?? 0;
+        patch.rust_hours = Math.round(minutes / 60);
         patch.rust_hours_2w = tenth(rust.playtime_2weeks ?? 0);
       }
     }
   }
   await db.from("players").update(patch).eq("steam_id", steam_id);
+  return minutes;
 }
 
 // Часы запрашиваются по одному игроку, поэтому раз в 6 часов и небольшими порциями
@@ -160,12 +164,11 @@ async function syncHours(ids: string[] | null) {
 
 // Кнопка «Обновить» в личном профиле: только свой Steam, привязанный к этому входу
 async function syncMe(steamId: string) {
-  const { data: p, error } = await db.from("players").select("side, hours_synced_at").eq("steam_id", steamId).maybeSingle();
+  const { data: p, error } = await db.from("players").select("hours_synced_at").eq("steam_id", steamId).maybeSingle();
   if (error) throw error;
   if (!p) return reply({ error: "Твоего Steam нет в базе" }, 404);
   if (p.hours_synced_at && Date.now() - Date.parse(p.hours_synced_at) < ME_PAUSE_MS) return reply({ skipped: true });
-  await Promise.all([syncProfiles([steamId]), hoursOf(steamId)]);
-  if (p.side !== "clan") return reply({ stats: "guest" });
+  const [, minutes] = await Promise.all([syncProfiles([steamId]), hoursOf(steamId)]);
 
   const res = await ask("/ISteamUserStats/GetUserStatsForGame/v2/", { appid: String(RUST_APP_ID), steamid: steamId });
   let stats: Record<string, number> | null = null;
@@ -174,6 +177,7 @@ async function syncMe(steamId: string) {
     if (Array.isArray(list) && list.length) {
       stats = {};
       for (const s of list) if (typeof s.name === "string" && Number.isFinite(s.value)) stats[s.name] = s.value;
+      if (minutes > 0) stats.rust_minutes = minutes;
     }
   } else if (res.status !== 403 && res.status !== 400) {
     // 403 и пустой 400 значат, что игровая информация закрыта. Остальное: временный сбой

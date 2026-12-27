@@ -1,4 +1,4 @@
-// Статистика Rust из Steam для игроков клана и поиск сервера по названию.
+// Статистика Rust и наигранные часы из Steam для всех, кто есть в списке игроков.
 // Steam хранит счётчики за всё время, разницу за вайп считает база.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -45,11 +45,17 @@ async function statsOf(steamId: string): Promise<Record<string, number> | null |
   if (!Array.isArray(list) || !list.length) return null;
   const out: Record<string, number> = {};
   for (const s of list) if (typeof s.name === "string" && Number.isFinite(s.value)) out[s.name] = s.value;
+  // Часы могут быть скрыты отдельно: тогда их просто нет, остальное остаётся
+  const owned = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steamId, include_played_free_games: "1", "appids_filter[0]": RUST });
+  if (owned.ok) {
+    const minutes = (await owned.json())?.response?.games?.find((g: any) => String(g.appid) === RUST)?.playtime_forever;
+    if (minutes > 0) out.rust_minutes = minutes;
+  }
   return out;
 }
 
 async function sync() {
-  const { data, error } = await db.from("players").select("steam_id").eq("side", "clan")
+  const { data, error } = await db.from("players").select("steam_id")
     .order("stats_at", { ascending: true, nullsFirst: true }).limit(200);
   if (error) throw error;
   let done = 0;
@@ -62,19 +68,6 @@ async function sync() {
     done += rows.length;
   }
   return done;
-}
-
-async function servers(query: string) {
-  // Звёздочки и слэши в фильтре Steam служебные
-  const clean = query.replace(/[\\*]/g, " ").trim().slice(0, 60);
-  const res = await steam("/IGameServersService/GetServerList/v1/", { filter: `\\appid\\${RUST}\\name_match\\*${clean}*`, limit: "200" });
-  if (!res.ok) throw new SteamError(`Steam ответил ошибкой ${res.status}`);
-  const list = (await res.json())?.response?.servers ?? [];
-  return list
-    .map((s: any) => ({ name: String(s.name ?? "").slice(0, 160), addr: `${String(s.addr ?? "").split(":")[0]}:${s.gameport}`, players: s.players ?? 0, max: s.max_players ?? 0 }))
-    .filter((s: any) => s.name && s.max > 0)
-    .sort((a: any, b: any) => b.players - a.players)
-    .slice(0, 100);
 }
 
 Deno.serve(async (req) => {
@@ -98,18 +91,12 @@ Deno.serve(async (req) => {
   const isAdmin = access === "admin" || access === "owner";
   if (!Deno.env.get("STEAM_API_KEY")?.trim()) return reply({ no_key: true });
   const body = await req.json().catch(() => ({}));
+  if (body.action !== "sync") return reply({ error: "Неверный запрос" }, 400);
 
   try {
-    if (body.action === "sync") {
-      const { data: free } = await db.rpc("stats_claim", { min_seconds: isCron || (isAdmin && body.force) ? 15 : 600 });
-      if (!free) return reply({ skipped: true });
-      return reply({ updated: await sync() });
-    }
-    if (body.action === "servers" && (isAdmin || isCron)) {
-      if (typeof body.query !== "string" || body.query.trim().length < 2) return reply({ servers: [] });
-      return reply({ servers: await servers(body.query) });
-    }
-    return reply({ error: "Неверный запрос" }, 400);
+    const { data: free } = await db.rpc("stats_claim", { min_seconds: isCron || (isAdmin && body.force) ? 15 : 600 });
+    if (!free) return reply({ skipped: true });
+    return reply({ updated: await sync() });
   } catch (e) {
     if (e instanceof SteamError) return reply({ error: e.message }, 502);
     console.error("rust-stats failed", (e as any)?.message ?? "unknown");

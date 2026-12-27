@@ -133,31 +133,63 @@ export const fmtMsk = (t) => `${new Date(t).toLocaleString('ru-RU', { timeZone: 
    Rust писал одно и то же под разными именами, берём больший. */
 export const STAT_GROUPS = [
   ['pvp', 'PvP', [
-    ['Убийства', 'kill_player'], ['Смерти', 'deaths'], ['У/С', 'kd'], ['В голову', 'headshot|headshots'],
-    ['Попал пулей', 'bullet_hit_player'], ['Выстрелил', 'bullet_fired']], [
+    ['Убийства', 'kill_player'], ['Смерти', 'deaths'], ['К/Д', 'kd'], ['В голову', 'headshot|headshots'],
+    ['Попал пулей', 'bullet_hit_player'], ['Выстрелил', 'bullet_fired'],
     ['Попал дробью', 'shotgun_hit_player'], ['Выстрелил из дробовика', 'shotgun_fired'], ['Попал стрелой', 'arrow_hit_player'], ['Выпустил стрел', 'arrow_fired|arrows_shot'],
     ['Ударов вблизи', 'melee_strikes'], ['Бросков оружия', 'melee_thrown'], ['Был ранен', 'wounded'], ['Поднял раненых', 'wounded_assisted'], ['Подняли его', 'wounded_healed'],
     ['Самоубийства', 'death_suicide'], ['Погиб сам от себя', 'death_selfinflicted'], ['Разбился', 'death_fall']]],
   ['res', 'Добыча', [
     ['Дерево', 'harvested_wood|harvest.wood'], ['Камень', 'harvested_stones|harvest.stones'], ['Металл', 'acquired_metal.ore|harvest.metal_ore'],
-    ['Скрап', 'acquired_scrap'], ['Топливо', 'acquired_lowgradefuel'], ['Ткань', 'harvested_cloth|harvest.cloth']], [
+    ['Скрап', 'acquired_scrap'], ['Топливо', 'acquired_lowgradefuel'], ['Ткань', 'harvested_cloth|harvest.cloth'],
     ['Кожа', 'harvested_leather'], ['Сера', 'harvest.sulfur_ore'], ['Жир', 'harvest.fat_animal'], ['Кости', 'harvest.bone_fragments'],
     ['Разбил бочек', 'destroyed_barrels'], ['Ударов по руде', 'ORE_HIT'], ['Ударов по деревьям', 'TREE_HIT']]],
   ['build', 'Стройка', [
     ['Поставил блоков', 'placed_blocks'], ['Улучшил блоков', 'upgraded_blocks'], ['Провода', 'wires_connected'], ['Трубы', 'pipes_connected'],
-    ['Шланги', 'hoses_connected'], ['Изучил чертежей', 'blueprint_studied']], [
+    ['Шланги', 'hoses_connected'], ['Изучил чертежей', 'blueprint_studied'],
     ['Растяжки с банками', 'tincanalarms_wired'], ['Открывал шкаф', 'CUPBOARD_OPENED'], ['Открывал крафт', 'CRAFTING_OPENED']]],
   ['raid', 'Рейды', [
-    ['Ракеты', 'rocket_fired'], ['Гранаты', 'grenades_thrown'], ['Убийства MLRS', 'mlrs_kills'], ['Пуль в постройки', 'bullet_hit_building']], [
+    ['Ракеты', 'rocket_fired'], ['Гранаты', 'grenades_thrown'], ['Убийства MLRS', 'mlrs_kills'], ['Пуль в постройки', 'bullet_hit_building'],
     ['Дроби в постройки', 'shotgun_hit_building'], ['Стрел в постройки', 'arrow_hit_building'], ['Рисовал на чужих базах', 'sprayed_enemy_base']]],
   ['pve', 'PvE', [
-    ['Учёные', 'kill_scientist'], ['Медведи', 'kill_bear'], ['Волки', 'kill_wolf'], ['Кабаны', 'kill_boar'], ['Олени', 'kill_stag'], ['Задания', 'missions_completed']], [
+    ['Учёные', 'kill_scientist'], ['Медведи', 'kill_bear'], ['Волки', 'kill_wolf'], ['Кабаны', 'kill_boar'], ['Олени', 'kill_stag'], ['Задания', 'missions_completed'],
     ['Куры', 'kill_chicken'], ['Лошади', 'kill_horse'], ['Погиб от медведя', 'death_bear'], ['Погиб от волка', 'death_wolf'],
     ['Поймал рыбы', 'caught_anchovy+caught_herring+caught_sardine+caught_small_trout+caught_yellow_perch+caught_orange_roughy+caught_small_shark+caught_salmon+caught_catfish'],
     ['Запускал экскаватор', 'excavator_activated'], ['Был на мостике карго', 'cargoship_bridge_visits'], ['Садился на вертолётную площадку', 'helipad_landings'],
     ['Сдал машин в шредер', 'cars_shredded'], ['Выиграл в покер', 'won_hand_texas_holdem']]],
 ];
-const NAMED = new Set(STAT_GROUPS.flatMap(([, , a, b]) => [...a, ...b]).flatMap(([, k]) => k.split(/[|+]/)));
+const NAMED = new Set(STAT_GROUPS.flatMap(([, , list]) => list).flatMap(([, k]) => k.split(/[|+]/)));
+
+// Столбцы топа во вкладке «Вайп»
+export const TOP = [['Убийства', 'kill_player'], ['Смерти', 'deaths'], ['К/Д', 'kd'],
+  ['Дерево', 'harvested_wood|harvest.wood'], ['Камень', 'harvested_stones|harvest.stones'], ['Металл', 'acquired_metal.ore|harvest.metal_ore'],
+  ['Сера', 'harvest.sulfur_ore'], ['Ткань', 'harvested_cloth|harvest.cloth'], ['Часы', 'hours']];
+
+// Остальные счётчики Steam. Официальных русских названий нет, переводы примерные
+const TARGETS = { bear: 'в медведя', boar: 'в кабана', stag: 'в оленя', wolf: 'в волка', horse: 'в лошадь', chicken: 'в курицу', corpse: 'в труп животного', playercorpse: 'в труп игрока', entity: 'в прочие объекты', sign: 'в табличку' };
+const OTHER = {
+  INVENTORY_OPENED: 'Открывал инвентарь', MAP_OPENED: 'Открывал карту', ITEM_EXAMINED: 'Осматривал предметы', item_drop: 'Выбросил предметов', bags_unclaimed: 'Убрал спальников',
+  calories_consumed: 'Съел калорий', water_consumed: 'Выпил воды', pickup_category_food: 'Подобрал еды', pickup_category_food_Old: 'Подобрал еды (старый счёт)', STAT_EAT_COCONUT: 'Съел кокосов',
+  comfort_duration: 'Время в уюте', cold_exposure_duration: 'Мёрз', hot_exposure_duration: 'Перегревался', radiation_exposure_duration: 'Время под радиацией',
+  topology_road_duration: 'Время на дорогах', seconds_speaking: 'Говорил в голосовом чате',
+  death_entity: 'Погиб от объектов и ловушек', bee_attacks_count: 'Атаки пчёл', snake_hazard_failed_count: 'Укусы змей', dweller_kills_while_moving: 'Убил обитателей туннелей на ходу', shark_speargun_kills: 'Убил акул из гарпуна',
+  horse_mounted_count: 'Садился на лошадь', horse_distance_ridden: 'Проехал на лошади, м', horse_distance_ridden_km: 'Проехал на лошади, км', car_mounted_count: 'Садился в машину',
+  boat_steering_wheel_mounted_count: 'Вставал за штурвал лодки', boat_steering_wheel_placed_count: 'Поставил штурвалов', kayak_distance_travelled: 'Проплыл на каяке, м',
+  distance_in_water_mainland: 'Проплыл у материка, м', distance_in_water_deepsea: 'Проплыл в открытом море, м', STAT_LOOT_MAINLAND: 'Лутал на материке', STAT_LOOT_DEEPSEA: 'Лутал в открытом море',
+  gesture_wave_count: 'Помахал рукой', waved_at_players: 'Помахал игрокам', recycled_cans: 'Переработал банок', scope_zoom_changed: 'Менял приближение прицела',
+  spotlight_deployed_count: 'Поставил прожекторов', u_and_l_stairs_placed_count: 'Поставил угловых лестниц', projectile_fired: 'Всего выстрелов',
+  InstrumentNotesPlayed: 'Сыграл нот', InstrumentNotesPlayedBinds: 'Сыграл нот с клавиш', InstrumentFullKeyboardMode: 'Играл на всей клавиатуре', notesplayed: 'Сыграл нот (старый счёт)',
+  notesplayed_bass: 'Ноты на басу', notesplayed_cowbell: 'Ноты на колокольчике', notesplayed_drumkit: 'Ноты на барабанах', notesplayed_flute: 'Ноты на флейте', notesplayed_acousticguitar: 'Ноты на гитаре',
+  notesplayed_jerrycanguitar: 'Ноты на гитаре из канистры', notesplayed_piano: 'Ноты на пианино', notesplayed_tambourine: 'Ноты на бубне', notesplayed_trumpet: 'Ноты на трубе', notesplayed_tuba: 'Ноты на тубе', notesplayed_xylophone: 'Ноты на ксилофоне',
+  'harvest.humanmeat_raw': 'Человечина', 'harvest.wolfmeat_raw': 'Волчье мясо', 'harvest.skull_human': 'Черепа людей', 'harvest.skull_wolf': 'Черепа волков',
+};
+const HITS = { bullet: 'Попал пулей', arrow: 'Попал стрелой', shotgun: 'Попал дробью' };
+export function statLabel(key) {
+  if (OTHER[key]) return OTHER[key];
+  const m = key.match(/^(bullet|arrow|shotgun)_hit_(\w+)$/);
+  return m && TARGETS[m[2]] ? `${HITS[m[1]]} ${TARGETS[m[2]]}` : key.replace(/[_.]+/g, ' ').toLowerCase();
+}
+// Счётчики времени Steam ведёт в секундах
+export const isTime = (key) => /_duration$|^seconds_/.test(key);
 
 // Прирост с начала вайпа по каждому счётчику
 export function gain(row) {
@@ -166,12 +198,9 @@ export function gain(row) {
   return out;
 }
 export function statOf(g, key) {
+  if (key === 'hours') return g.rust_minutes == null ? null : g.rust_minutes / 60;
   if (key === 'kd') { const k = g.kill_player || 0, d = g.deaths || 0; return d ? k / d : k; }
   return key.split('+').reduce((sum, part) => sum + Math.max(...part.split('|').map((k) => g[k] || 0)), 0);
 }
-export const otherStats = (g) => Object.entries(g).filter(([k, v]) => v > 0 && !NAMED.has(k)).sort(([a], [b]) => a.localeCompare(b));
-export function sumGains(list) {
-  const out = {};
-  for (const g of list) for (const [k, v] of Object.entries(g)) out[k] = (out[k] || 0) + v;
-  return out;
-}
+export const otherStats = (g) => Object.entries(g).filter(([k, v]) => v > 0 && k !== 'rust_minutes' && !NAMED.has(k))
+  .map(([k, v]) => [statLabel(k), v, k]).sort(([a], [b]) => a.localeCompare(b, 'ru'));

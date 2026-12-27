@@ -174,10 +174,10 @@ export class LiveStore extends Base {
   }
   removeBuilding(id) { return this.run(this.db.from('buildings').delete().eq('id', id), 'buildings', 'authorizations'); }
   removePlayer(id) { return this.run(this.db.from('players').delete().eq('id', id), 'players', 'authorizations', 'wipe_log'); }
-  async startWipe(server) {
+  async startWipe() {
     // Последний раз снимаем счётчики, чтобы хвост старого вайпа не попал в новый
     await this.syncStats(true).catch(() => {});
-    await this.run(this.db.rpc('start_wipe', { p_server: server?.name || '', p_addr: server?.addr || '' }), 'buildings', 'authorizations', 'wipe_log', 'settings', 'wipes');
+    await this.run(this.db.rpc('start_wipe', { p_server: '', p_addr: '' }), 'buildings', 'authorizations', 'wipe_log', 'settings', 'wipes');
     await this.loadStats();
   }
   async rust(body) {
@@ -188,11 +188,6 @@ export class LiveStore extends Base {
       throw new AppError(text || 'Статистика Steam сейчас недоступна.');
     }
     return data;
-  }
-  async findServers(query) {
-    const data = await this.rust({ action: 'servers', query });
-    if (data.no_key) throw new AppError('Список серверов заработает после подключения ключа Steam.');
-    return data.servers;
   }
   async syncStats(force) {
     const data = await this.rust({ action: 'sync', force });

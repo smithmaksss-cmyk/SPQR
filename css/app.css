@@ -196,7 +196,8 @@ button.seat:hover { border-color: var(--bone); }
 .count-parts { font: 400 clamp(26px, 4vw, 44px)/1.15 var(--display); display: flex; flex-wrap: wrap; gap: 0 .5em; font-variant-numeric: lining-nums; }
 .count-parts b { font-weight: 400; color: var(--ochre); font-size: 1.4em; }
 .wipe-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; border-top: 3px solid var(--ochre); padding: 16px 0 20px; }
-.wipe-line > div { margin-right: auto; }
+.wipe-line > div:first-child { margin-right: auto; }
+.wipe-line .segments { margin-left: 0; }
 .wipe-line h2 { overflow-wrap: anywhere; }
 .nowrap { white-space: nowrap; }
 .segments { display: flex; margin-left: auto; }
@@ -212,12 +213,14 @@ button.seat:hover { border-color: var(--bone); }
 .stats thead button:hover { color: var(--bone); }
 .stats thead [aria-sort] button { color: var(--ochre); box-shadow: 0 2px var(--ochre); }
 .stats .who-name { max-width: 260px; }
+.stats .sorted { color: var(--ochre); }
+.stats thead svg { margin-left: 5px; }
+.placed { display: flex; align-items: center; gap: 12px; }
+.placed .who { flex: none; }
+.place { flex: none; width: 26px; text-align: right; font: 400 22px/1 var(--display); color: var(--ash); font-variant-numeric: lining-nums; }
+.place-top { color: var(--ochre); }
 .stats .zero { color: #7d6f62; }
-.stats tfoot th, .stats tfoot td { border: 0; color: var(--ochre); padding-top: 14px; }
 .stats-foot { display: grid; gap: 12px; margin-top: 24px; max-width: 78ch; font-size: 15px; }
-.server-pick[aria-pressed=true] { background: var(--red); }
-.server-count { white-space: nowrap; font-size: 15px; }
-.server-pick[aria-pressed=true] .server-count { color: var(--bone); }
 .guest { color: var(--ochre); }
 .guest-note { margin: 0; display: flex; align-items: center; gap: 14px; }
 .guest-note .btn { white-space: nowrap; margin-left: auto; }
@@ -354,12 +357,13 @@ a.btn { text-decoration: none; }
 @media (max-width: 820px) {
   .me-head { flex-wrap: wrap; }
   .me-refresh { margin: 0; width: 100%; justify-items: stretch; }
-  .stats-head .segments { margin: 0; padding: 0; flex-basis: auto; }
+  .stats-head .segments, .wipe-line .segments { margin: 0; padding: 0; flex-basis: auto; }
   .segments { margin: 0 -16px; padding: 0 16px; overflow-x: auto; flex-basis: calc(100% + 32px); }
   .segments button { flex: none; padding: 0 13px; }
   .stats .who-name { max-width: 116px; }
-  .stats .avatar { width: 30px; height: 30px; }
-  .stats .avatar-text { font-size: 18px; }
+  .placed { gap: 8px; }
+  .place { width: 20px; font-size: 18px; }
+  .stats .avatar { display: none; }
   .stats th, .stats td { padding-left: 16px; }
   .wipe-line select { width: 100%; }
   .guest-note { flex-wrap: wrap; }
