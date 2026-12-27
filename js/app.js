@@ -633,9 +633,9 @@ function App() {
         <a class="wordmark" href="#/buildings" aria-label="SPQR, на главную">SPQR</a>
         <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут одобрения">${waiting}</span>`}</a>`)}</nav>
         <div class="me"><span>${st.me.display_name}</span>
-          <button class="link" onClick=${() => store.signOut()}>${demo ? 'Закрыть пример' : 'Выйти'}</button></div>
+          <button class="link" onClick=${() => store.signOut()}>${demo ? 'Войти через Discord' : 'Выйти'}</button></div>
       </div></header>
-      ${demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы.</p>`}
+      ${demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы. <a href="./">Войти на настоящий сайт</a></p>`}
       <main class="page">
         ${tab === 'buildings' && html`<${BuildingsPage} ...${page} id=${route[1]} />`}
         ${tab === 'players' && html`<${PlayersPage} ...${page} />`}
