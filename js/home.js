@@ -1,6 +1,7 @@
 import { html } from '../vendor/preact-htm.js';
 import { store, attempt, Busy, Avatar } from './ui.js';
 import { fmtDay } from './logic.js';
+import { Countdown } from './wipe.js';
 
 // Абзацы и ссылки из обычного текста
 export function Text({ children }) {
@@ -34,6 +35,7 @@ export function Home({ st }) {
     <main class="home-body">
       ${isAdmin && html`<p class="home-edit"><a href="#/settings/home">Изменить главную страницу</a></p>`}
       ${pub?.error && html`<p class="notice">Новости и видео не загрузились. ${pub.error}</p>`}
+      <${Countdown} time=${site.wipe_time} />
       ${site.about && html`<section class="about"><${Text}>${site.about}</${Text}></section>`}
       ${news.length > 0 && html`<section class="news"><h2>Новости</h2>
         ${news.slice(0, 12).map((n) => html`<article key=${n.id}><time datetime=${n.published_at}>${fmtDay(n.published_at)}</time>

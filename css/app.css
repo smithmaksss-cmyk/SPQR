@@ -190,6 +190,48 @@ button.seat:hover { border-color: var(--bone); }
 .now { width: 150px; color: var(--ash); }
 .now-in { color: var(--ochre); }
 
+/* Вайп: отсчёт и таблица статистики */
+.countdown { margin-bottom: 30px; }
+.home-body .countdown { margin: 24px 0 0; }
+.count-parts { font: 400 clamp(26px, 4vw, 44px)/1.15 var(--display); display: flex; flex-wrap: wrap; gap: 0 .5em; font-variant-numeric: lining-nums; }
+.count-parts b { font-weight: 400; color: var(--ochre); font-size: 1.4em; }
+.wipe-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; border-top: 3px solid var(--ochre); padding: 16px 0 20px; }
+.wipe-line > div { margin-right: auto; }
+.wipe-line h2 { overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+.segments { display: flex; margin-left: auto; }
+.segments button { background: none; border: 1px solid #5a4538; margin-left: -1px; padding: 0 16px; min-height: 42px; color: var(--ash); }
+.segments button:hover { color: var(--bone); }
+.segments button[aria-pressed=true] { background: var(--red); color: var(--bone); }
+.table-wrap { overflow-x: auto; }
+.stats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stats th, .stats td { border-bottom: 1px solid var(--line); padding: 8px 0 8px 20px; text-align: right; font-weight: 400; white-space: nowrap; }
+.stats th:first-child { text-align: left; padding-left: 0; position: sticky; left: 0; background: var(--wall); }
+.stats thead th { color: var(--ash); font-size: 15px; }
+.stats thead button { background: none; border: 0; padding: 6px 0; }
+.stats thead button:hover { color: var(--bone); }
+.stats thead [aria-sort] button { color: var(--ochre); box-shadow: 0 2px var(--ochre); }
+.stats .who-name { max-width: 260px; }
+.stats .zero { color: #7d6f62; }
+.stats tfoot th, .stats tfoot td { border: 0; color: var(--ochre); padding-top: 14px; }
+.stats-foot { display: grid; gap: 12px; margin-top: 24px; max-width: 78ch; font-size: 15px; }
+.server-pick[aria-pressed=true] { background: var(--red); }
+.server-count { white-space: nowrap; font-size: 15px; }
+.server-pick[aria-pressed=true] .server-count { color: var(--bone); }
+.guest { color: var(--ochre); }
+.guest-note { margin: 0; display: flex; align-items: center; gap: 14px; }
+.guest-note .btn { white-space: nowrap; margin-left: auto; }
+.player-stats { display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+.me-page .player-stats { margin-top: 44px; border-top: 3px solid var(--ochre); }
+.stat-cols { columns: 260px 3; column-gap: 40px; }
+.stat-cols section { break-inside: avoid; margin-bottom: 18px; }
+.player-stats h4 { margin: 0 0 4px; color: var(--ochre); font-weight: 500; }
+.player-stats dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.player-stats dt { color: var(--ash); overflow-wrap: anywhere; }
+.player-stats dd { font-variant-numeric: tabular-nums; }
+.player-stats summary { cursor: pointer; color: var(--ash); padding: 6px 0; }
+.stat-other { columns: 260px 3; column-gap: 40px; font-size: 14px; }
+
 /* Настройки */
 .settings .block { max-width: 760px; }
 .settings .narrow { max-width: 480px; }
@@ -308,6 +350,14 @@ a.btn { text-decoration: none; }
   .bans { width: auto; }
 }
 @media (max-width: 820px) {
+  .segments { margin: 0 -16px; padding: 0 16px; overflow-x: auto; flex-basis: calc(100% + 32px); }
+  .segments button { flex: none; padding: 0 13px; }
+  .stats .who-name { max-width: 116px; }
+  .stats .avatar { width: 30px; height: 30px; }
+  .stats .avatar-text { font-size: 18px; }
+  .stats th, .stats td { padding-left: 16px; }
+  .wipe-line select { width: 100%; }
+  .guest-note { flex-wrap: wrap; }
   h1 { font-size: 32px; }
   .top { position: static; }
   .top-in { padding: 0 16px; justify-content: space-between; min-height: 56px; }

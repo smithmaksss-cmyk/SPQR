@@ -112,3 +112,66 @@ export const people = (n) => `${n} ${plural(n, 'человек', 'человек
 export const fmt = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
 export const fmtDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 export const fmtDate = (d) => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/* Глобальный вайп: первый четверг месяца. Обновление Facepunch выходит в 19:00 по Лондону,
+   летом это 21:00 МСК, зимой 22:00. mskTime ('21:00') заменяет это время на своё. */
+function wipeOf(year, month, mskTime) {
+  const first = new Date(Date.UTC(year, month, 1));
+  const day = 1 + ((4 - first.getUTCDay() + 7) % 7);
+  if (mskTime) { const [h, m] = mskTime.split(':').map(Number); return Date.UTC(year, month, day, h - 3, m); }
+  const summer = first.getUTCMonth() >= 3 && first.getUTCMonth() <= 9;
+  return Date.UTC(year, month, day, summer ? 18 : 19);
+}
+export function forceWipes(mskTime, now = Date.now()) {
+  const d = new Date(now);
+  const all = [-1, 0, 1, 2].map((i) => wipeOf(d.getUTCFullYear(), d.getUTCMonth() + i, mskTime));
+  return { next: all.find((t) => t > now), last: all.filter((t) => t <= now).pop() };
+}
+export const fmtMsk = (t) => `${new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' в ', ', ')} МСК`;
+
+/* Показатели Steam. Каждый показатель: сумма счётчиков; «a|b» значит, что в разное время
+   Rust писал одно и то же под разными именами, берём больший. */
+export const STAT_GROUPS = [
+  ['pvp', 'PvP', [
+    ['Убийства', 'kill_player'], ['Смерти', 'deaths'], ['У/С', 'kd'], ['В голову', 'headshot|headshots'],
+    ['Попал пулей', 'bullet_hit_player'], ['Выстрелил', 'bullet_fired']], [
+    ['Попал дробью', 'shotgun_hit_player'], ['Выстрелил из дробовика', 'shotgun_fired'], ['Попал стрелой', 'arrow_hit_player'], ['Выпустил стрел', 'arrow_fired|arrows_shot'],
+    ['Ударов вблизи', 'melee_strikes'], ['Бросков оружия', 'melee_thrown'], ['Был ранен', 'wounded'], ['Поднял раненых', 'wounded_assisted'], ['Подняли его', 'wounded_healed'],
+    ['Самоубийства', 'death_suicide'], ['Погиб сам от себя', 'death_selfinflicted'], ['Разбился', 'death_fall']]],
+  ['res', 'Добыча', [
+    ['Дерево', 'harvested_wood|harvest.wood'], ['Камень', 'harvested_stones|harvest.stones'], ['Металл', 'acquired_metal.ore|harvest.metal_ore'],
+    ['Сера', 'harvest.sulfur_ore'], ['Скрап', 'acquired_scrap'], ['Ткань', 'harvested_cloth|harvest.cloth']], [
+    ['Кожа', 'harvested_leather'], ['Топливо', 'acquired_lowgradefuel'], ['Жир', 'harvest.fat_animal'], ['Кости', 'harvest.bone_fragments'],
+    ['Разбил бочек', 'destroyed_barrels'], ['Ударов по руде', 'ORE_HIT'], ['Ударов по деревьям', 'TREE_HIT']]],
+  ['build', 'Стройка', [
+    ['Поставил блоков', 'placed_blocks'], ['Улучшил блоков', 'upgraded_blocks'], ['Провода', 'wires_connected'], ['Трубы', 'pipes_connected'],
+    ['Шланги', 'hoses_connected'], ['Изучил чертежей', 'blueprint_studied']], [
+    ['Растяжки с банками', 'tincanalarms_wired'], ['Открывал шкаф', 'CUPBOARD_OPENED'], ['Открывал крафт', 'CRAFTING_OPENED']]],
+  ['raid', 'Рейды', [
+    ['Ракеты', 'rocket_fired'], ['Гранаты', 'grenades_thrown'], ['Убийства MLRS', 'mlrs_kills'], ['Пуль в постройки', 'bullet_hit_building']], [
+    ['Дроби в постройки', 'shotgun_hit_building'], ['Стрел в постройки', 'arrow_hit_building'], ['Рисовал на чужих базах', 'sprayed_enemy_base']]],
+  ['pve', 'PvE', [
+    ['Учёные', 'kill_scientist'], ['Медведи', 'kill_bear'], ['Волки', 'kill_wolf'], ['Кабаны', 'kill_boar'], ['Олени', 'kill_stag'], ['Задания', 'missions_completed']], [
+    ['Куры', 'kill_chicken'], ['Лошади', 'kill_horse'], ['Погиб от медведя', 'death_bear'], ['Погиб от волка', 'death_wolf'],
+    ['Поймал рыбы', 'caught_anchovy+caught_herring+caught_sardine+caught_small_trout+caught_yellow_perch+caught_orange_roughy+caught_small_shark+caught_salmon+caught_catfish'],
+    ['Запускал экскаватор', 'excavator_activated'], ['Был на мостике карго', 'cargoship_bridge_visits'], ['Садился на вертолётную площадку', 'helipad_landings'],
+    ['Сдал машин в шредер', 'cars_shredded'], ['Выиграл в покер', 'won_hand_texas_holdem']]],
+];
+const NAMED = new Set(STAT_GROUPS.flatMap(([, , a, b]) => [...a, ...b]).flatMap(([, k]) => k.split(/[|+]/)));
+
+// Прирост с начала вайпа по каждому счётчику
+export function gain(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row?.last || {})) out[k] = Math.max(0, v - (row.base?.[k] || 0));
+  return out;
+}
+export function statOf(g, key) {
+  if (key === 'kd') { const k = g.kill_player || 0, d = g.deaths || 0; return d ? k / d : k; }
+  return key.split('+').reduce((sum, part) => sum + Math.max(...part.split('|').map((k) => g[k] || 0)), 0);
+}
+export const otherStats = (g) => Object.entries(g).filter(([k, v]) => v > 0 && !NAMED.has(k)).sort(([a], [b]) => a.localeCompare(b));
+export function sumGains(list) {
+  const out = {};
+  for (const g of list) for (const [k, v] of Object.entries(g)) out[k] = (out[k] || 0) + v;
+  return out;
+}

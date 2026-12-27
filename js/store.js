@@ -4,8 +4,9 @@ const TABLES = {
   players: ['created_at', 'id'], ranks: ['sort', 'id'], buildings: ['created_at', 'id'],
   authorizations: ['created_at', 'player_id', 'building_id'], wipe_log: ['first_at', 'player_id', 'building_id'],
   settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
+  wipes: ['started_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], stats: {}, mine: null };
 const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
 
 export class AppError extends Error {}
@@ -94,6 +95,7 @@ export class LiveStore extends Base {
       }
       await Promise.all(Object.keys(TABLES).map((t) => this.load(t)));
       this.set({ phase: 'ready', me });
+      this.loadStats().catch(() => {});
       this.syncSteam();
       if (!quiet) this.syncDiscord().catch(() => {});
       clearInterval(this.steamTimer);
@@ -114,6 +116,10 @@ export class LiveStore extends Base {
         }, 250);
       });
     }
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'wipe_stats' }, () => {
+      clearTimeout(this.timers.stats);
+      this.timers.stats = setTimeout(() => { if (this.state.phase === 'ready') this.loadStats().catch(() => {}); }, 1000);
+    });
     this.channel = ch.subscribe();
   }
 
@@ -128,6 +134,14 @@ export class LiveStore extends Base {
       if (data.length < 1000) break;
     }
     this.set({ [table]: table === 'settings' ? rows[0] : rows });
+  }
+
+  // Счётчики большие, поэтому держим в памяти только те вайпы, которые открывали
+  async loadStats(wipeId = this.state.wipes.find((w) => !w.ended_at)?.id) {
+    if (!wipeId) return;
+    const { data, error } = await this.db.from('wipe_stats').select('*').eq('wipe_id', wipeId).limit(1000);
+    if (error) throw explain(error);
+    this.set({ stats: { ...this.state.stats, [wipeId]: data } });
   }
 
   async run(query, ...reload) {
@@ -149,16 +163,41 @@ export class LiveStore extends Base {
   update(table, match, patch) { return this.run(this.db.from(table).update(patch).match(match), table); }
   remove(table, match) { return this.run(this.db.from(table).delete().match(match), table); }
 
-  addPlayers(ids) {
-    return this.run(this.db.from('players')
-      .upsert(ids.map((steam_id) => ({ steam_id })), { onConflict: 'steam_id', ignoreDuplicates: true }).select('steam_id'), 'players');
+  async addPlayers(ids) {
+    const added = await this.run(this.db.from('players')
+      .upsert(ids.map((steam_id) => ({ steam_id })), { onConflict: 'steam_id', ignoreDuplicates: true }).select('steam_id'));
+    const guests = await this.run(this.db.from('players').update({ side: 'clan' }).in('steam_id', ids).eq('side', 'guest').select('steam_id'), 'players');
+    return [...added, ...guests];
   }
   authorize(building_id, player_id) {
     return this.run(this.db.from('authorizations').insert({ building_id, player_id }), 'authorizations', 'wipe_log');
   }
   removeBuilding(id) { return this.run(this.db.from('buildings').delete().eq('id', id), 'buildings', 'authorizations'); }
   removePlayer(id) { return this.run(this.db.from('players').delete().eq('id', id), 'players', 'authorizations', 'wipe_log'); }
-  resetWipe() { return this.run(this.db.rpc('reset_wipe'), 'buildings', 'authorizations', 'wipe_log', 'settings'); }
+  async startWipe(server) {
+    // Последний раз снимаем счётчики, чтобы хвост старого вайпа не попал в новый
+    await this.syncStats(true).catch(() => {});
+    await this.run(this.db.rpc('start_wipe', { p_server: server?.name || '', p_addr: server?.addr || '' }), 'buildings', 'authorizations', 'wipe_log', 'settings', 'wipes');
+    await this.loadStats();
+  }
+  async rust(body) {
+    const { data, error } = await this.db.functions.invoke('rust-stats', { body });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Статистика Steam сейчас недоступна.');
+    }
+    return data;
+  }
+  async findServers(query) {
+    const data = await this.rust({ action: 'servers', query });
+    if (data.no_key) throw new AppError('Список серверов заработает после подключения ключа Steam.');
+    return data.servers;
+  }
+  async syncStats(force) {
+    const data = await this.rust({ action: 'sync', force });
+    if (!data.skipped) await Promise.all([this.load('players'), this.loadStats()]);
+  }
   setAccess(target, new_access) {
     return this.run(new_access === 'auto' ? this.db.rpc('set_access_auto', { target }) : this.db.rpc('set_access', { target, new_access }), 'profiles');
   }

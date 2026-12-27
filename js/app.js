@@ -6,6 +6,7 @@ import { EnemiesPage, BanDialog } from './enemies.js';
 import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
+import { WipePage } from './wipe.js';
 import { SettingsPage, isWaiting } from './settings.js';
 
 function Gate({ children }) {
@@ -28,7 +29,7 @@ function Pending({ st }) {
     <main class="page"><${MePage} st=${st} waiting /></main>`;
 }
 
-const TABS = [['players', 'Игроки'], ['discord', 'Discord'], ['enemies', 'Враги народа', 'Враги'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
+const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['discord', 'Discord'], ['enemies', 'Враги народа', 'Враги'], ['settings', 'Настройки', 'Опции'], ['auth', 'Авторизация', 'Авториз.']];
 
 function App() {
   const st = useStore();
@@ -71,7 +72,7 @@ function App() {
       st, isAdmin, isOwner, sub: route[1],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan,
     };
-    const Page = { players: PlayersPage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab];
+    const Page = { players: PlayersPage, wipe: WipePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab];
     body = html`
       <header class="top"><div class="top-in">
         <a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>

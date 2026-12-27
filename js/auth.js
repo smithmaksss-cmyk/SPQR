@@ -1,5 +1,6 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, toast, byName, Dialog, Busy, Avatar, Who, Search, SubNav, Cross } from './ui.js';
+import { StartWipe } from './wipe.js';
 import { upkeepPercent, playerName, playerAvatar, matchPlayer, people, fmt, fmtDate } from './logic.js';
 
 export function AuthPage(props) {
@@ -161,12 +162,6 @@ function Wipe({ st, isAdmin, open }) {
           <span class="wipe-places">${seen.get(p.id).places.join(', ')}</span>
           <span class="muted">${fmtDate(seen.get(p.id).first)}</span>
           <span class=${`now ${now.has(p.id) ? 'now-in' : ''}`}>${now.has(p.id) ? 'Авторизован' : 'Не авторизован'}</span></li>`)}</ul>`}
-    ${asking && html`<${Dialog} title="Начать новый вайп?" onClose=${() => setAsking(false)}>
-      <p>Будут удалены без возможности вернуть:</p>
-      <ul class="plain"><li>постройки: ${st.buildings.length}</li><li>текущие авторизации: ${st.authorizations.length}</li><li>список за вайп: ${people(all.length)}</li></ul>
-      <p>Игроки, враги, ранги и доступы останутся.</p>
-      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Отмена</button>
-        <${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.resetWipe(), 'Новый вайп начат')) setAsking(false); }}>Начать новый вайп</${Busy}></div>
-    </${Dialog}>`}
+    ${asking && html`<${StartWipe} st=${st} onClose=${() => setAsking(false)} />`}
   </div>`;
 }

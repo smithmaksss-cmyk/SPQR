@@ -114,7 +114,7 @@ function Ranks({ st, isOwner }) {
 /* Главная страница */
 function HomeEditor({ st }) {
   const { site, news, channels } = st.pub;
-  const [form, setForm] = useState({ tagline: site.tagline, about: site.about, join_url: site.join_url || '' });
+  const [form, setForm] = useState({ tagline: site.tagline, about: site.about, join_url: site.join_url || '', wipe_time: site.wipe_time || '' });
   const [url, setUrl] = useState('');
   const [post, setPost] = useState(null);
   const field = (k) => ({ value: form[k], onInput: (e) => setForm({ ...form, [k]: e.target.value }) });
@@ -123,7 +123,7 @@ function HomeEditor({ st }) {
     let join = form.join_url.trim();
     if (join && !/^https?:\/\//.test(join)) join = `https://${join}`;
     join = join.replace(/^http:/, 'https:');
-    return attempt(() => store.update('site', { id: true }, { tagline: form.tagline.trim(), about: form.about.trim(), join_url: join || null }), 'Главная сохранена');
+    return attempt(() => store.update('site', { id: true }, { tagline: form.tagline.trim(), about: form.about.trim(), join_url: join || null, wipe_time: form.wipe_time || null }), 'Главная сохранена');
   };
   const addChannel = (e) => {
     e.preventDefault();
@@ -142,6 +142,8 @@ function HomeEditor({ st }) {
       <label class="field"><span>Рассказ о клане</span><textarea rows="6" maxlength="3000" ...${field('about')}></textarea></label>
       <label class="field"><span>Куда ведёт «Вступить в клан»</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
         <small>Если пусто, кнопка отправляет человека войти через Discord, и он появляется в заявках.</small></label>
+      <label class="field"><span>Время глобального вайпа по Москве</span><input type="time" ...${field('wipe_time')} />
+        <small>Если пусто, берётся расписание Facepunch: 19:00 по Лондону. Это 22:00 МСК зимой и 21:00 МСК летом.</small></label>
       <button class="btn btn-main">Сохранить</button></form>
     <div class="block"><h2>YouTube</h2>
       <ul class="rows">${channels.map((c) => html`<li class="row" key=${c.id}><span class="who who-static"><${Avatar} src=${c.avatar_url} name=${c.title || 'Y'} /><span class="who-text"><span class="who-name">${c.title || c.url.split('/').pop()}</span>

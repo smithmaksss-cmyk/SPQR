@@ -5,12 +5,13 @@ import {
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
 } from './logic.js';
+import { PlayerStats } from './wipe.js';
 
 const nextPage = 100;
 
 function Row({ p, rank, open }) {
   return html`<li class="row">
-    <${Who} p=${p} rank=${rank} onOpen=${() => open(p.id)} />
+    <${Who} p=${p} rank=${rank} onOpen=${() => open(p.id)} sub=${p.side === 'guest' ? html`<span class="guest">Не в клане</span><${Status} p=${p} />` : undefined} />
     <${Where} p=${p} />
     <span class="cell-hours" title="Во всех играх Steam за последние 2 недели">${p.steam_hours_2w != null && html`${hours(p.steam_hours_2w)}<small> за 2 нед.</small>`}</span>
     <span class="cell-hours" title="Всего в Rust">${p.rust_hours != null && html`${hours(p.rust_hours)}<small> в Rust</small>`}</span>
@@ -26,8 +27,10 @@ export function PlayersPage({ st, isAdmin, open }) {
   const [limit, setLimit] = useState(nextPage);
   useEffect(() => { store.syncBm().catch(() => {}); }, []);
   const ranks = new Map(st.ranks.map((r) => [r.id, r]));
-  const clan = st.players.filter((p) => p.side === 'clan');
-  const shown = clan.filter((p) => matchPlayer(p, q) && (!rank || (rank === 'none' ? !p.rank_id : p.rank_id === rank))).sort(byName);
+  // Сюда входят и те, кто сам привязал Steam, но в клан ещё не принят
+  const clan = st.players;
+  const fits = (p) => !rank || (rank === 'guest' ? p.side === 'guest' : rank === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === rank);
+  const shown = clan.filter((p) => matchPlayer(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
     <header class="page-head"><h1>Игроки</h1><span class="head-count">${clan.length}</span>
       ${isAdmin && html`<div class="head-actions"><button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button></div>`}</header>
@@ -37,7 +40,7 @@ export function PlayersPage({ st, isAdmin, open }) {
       <select aria-label="Ранг" value=${rank} onChange=${(e) => setRank(e.target.value)}>
         <option value="">Все ранги</option>
         ${st.ranks.map((r) => html`<option value=${r.id}>${r.name}</option>`)}
-        <option value="none">Без ранга</option></select>
+        <option value="none">Без ранга</option>${clan.some((p) => p.side === 'guest') && html`<option value="guest">Не в клане</option>`}</select>
     </div>`}
     ${!clan.length ? html`<div class="empty"><p>${isAdmin ? 'Вставь SteamID или ссылки на профили, можно сразу списком. Другой путь: открой вкладку Discord и привяжи Steam к участнику сервера.' : 'Админ ещё не добавил игроков.'}</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск или ранг.</p>`
@@ -118,6 +121,8 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
     if (await attempt(() => store.update('players', { id: p.id }, patch), 'Карточка сохранена') && bm.id && bm.id !== p.bm_id) store.syncBm([p.id]).catch(fail);
   };
   return html`<${Dialog} title=${playerName(p)} onClose=${onClose} wide>
+    ${p.side === 'guest' && html`<div class="notice guest-note"><p>Привязал свой Steam на сайте, но в клан не принят.${isAdmin ? ' Доступ к базе открывается отдельно, в настройках.' : ''}</p>
+      ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.update('players', { id: p.id }, { side: 'clan' }), 'Добавлен в клан')}>Добавить в клан</${Busy}>`}</div>`}
     <div class="card-top">
       <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} />
       <dl class="facts">
@@ -141,6 +146,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       ${p.bm_id ? html`<a href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">BattleMetrics</a>`
         : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
     </p>
+    <${PlayerStats} st=${st} p=${p} />
     <${Servers} p=${p} st=${st} isAdmin=${isAdmin} />
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>

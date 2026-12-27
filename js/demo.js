@@ -41,13 +41,20 @@ export class DemoStore extends Base {
     const nameOf = Object.fromEntries(buildings.map((b) => [b.id, b.name]));
     const wipe_log = authorizations.map((a) => ({ player_id: a.player_id, building_id: a.building_id, building_name: nameOf[a.building_id], first_at: a.created_at }));
     wipe_log.push({ player_id: 'clan14', building_id: 'b1', building_name: 'Главный дом', first_at: back(66) });
+    const wipes = [{ id: 'w1', server_name: 'Пример Vanilla Main', server_addr: '203.0.113.5:28015', started_at: back(830), ended_at: back(72) }, { id: 'w2', server_name: 'Пример Vanilla Long', server_addr: '203.0.113.7:28015', started_at: back(72), ended_at: null }];
+    const tally = (i, k) => ({ kill_player: (i * 37 + k * 11) % 64, deaths: 9 + (i * 23 + k) % 41, headshot: (i * 19) % 33, bullet_hit_player: 90 + (i * 71) % 420, bullet_fired: 700 + (i * 977) % 5200, arrow_hit_player: i % 9, wounded: i % 12, wounded_assisted: i % 7,
+      harvested_wood: 9000 + (i * 7919) % 88000, harvested_stones: 14000 + (i * 10007) % 120000, 'acquired_metal.ore': 6000 + (i * 6101) % 52000, 'harvest.sulfur_ore': 4000 + (i * 5077) % 61000, acquired_scrap: 300 + (i * 433) % 5200, harvested_cloth: (i * 211) % 1900, destroyed_barrels: (i * 31) % 300,
+      placed_blocks: (i * 173) % 1400, upgraded_blocks: (i * 131) % 1100, wires_connected: i === 2 ? 212 : i % 4, blueprint_studied: i % 21, rocket_fired: i % 5 ? 0 : 8 + i, grenades_thrown: i % 14, kill_scientist: (i * 13) % 70, kill_bear: i % 6, kill_boar: i % 8, missions_completed: i % 4, MAP_OPENED: 200 + i * 9 });
+    const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: {}, last: tally(i, k), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
+    [9, 16].forEach((i) => { players[i].stats_hidden = true; });
+    players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
-      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist,
+      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats,
       settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true },
       pub: {
-        site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', join_url: null },
+        site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', join_url: null, wipe_time: null },
         news: [{ id: 'n1', title: 'Пример новости: новый вайп в четверг', body: 'Сбор за час до старта. Роли и задачи раздаём в голосовом канале.', published_at: back(20) },
           { id: 'n2', title: 'Пример новости: набор строителей', body: 'Нужны двое, кто умеет быстро поднимать базу.', published_at: back(190) }],
         channels: [{ id: 'c1', url: 'https://www.youtube.com/@example', title: 'Пример канала', avatar_url: null, sort: 0 }],
@@ -111,8 +118,9 @@ export class DemoStore extends Base {
   }
   async addPlayers(ids) {
     const fresh = ids.filter((x) => !this.state.blacklist.some((e) => e.steam_id === x) && !this.state.players.some((p) => p.steam_id === x));
-    this.set({ players: [...this.state.players, ...fresh.map((steam_id) => ({ id: crypto.randomUUID(), steam_id, side: 'clan', created_at: new Date().toISOString() }))] });
-    return fresh.map((steam_id) => ({ steam_id }));
+    const guests = this.state.players.filter((p) => p.side === 'guest' && ids.includes(p.steam_id));
+    this.set({ players: [...this.state.players.map((p) => (guests.includes(p) ? { ...p, side: 'clan' } : p)), ...fresh.map((steam_id) => ({ id: crypto.randomUUID(), steam_id, side: 'clan', created_at: new Date().toISOString() }))] });
+    return [...guests.map((p) => p.steam_id), ...fresh].map((steam_id) => ({ steam_id }));
   }
   async authorize(building_id, player_id) {
     const now = new Date().toISOString(), s = this.state;
@@ -126,9 +134,21 @@ export class DemoStore extends Base {
     await this.remove('authorizations', { player_id: id });
     await this.remove('wipe_log', { player_id: id });
   }
-  async resetWipe() {
-    this.set({ buildings: [], authorizations: [], wipe_log: [], settings: { ...this.state.settings, wipe_started_at: new Date().toISOString() } });
+  async startWipe(server) {
+    const now = new Date().toISOString(), wid = crypto.randomUUID(), s = this.state;
+    const old = s.wipes.find((w) => !w.ended_at);
+    this.set({
+      buildings: [], authorizations: [], wipe_log: [], settings: { ...s.settings, wipe_started_at: now },
+      wipes: [...s.wipes.map((w) => (w.ended_at ? w : { ...w, ended_at: now })), { id: wid, server_name: server?.name || null, server_addr: server?.addr || null, started_at: now, ended_at: null }],
+      stats: { ...s.stats, [wid]: s.stats[old.id].map((r) => ({ ...r, wipe_id: wid, base: r.last, since: now, updated_at: now })) },
+    });
   }
+  async findServers(q) {
+    return ['Main', 'Long', 'Medium', 'Small', 'Mondays', 'Low Pop'].map((n, i) => ({ name: `Rustoria Пример ${n}`, addr: `203.0.113.${20 + i}:28010`, players: 320 - i * 48, max: 350 }))
+      .filter((s) => s.name.toLowerCase().includes(q.toLowerCase()));
+  }
+  async loadStats() {}
+  async syncStats() {}
   async setAccess(id, access) {
     await this.update('profiles', { id }, access === 'auto' ? { manual: false } : { access, manual: true });
   }
