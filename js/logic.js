@@ -43,7 +43,8 @@ export function parseDiscord(raw) {
   return m ? { id: m[1] } : { bad: true };
 }
 
-export const playerName = (p) => p.alias || p.nickname || p.steam_id;
+export const playerName = (p) => p.alias || p.nickname || p.discord_nick || p.steam_id;
+export const playerAvatar = (p) => p.avatar_url || p.discord_avatar_url;
 
 const norm = (s) => (s || '').toLowerCase().replaceAll('ё', 'е');
 
@@ -52,7 +53,7 @@ export function matchPlayer(p, query) {
   if (!q) return true;
   const asSteam = parseSteam(query);
   if (asSteam?.id) return p.steam_id === asSteam.id;
-  return norm(p.nickname).includes(q) || norm(p.alias).includes(q) || p.steam_id.includes(q)
+  return norm(p.nickname).includes(q) || norm(p.alias).includes(q) || norm(p.discord_nick).includes(q) || p.steam_id.includes(q)
     || (p.discord_id || '').includes(q);
 }
 

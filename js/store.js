@@ -3,9 +3,9 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const TABLES = {
   players: ['created_at', 'id'], ranks: ['sort', 'id'], buildings: ['created_at', 'id'],
   authorizations: ['created_at', 'player_id', 'building_id'], wipe_log: ['first_at', 'player_id', 'building_id'],
-  settings: ['id'], profiles: ['created_at', 'id'],
+  settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [] };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [] };
 
 export class AppError extends Error {}
 
@@ -21,7 +21,7 @@ function explain(error) {
 }
 
 class Base {
-  state = { phase: 'loading', me: null, steamKey: true, ...EMPTY };
+  state = { phase: 'loading', me: null, steamKey: true, discordBot: true, ...EMPTY };
   listeners = new Set();
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   set(patch) { this.state = { ...this.state, ...patch }; this.listeners.forEach((f) => f()); }
@@ -72,10 +72,16 @@ export class LiveStore extends Base {
       const { data: me, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
       if (error) throw explain(error);
       if (!this.channel) this.listen();
-      if (!me || me.access === 'pending') return this.set({ ...EMPTY, phase: 'pending', me });
+      if (!me || me.access === 'pending') {
+        this.set({ ...EMPTY, phase: 'pending', me });
+        // У кого есть клановая роль, тому доступ может открыться сразу
+        if (me && !quiet) this.syncDiscord().catch(() => {});
+        return;
+      }
       await Promise.all(Object.keys(TABLES).map((t) => this.load(t)));
       this.set({ phase: 'ready', me });
       this.syncSteam();
+      if (!quiet) this.syncDiscord().catch(() => {});
       clearInterval(this.steamTimer);
       this.steamTimer = setInterval(() => { if (!document.hidden) this.syncSteam(); }, 120_000);
     } catch (e) {
@@ -150,6 +156,31 @@ export class LiveStore extends Base {
     this.set({ steamKey: !data.no_key });
     return data;
   }
+  async discord(body) {
+    const { data, error } = await this.db.functions.invoke('discord', { body });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Discord сейчас недоступен.');
+    }
+    const ready = !data.no_token && !data.no_guild;
+    this.set({ discordBot: ready });
+    if (!ready) throw new AppError('Бот Discord ещё не подключён.');
+    return data;
+  }
+  // Новые данные приходят сами через подписку, но после ручного запуска не ждём её
+  async syncDiscord(force) {
+    await this.discord({ action: 'sync', force });
+    if (force) await Promise.all(['players', 'discord_roles', 'settings', 'ranks'].map((t) => this.load(t)));
+  }
+  async discordMembers() {
+    if (!this.members || Date.now() - this.membersAt > 60_000) {
+      this.members = (await this.discord({ action: 'members' })).members;
+      this.membersAt = Date.now();
+    }
+    return this.members;
+  }
+
   async resolveNames(names) {
     const data = await this.steam({ action: 'resolve', names });
     if (data.no_key) throw new AppError('Короткие ссылки заработают после подключения ключа Steam. Пока добавь SteamID цифрами.');
@@ -172,10 +203,12 @@ export class DemoStore extends Base {
   async start() {
     const names = ['Маркус', 'Децим', 'Корнелия', 'Тит', 'Луций', 'Валерия', 'Гай Железный', 'Аврелий', 'Флавия', 'Секст', 'Публий', 'Кассия', 'Нерва', 'Квинт', 'Друз', 'Октавия', 'Руф', 'Сабина'];
     const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
-    const ranks = [{ id: 'r1', name: 'Сенатор', color: '#e0b04a', sort: 1 }, { id: 'r2', name: 'Гражданин', color: '#b9a58c', sort: 2 }];
+    const ranks = [{ id: 'r1', name: 'Сенатор', color: '#e0b04a', sort: 0, discord_role_id: 'd2' }, { id: 'r2', name: 'Гражданин', color: '#b9a58c', sort: 1, discord_role_id: 'd1' }];
+    const discord_roles = [{ id: 'd0', name: 'Рекрут', color: '#2ecc71', position: 1 }, { id: 'd1', name: 'Гражданин', color: '#ff0700', position: 2 }, { id: 'd2', name: 'Сенатор', color: '#9e6bff', position: 3 }, { id: 'd3', name: 'Диктатор', color: '#f1c40f', position: 4 }];
+    const link = (i) => (i % 2 ? null : { discord_id: `1000000000000000${10 + i}`, discord_nick: names[i], in_discord: i !== 10 });
     const players = names.map((nickname, i) => ({
       id: `p${i}`, steam_id: '765611900000' + String(10007 + i * 731), nickname, alias: i === 6 ? 'Железный' : null,
-      rank_id: i < 4 ? 'r1' : i < 15 ? 'r2' : null, discord_id: null, note: i === 2 ? 'Отвечает за электрику' : null,
+      rank_id: i < 4 ? 'r1' : i < 15 ? 'r2' : null, discord_id: null, rank_locked: false, ...link(i), note: i === 2 ? 'Отвечает за электрику' : null,
       persona_state: i % 3 ? 1 : 0, game_id: i % 4 === 1 ? '252490' : null, is_public: i !== 9, rust_hours: i === 9 ? null : 640 + i * 397,
       vac_bans: 0, game_bans: i === 13 ? 1 : 0, days_since_ban: i === 13 ? 1240 : 0, synced_at: ago(0), created_at: ago(300 - i),
     }));
@@ -189,8 +222,8 @@ export class DemoStore extends Base {
     const me = { id: 'u1', display_name: 'Ты', access: this.access, created_at: ago(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', created_at: ago(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', created_at: ago(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', created_at: ago(2) }];
     this.set({
-      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles,
-      settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: ago(72) },
+      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles,
+      settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: ago(72), discord_guild_name: 'Пример', discord_synced_at: ago(0.05), discord_error: null, auto_access: false },
     });
   }
 
@@ -204,7 +237,8 @@ export class DemoStore extends Base {
   }
   async update(table, match, patch) {
     if (table === 'settings') return this.set({ settings: { ...this.state.settings, ...patch } });
-    this.set({ [table]: this.state[table].map((r) => (this.hit(r, match) ? { ...r, ...patch } : r)) });
+    const rows = this.state[table].map((r) => (this.hit(r, match) ? { ...r, ...patch } : r));
+    this.set({ [table]: table === 'ranks' ? rows.sort((x, y) => x.sort - y.sort) : rows });
   }
   async remove(table, match) { this.set({ [table]: this.state[table].filter((r) => !this.hit(r, match)) }); }
   async addPlayers(ids) {
@@ -233,4 +267,8 @@ export class DemoStore extends Base {
   async setAccess(id, access) { await this.update('profiles', { id }, { access }); }
   async resolveNames() { throw new AppError('В примере работают только SteamID цифрами.'); }
   async syncSteam() { return { skipped: true }; }
+  async syncDiscord() { this.set({ settings: { ...this.state.settings, discord_synced_at: new Date().toISOString() } }); }
+  async discordMembers() {
+    return ['Маркус', 'Децим', 'Тит', 'Валерия', 'Юлия', 'Сабина'].map((nick, i) => ({ id: `1000000000000001${10 + i}`, nick, username: `user${i}`, avatar: null }));
+  }
 }

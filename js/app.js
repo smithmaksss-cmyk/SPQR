@@ -1,7 +1,7 @@
 import { html, render, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import { LiveStore, DemoStore } from './store.js';
 import {
-  upkeepPercent, parseSteamList, parseDiscord, playerName, matchPlayer, steamStatus,
+  upkeepPercent, parseSteamList, parseDiscord, playerName, playerAvatar, matchPlayer, steamStatus,
   plural, people, fmt, fmtDate,
 } from './logic.js';
 
@@ -109,10 +109,10 @@ function Rank({ rank }) {
 function Who({ p, rank, onOpen, sub }) {
   const name = playerName(p);
   return html`<button class="who" onClick=${onOpen} title="Открыть карточку">
-    <${Avatar} src=${p.avatar_url} name=${name} key=${p.avatar_url} />
+    <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
       <span class="who-name">${name}</span>
-      <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />`}</span>
+      <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;
 }
@@ -140,7 +140,7 @@ function Formation({ list, settings: s, open }) {
     for (let i = from; i < to; i++) {
       const p = list[i];
       seats.push(p
-        ? html`<button key=${p.id} class="seat" title=${playerName(p)} aria-label=${playerName(p)} onClick=${() => open(p.id)}><${Avatar} src=${p.avatar_url} name=${playerName(p)} /></button>`
+        ? html`<button key=${p.id} class="seat" title=${playerName(p)} aria-label=${playerName(p)} onClick=${() => open(p.id)}><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} /></button>`
         : html`<span key=${`e${i}`} class="seat seat-empty"></span>`);
     }
     if (!seats.length) return null;
@@ -290,7 +290,7 @@ function Picker({ st, b, taken }) {
     <ul class="rows picker-rows">
       ${found.slice(0, 60).map((p) => html`<li key=${p.id}>
         <${Busy} class="pick" onClick=${() => add(p)}>
-          <${Avatar} src=${p.avatar_url} name=${playerName(p)} key=${p.avatar_url} />
+          <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />
           <span class="who-text"><span class="who-name">${playerName(p)}</span>
             <span class="who-sub">${p.steam_id}</span></span>
           <span class="pick-action">Прописать</span>
@@ -401,8 +401,9 @@ function AddPlayers({ st, onClose }) {
 
 function PlayerCard({ st, id, isAdmin, isOwner, onClose }) {
   const p = st.players.find((x) => x.id === id);
-  const [form, setForm] = useState(() => p && ({ alias: p.alias || '', rank_id: p.rank_id || '', discord: p.discord_id || '', note: p.note || '' }));
+  const [form, setForm] = useState(() => p && ({ alias: p.alias || '', rank_id: p.rank_id || '', rank_locked: !!p.rank_locked, discord: p.discord_id || '', note: p.note || '' }));
   const [asking, setAsking] = useState(false);
+  const [picking, setPicking] = useState(false);
   useEffect(() => { if (!p) onClose(); }, [!p]);
   if (!p) return null;
   const rank = st.ranks.find((r) => r.id === p.rank_id);
@@ -413,12 +414,17 @@ function PlayerCard({ st, id, isAdmin, isOwner, onClose }) {
     const d = parseDiscord(form.discord);
     if (d.bad) return toast('Нужен числовой ID Discord или ссылка вида discord.com/users/…', { error: true });
     if (await attempt(() => store.update('players', { id: p.id }, {
-      alias: form.alias.trim() || null, rank_id: form.rank_id || null, discord_id: d.id, note: form.note.trim() || null,
-    }), 'Карточка сохранена')) onClose();
+      alias: form.alias.trim() || null, rank_id: form.rank_id || null, rank_locked: !!d.id && form.rank_locked,
+      discord_id: d.id, note: form.note.trim() || null,
+    }), 'Карточка сохранена')) {
+      if (d.id && d.id !== p.discord_id) store.syncDiscord(true).catch((e) => toast(e.message, { error: true }));
+      onClose();
+    }
   };
+  const mapped = st.ranks.some((r) => r.discord_role_id);
   return html`<${Dialog} title=${playerName(p)} onClose=${onClose} wide>
     <div class="card-top">
-      <${Avatar} src=${p.avatar_url} name=${playerName(p)} />
+      <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} />
       <dl class="facts">
         ${p.alias && p.nickname && html`<div><dt>Ник в Steam</dt><dd>${p.nickname}</dd></div>`}
         <div><dt>Статус</dt><dd><${Status} p=${p} /></dd></div>
@@ -428,6 +434,7 @@ function PlayerCard({ st, id, isAdmin, isOwner, onClose }) {
         ${p.vac_bans != null && html`<div><dt>Баны</dt><dd>${p.vac_bans || p.game_bans ? html`<${Bans} p=${p} />, последний ${p.days_since_ban} дн. назад` : 'Нет'}</dd></div>`}
         <div><dt>Прописан сейчас</dt><dd><${Homes} list=${homes} /></dd></div>
         <div><dt>За этот вайп</dt><dd>${log.length ? log.map((l) => l.building_name).join(', ') : 'Не был авторизован'}</dd></div>
+        ${p.discord_id && html`<div><dt>Discord</dt><dd>${p.discord_nick || 'Привязан'}${p.in_discord === false && html`, <span class="gone">нет на сервере</span>`}</dd></div>`}
         ${!isAdmin && rank && html`<div><dt>Ранг</dt><dd><${Rank} rank=${rank} /></dd></div>`}
         ${!isAdmin && p.note && html`<div><dt>Заметка</dt><dd class="note">${p.note}</dd></div>`}
       </dl>
@@ -438,9 +445,12 @@ function PlayerCard({ st, id, isAdmin, isOwner, onClose }) {
     </p>
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>
-      <label class="field"><span>Ранг</span><select value=${form.rank_id} onChange=${(e) => setForm({ ...form, rank_id: e.target.value })}>
+      <div class="field"><label class="field"><span>Ранг</span><select value=${form.rank_id} onChange=${(e) => setForm({ ...form, rank_id: e.target.value, rank_locked: true })}>
         <option value="">Без ранга</option>${st.ranks.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>
-      <label class="field"><span>ID или ссылка на профиль Discord</span><input inputmode="url" placeholder="123456789012345678" ...${field('discord')} /></label>
+        ${mapped && form.discord.trim() && html`<label class="check"><input type="checkbox" checked=${form.rank_locked} onChange=${(e) => setForm({ ...form, rank_locked: e.target.checked })} /><span>Закрепить: роли Discord не меняют ранг</span></label>`}</div>
+      <div class="field field-full"><label class="field"><span>Discord: ID или ссылка на профиль</span><input inputmode="url" placeholder="123456789012345678" ...${field('discord')} /></label>
+        ${picking ? html`<${MemberPicker} st=${st} self=${p.id} hint=${p.nickname} onPick=${(m) => { setForm({ ...form, discord: m.id }); setPicking(false); }} />`
+          : st.discordBot && html`<button type="button" class="link" onClick=${() => setPicking(true)}>Выбрать с сервера Discord</button>`}</div>
       <label class="field field-full"><span>Заметка</span><textarea rows="3" maxlength="2000" ...${field('note')}></textarea></label>
     </div>
     <div class="actions">
@@ -449,6 +459,27 @@ function PlayerCard({ st, id, isAdmin, isOwner, onClose }) {
         : html`<button class="btn btn-quiet" onClick=${() => setAsking(true)}>Удалить из базы</button>`)}
       <${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div>`}
   </${Dialog}>`;
+}
+
+function MemberPicker({ st, self, hint, onPick }) {
+  const [list, setList] = useState(null);
+  const [q, setQ] = useState('');
+  useEffect(() => { store.discordMembers().then(setList, (e) => { toast(e.message, { error: true }); setList([]); }); }, []);
+  if (!list) return html`<p class="muted">Загружаю участников…</p>`;
+  const taken = new Set(st.players.filter((p) => p.id !== self && p.discord_id).map((p) => p.discord_id));
+  const low = (s) => (s || '').toLowerCase();
+  const has = (m, t) => low(m.nick).includes(t) || low(m.username).includes(t);
+  const near = low(hint);
+  const found = list.filter((m) => !taken.has(m.id) && has(m, low(q.trim())))
+    .sort((a, b) => (near ? has(b, near) - has(a, near) : 0) || a.nick.localeCompare(b.nick, 'ru'));
+  return html`<div class="members">
+    <${Search} value=${q} onInput=${setQ} label="Ник в Discord" autofocus />
+    <ul class="picker-rows">${found.slice(0, 40).map((m) => html`<li key=${m.id}><button type="button" class="pick" onClick=${() => onPick(m)}>
+      <${Avatar} src=${m.avatar} name=${m.nick} /><span class="who-text"><span class="who-name">${m.nick}</span><span class="who-sub">${m.username}</span></span>
+      <span class="pick-action">Выбрать</span></button></li>`)}</ul>
+    ${found.length > 40 && html`<p class="muted">Показаны первые 40 из ${found.length}. Уточни поиск.</p>`}
+    ${!found.length && html`<p class="muted">Свободных участников с таким ником нет.</p>`}
+  </div>`;
 }
 
 /* ---------- За вайп ---------- */
@@ -499,7 +530,8 @@ function SettingsPage({ st, isOwner }) {
     <header class="page-head"><h1>Настройки</h1></header>
     <${AccessList} st=${st} isOwner=${isOwner} />
     <${RanksEditor} st=${st} />
-    <${UpkeepEditor} key=${JSON.stringify(st.settings)} s=${st.settings} />
+    <${DiscordBlock} st=${st} />
+    <${UpkeepEditor} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />
   </section>`;
 }
 
@@ -539,31 +571,86 @@ function RanksEditor({ st }) {
     const sort = Math.max(0, ...st.ranks.map((r) => r.sort)) + 1;
     if (await attempt(() => store.insert('ranks', { name: name.trim(), color, sort }), 'Ранг добавлен')) setName('');
   };
+  const roles = [...st.discord_roles].sort((a, b) => b.position - a.position);
+  const roleOf = new Map(roles.map((r) => [r.id, r]));
+  const used = new Set(st.ranks.map((r) => r.discord_role_id).filter(Boolean));
+  const resync = () => store.syncDiscord(true).catch((e) => toast(e.message, { error: true }));
+  const reorder = async (ids) => {
+    for (const [i, id] of ids.entries()) {
+      if (st.ranks.find((r) => r.id === id)?.sort !== i) await store.update('ranks', { id }, { sort: i });
+    }
+  };
+  const lift = (i) => attempt(async () => {
+    const ids = st.ranks.map((r) => r.id);
+    [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+    await reorder(ids);
+    resync();
+  });
+  // Новый ранг встаёт на то же место, что и роль в Discord
+  const addRole = (role) => attempt(async () => {
+    const [made] = await store.insert('ranks', { name: role.name.slice(0, 40), color: role.color || '#b9a58c', sort: st.ranks.length, discord_role_id: role.id });
+    const ids = st.ranks.map((r) => r.id);
+    const at = st.ranks.findIndex((r) => (roleOf.get(r.discord_role_id)?.position ?? Infinity) < role.position);
+    ids.splice(at < 0 ? ids.length : at, 0, made.id);
+    await reorder(ids);
+    resync();
+  }, 'Ранг добавлен');
   const edit = (r, patch) => attempt(() => store.update('ranks', { id: r.id }, patch), 'Ранг сохранён');
   return html`<div class="block">
     <h2>Ранги</h2>
-    <p class="muted">Ранг не даёт прав на сайте.</p>
-    <ul class="rows">${st.ranks.map((r) => html`<li key=${r.id} class="row rank-row">
+    <p class="muted">Ранг не даёт прав на сайте. Если у человека несколько ролей, он получит ранг, который стоит выше.</p>
+    <ul class="rows">${st.ranks.map((r, i) => html`<li key=${r.id} class="row rank-row">
       <input type="color" aria-label=${`Цвет: ${r.name}`} value=${r.color} onChange=${(e) => edit(r, { color: e.target.value })} />
       <input class="rank-input" aria-label="Название ранга" maxlength="40" value=${r.name} onChange=${(e) => {
         const v = e.target.value.trim();
         if (v && v !== r.name) edit(r, { name: v }); else e.target.value = r.name;
       }} />
+      <button class="icon-btn" disabled=${!i} title="Поднять выше" aria-label=${`Поднять выше: ${r.name}`} onClick=${() => lift(i)}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10l5-5 5 5" stroke="currentColor" stroke-width="1.8" fill="none" /></svg></button>
+      <span class="rank-line">
+      ${roles.length > 0 && html`<select aria-label=${`Роль Discord для ранга ${r.name}`} value=${r.discord_role_id || ''} onChange=${async (e) => { if (await edit(r, { discord_role_id: e.target.value || null })) resync(); }}>
+        <option value="">Без роли Discord</option>
+        ${roles.filter((d) => d.id === r.discord_role_id || !used.has(d.id)).map((d) => html`<option value=${d.id}>${d.name}</option>`)}</select>`}
       <span class="muted">${people(count(r))}</span>
       ${asking === r.id
         ? html`<${Busy} class="btn btn-danger" onClick=${() => attempt(() => store.remove('ranks', { id: r.id }), 'Ранг удалён')}>Точно удалить</${Busy}>`
-        : html`<button class="btn btn-quiet" onClick=${() => setAsking(r.id)}>Удалить</button>`}
+        : html`<button class="btn btn-quiet" onClick=${() => setAsking(r.id)}>Удалить</button>`}</span>
     </li>`)}</ul>
+    ${roles.length > 0 && html`<label class="field rank-from"><span>Добавить ранг из роли Discord</span>
+      <select value="" onChange=${(e) => { const role = roleOf.get(e.target.value); e.target.value = ''; if (role) addRole(role); }}>
+        <option value="">Выбери роль</option>
+        ${roles.filter((d) => !used.has(d.id)).map((d) => html`<option value=${d.id}>${d.name}</option>`)}</select></label>`}
     <form class="rank-add" onSubmit=${add}>
       <input type="color" aria-label="Цвет нового ранга" value=${color} onInput=${(e) => setColor(e.target.value)} />
-      <input aria-label="Название нового ранга" placeholder="Новый ранг" maxlength="40" value=${name} onInput=${(e) => setName(e.target.value)} />
+      <input aria-label="Название нового ранга" placeholder="Ранг без Discord" maxlength="40" value=${name} onInput=${(e) => setName(e.target.value)} />
       <button class="btn">Добавить ранг</button></form>
   </div>`;
 }
 
-function UpkeepEditor({ s }) {
-  const keys = [['free_players', 'Игроков без надбавки', 1], ['mid_players', 'Следующих игроков по первой ставке', 1],
+function DiscordBlock({ st }) {
+  const s = st.settings;
+  const linked = st.players.filter((p) => p.discord_id).length;
+  return html`<div class="block">
+    <h2>Discord</h2>
+    ${!st.discordBot ? html`<p class="muted">Бот ещё не подключён.</p>`
+      : s.discord_error ? html`<p class="notice">${s.discord_error}.</p>`
+      : s.discord_synced_at ? html`<p class="muted">Сервер ${s.discord_guild_name}. Обновлено ${fmtDate(s.discord_synced_at)}, дальше само каждые 5 минут.</p>`
+      : html`<p class="muted">Роли ещё не загружались.</p>`}
+    <p>Привязано к Discord: ${linked} из ${st.players.length}. Привязать можно в карточке игрока.</p>
+    <label class="check"><input type="checkbox" checked=${s.auto_access} onChange=${async (e) => {
+      const el = e.target, on = el.checked;
+      if (await attempt(() => store.update('settings', { id: true }, { auto_access: on }), on ? 'Автоматический доступ включён' : 'Автоматический доступ выключен')) {
+        if (on) store.syncDiscord(true).catch((x) => toast(x.message, { error: true }));
+      } else el.checked = !on;
+    }} /><span>Открывать просмотр автоматически тем, у кого есть роль из списка рангов. Когда роль снимут, доступ закроется. Кого одобрили или закрыли вручную, это не касается.</span></label>
+    <${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Роли обновлены')}>Обновить сейчас</${Busy}>
+  </div>`;
+}
+
+const UPKEEP = [['free_players', 'Игроков без надбавки', 1], ['mid_players', 'Следующих игроков по первой ставке', 1],
     ['mid_rate', 'Первая ставка, % за каждого', 0.5], ['high_rate', 'Вторая ставка, % за каждого', 0.5], ['max_percent', 'Максимум, %', 1]];
+
+function UpkeepEditor({ s }) {
+  const keys = UPKEEP;
   const [form, setForm] = useState(() => Object.fromEntries(keys.map(([k]) => [k, s[k]])));
   const changed = keys.some(([k]) => Number(form[k]) !== Number(s[k]));
   const save = (e) => {

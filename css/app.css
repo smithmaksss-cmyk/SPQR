@@ -67,7 +67,7 @@ textarea { resize: vertical; }
 select { width: auto; max-width: 100%; }
 ::placeholder { color: #8d7e70; opacity: 1; }
 input[type=color] { width: 42px; height: 42px; padding: 4px; background: #0b0807; border: 1px solid #5a4538; border-radius: 3px; flex: none; cursor: pointer; }
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; align-content: start; }
 .field > span { font-weight: 500; }
 .field small { color: var(--ash); font-size: 14px; }
 .field select { width: 100%; }
@@ -167,6 +167,20 @@ button.seat:hover { border-color: var(--bone); }
 .empty { padding: 28px 0; max-width: 560px; display: grid; gap: 16px; justify-items: start; color: var(--ash); }
 .empty h1 { color: var(--bone); }
 
+.gone { color: var(--red-text); }
+.rank-row { flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+.rank-row .icon-btn:disabled { opacity: .3; cursor: default; }
+.rank-line { flex-basis: 100%; display: flex; align-items: center; gap: 12px; padding-left: 54px; }
+.rank-line select { flex: 1; min-width: 0; }
+.rank-line .muted { white-space: nowrap; }
+.rank-from { margin-top: 18px; }
+.block > .check { margin: 14px 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input:not([type=radio], [type=color]) { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; accent-color: var(--ochre); flex: none; }
+.members { display: grid; gap: 8px; }
+.members .picker-rows { max-height: 260px; margin: 0; }
+.field > .link { justify-self: start; }
+
 /* Окна */
 dialog { background: var(--panel); color: var(--bone); border: 0; border-top: 3px solid var(--ochre); padding: 0; width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
 dialog.wide { width: min(680px, calc(100vw - 24px)); }
@@ -247,10 +261,9 @@ dialog::backdrop { background: rgb(8 5 4 / .78); }
   .place { padding: 7px 9px; }
   .building .row { gap: 8px; }
   .tax { flex-direction: column; align-items: flex-start; }
-  .rank-add, .rank-row { flex-wrap: wrap; }
-  .rank-row { gap: 6px 14px; padding: 10px 0; }
-  .rank-row .rank-input { flex-basis: calc(100% - 60px); }
-  .rank-row .muted { flex: 1; }
+  .rank-add { flex-wrap: wrap; }
+  .rank-line { padding-left: 0; gap: 8px; }
+  .rank-line .btn { padding-inline: 8px; }
   .building .head-actions { margin-left: -16px; }
   .rank-add > input:not([type=color]) { flex: 1; }
 }
