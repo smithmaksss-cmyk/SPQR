@@ -3,9 +3,9 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const TABLES = {
   players: ['created_at', 'id'], ranks: ['sort', 'id'], buildings: ['created_at', 'id'],
   authorizations: ['created_at', 'player_id', 'building_id'], wipe_log: ['first_at', 'player_id', 'building_id'],
-  settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'],
+  settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [] };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], mine: null };
 const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
 
 export class AppError extends Error {}
@@ -87,6 +87,7 @@ export class LiveStore extends Base {
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
         this.set({ ...EMPTY, phase: 'pending', me });
+        this.loadMine().catch(() => {});
         // У кого есть клановая роль, тому доступ может открыться сразу
         if (me && !quiet) this.syncDiscord().catch(() => {});
         return;
@@ -148,9 +149,9 @@ export class LiveStore extends Base {
   update(table, match, patch) { return this.run(this.db.from(table).update(patch).match(match), table); }
   remove(table, match) { return this.run(this.db.from(table).delete().match(match), table); }
 
-  addPlayers(ids, side = 'clan', enemy_clan = null) {
+  addPlayers(ids) {
     return this.run(this.db.from('players')
-      .upsert(ids.map((steam_id) => ({ steam_id, side, enemy_clan })), { onConflict: 'steam_id', ignoreDuplicates: true }).select('steam_id'), 'players');
+      .upsert(ids.map((steam_id) => ({ steam_id })), { onConflict: 'steam_id', ignoreDuplicates: true }).select('steam_id'), 'players');
   }
   authorize(building_id, player_id) {
     return this.run(this.db.from('authorizations').insert({ building_id, player_id }), 'authorizations', 'wipe_log');
@@ -188,6 +189,15 @@ export class LiveStore extends Base {
   async syncDiscord(force) {
     await this.discord({ action: 'sync', force });
     if (force) await Promise.all(['players', 'discord_roles', 'discord_members', 'settings', 'ranks'].map((t) => this.load(t)));
+  }
+  ban(who, p_reason) {
+    return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
+      'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
+  }
+  async loadMine() {
+    const { data, error } = await this.db.rpc('my_profile');
+    if (error) throw explain(error);
+    this.set({ mine: data || {} });
   }
   async setRole(member, role, on) {
     await this.discord({ action: 'set_role', member, role, on });

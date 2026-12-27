@@ -142,11 +142,24 @@ button.seat:hover { border-color: var(--bone); }
 
 /* Люди, вайп */
 .where { width: 250px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell-bm { width: 110px; font-size: 15px; }
 .cell-hours small { color: var(--ash); font-size: 14px; }
-.enemy-clan { margin-top: 30px; }
-.enemy-clan h2 { font: 400 26px/1.2 var(--display); margin-bottom: 8px; }
-.enemy-clan h2 .muted { font-size: 20px; }
+/* Враги народа, личный профиль */
+.enemy-reason { flex: 1.6; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.enemy-links { display: flex; gap: 14px; width: 130px; }
+.card-links .enemy-links { width: auto; gap: 20px; }
+.enemy-date { width: 170px; text-align: right; font-size: 15px; }
+.ban-list { max-height: 300px; margin: 0; }
+.ban-mark { padding-left: 16px; }
+.me a { color: var(--bone); text-decoration: none; }
+.me a:hover, .me a[aria-current] { color: var(--ochre); }
+.me-right { margin-left: auto; }
+.me-head { display: flex; align-items: center; gap: 24px; margin-bottom: 40px; }
+.me-head .avatar { width: 112px; height: 112px; }
+.me-head .avatar-text { font-size: 68px; }
+.me-rank { font-size: 19px; margin-top: 6px; }
+.me-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 44px 56px; }
+.me-cols section { border-top: 3px solid var(--ochre); padding-top: 16px; display: grid; gap: 14px; align-content: start; }
+.me-cols .btn { display: inline-block; }
 .more { margin: 18px auto 0; display: block; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
 .member .chips { flex: 1.4; }
@@ -320,11 +333,16 @@ a.btn { text-decoration: none; }
   .tabs .long { display: none; }
   .tabs .short { display: inline; }
   .tabs .tab-small { font-size: 13px; margin: 0; padding: 0 4px; }
-  .where, .cell-bm, .member-steam { width: auto; max-width: 100%; }
-  .where:empty, .cell-bm:empty { display: none; }
+  .where, .member-steam { width: auto; max-width: 100%; }
+  .where:empty { display: none; }
   .people .steamid { display: none; }
   .facts .steamid { display: inline; }
   .member .chips { flex: none; width: 100%; }
+  .enemy-reason { flex: none; width: 100%; }
+  .enemy-links, .enemy-date { width: auto; }
+  .enemy-date { margin-left: auto; }
+  .me-head .avatar { width: 80px; height: 80px; }
+  .me-head .avatar-text { font-size: 48px; }
   .rank-line { flex-wrap: wrap; }
   .mini { flex: 1 1 45%; }
   .rank-count { width: auto; flex: 1; }

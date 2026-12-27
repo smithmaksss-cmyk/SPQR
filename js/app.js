@@ -1,7 +1,9 @@
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, demo, useStore, useRoute, attempt, Toasts, Busy } from './ui.js';
 import { Home } from './home.js';
-import { PlayersPage, EnemiesPage, PlayerCard } from './people.js';
+import { PlayersPage, PlayerCard } from './people.js';
+import { EnemiesPage, BanDialog } from './enemies.js';
+import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
 import { SettingsPage, isWaiting } from './settings.js';
@@ -21,12 +23,9 @@ function SignIn({ st }) {
 }
 
 function Pending({ st }) {
-  return html`<${Gate}>
-    <h1>Заявка отправлена</h1>
-    <p>${st.me ? `Ты вошёл как ${st.me.display_name}. ` : ''}База откроется сама, когда админ одобрит заявку или ты получишь роль клана в Discord.</p>
-    ${st.pub?.site?.join_url && html`<a class="btn btn-main" href=${st.pub.site.join_url} target="_blank" rel="noopener noreferrer">Discord клана</a>`}
-    <button class="btn" onClick=${() => store.signOut()}>Выйти</button>
-  </${Gate}>`;
+  return html`<header class="top"><div class="top-in"><a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
+      <div class="me me-right"><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
+    <main class="page"><${MePage} st=${st} waiting /></main>`;
 }
 
 const TABS = [['players', 'Игроки'], ['discord', 'Discord'], ['enemies', 'Враги народа', 'Враги'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
@@ -35,8 +34,9 @@ function App() {
   const st = useStore();
   const route = useRoute();
   const [card, setCard] = useState(null);
+  const [ban, setBan] = useState(null);
   useEffect(() => { store.start(); }, []);
-  useEffect(() => setCard(null), [route]);
+  useEffect(() => { setCard(null); setBan(null); }, [route]);
   // После входа через Discord ведём сразу в базу, а не на главную
   useEffect(() => {
     if (!['ready', 'pending'].includes(st.phase)) return;
@@ -59,25 +59,26 @@ function App() {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
     const tabs = TABS.filter(([k]) => k !== 'settings' || isAdmin);
-    const tab = tabs.some(([k]) => k === route[0]) ? route[0] : 'players';
+    const tab = route[0] === 'me' || tabs.some(([k]) => k === route[0]) ? route[0] : 'players';
     const waiting = isAdmin ? st.profiles.filter(isWaiting).length : 0;
     const page = {
       st, isAdmin, isOwner, sub: route[1],
-      open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }),
+      open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan,
     };
-    const Page = { players: PlayersPage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage }[tab];
+    const Page = { players: PlayersPage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab];
     body = html`
       <header class="top"><div class="top-in">
         <a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
         <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label, short]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
           ${short ? html`<span class="long">${label}</span><span class="short">${short}</span>` : label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут одобрения">${waiting}</span>`}</a>`)}</nav>
-        <div class="me"><span>${st.me.display_name}</span><button class="link" onClick=${() => store.signOut()}>${demo ? 'Закрыть пример' : 'Выйти'}</button></div>
+        <div class="me"><a href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}>${st.me.display_name}</a><button class="link" onClick=${() => store.signOut()}>${demo ? 'Закрыть пример' : 'Выйти'}</button></div>
       </div></header>
       ${demoBar}
       <main class="page"><${Page} key=${tab} ...${page} /></main>
       ${card && (card.member
         ? html`<${MemberCard} key=${`m${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`
-        : html`<${PlayerCard} key=${`p${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`)}`;
+        : html`<${PlayerCard} key=${`p${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`)}
+      ${ban && html`<${BanDialog} st=${st} target=${ban} onClose=${(done) => { setBan(null); if (done) setCard(null); }} />`}`;
   }
   return html`${body}<${Toasts} />`;
 }

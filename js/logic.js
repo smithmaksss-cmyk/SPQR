@@ -54,7 +54,7 @@ export function matchPlayer(p, query) {
   const asSteam = parseSteam(query);
   if (asSteam?.id) return p.steam_id === asSteam.id;
   return norm(p.nickname).includes(q) || norm(p.alias).includes(q) || norm(p.discord_nick).includes(q) || p.steam_id.includes(q)
-    || (p.discord_id || '').includes(q) || norm(p.enemy_clan).includes(q);
+    || (p.discord_id || '').includes(q);
 }
 
 export function parseBattlemetrics(raw) {

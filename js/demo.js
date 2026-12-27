@@ -20,7 +20,7 @@ export class DemoStore extends Base {
       { id: 's2', name: 'Пример Vanilla Main', hours: 210.2, first: back(9000), last: back(200 + i), online: false },
       { id: 's3', name: 'Пример Solo/Duo/Trio', hours: 12.8, first: back(4000), last: back(1500), online: false }];
     const base = (i, nickname, side) => ({
-      id: `${side}${i}`, side, steam_id: `765611900000${10007 + i * 731 + (side === 'enemy' ? 50000 : 0)}`, nickname, alias: null, note: null, enemy_clan: null,
+      id: `${side}${i}`, side, steam_id: `765611900000${10007 + i * 731}`, nickname, alias: null, note: null,
       rank_id: null, discord_id: null, discord_nick: null, in_discord: null, bm_id: null, bm_servers: null,
       persona_state: i % 3 ? 1 : 0, game_id: i % 4 === 1 ? '252490' : null, server_addr: i % 4 === 1 ? '203.0.113.7:28015' : null, server_name: i % 4 === 1 ? '[EU] Пример Вайп Четверг x2' : null,
       is_public: i !== 9, rust_hours: i === 9 ? null : 640 + i * 397, steam_hours: i === 9 ? null : 1900 + i * 611, steam_hours_2w: i === 9 ? null : (i * 17) % 90 + 0.5, rust_hours_2w: i === 9 ? null : (i * 13) % 70,
@@ -30,9 +30,10 @@ export class DemoStore extends Base {
       ...base(i, n, 'clan'), alias: i === 6 ? 'Железный' : null, rank_id: i < 4 ? 'r1' : i < 15 ? 'r2' : null, note: i === 2 ? 'Отвечает за электрику' : null,
       ...(i % 2 ? {} : { discord_id: id(i), discord_nick: n, in_discord: i !== 10 }),
     }));
-    [['Ганнибал', 'Карфаген'], ['Гамилькар', 'Карфаген'], ['Магон', 'Карфаген'], ['Бренн', 'Сеноны'], ['Аттил', null]].forEach(([n, clan], i) => {
-      players.push({ ...base(i, n, 'enemy'), enemy_clan: clan, bm_id: i < 3 ? String(100 + i) : null, bm_name: i < 3 ? n : null, bm_servers: i < 3 ? servers(i) : null, bm_synced_at: i < 3 ? back(0.1) : null });
-    });
+    const blacklist = [
+      { id: 'e1', steam_id: '76561190000060007', discord_id: null, name: 'Брут', steam_name: 'Brutus', discord_name: 'Брут', avatar_url: null, reason: 'Пример: открыл дверь чужому клану и унёс лут.', banned_at: back(900), banned_by: 'Маркус' },
+      { id: 'e2', steam_id: '76561190000060738', discord_id: id(40), name: 'Катилина', steam_name: 'catilina', discord_name: null, avatar_url: null, reason: 'Пример: подговаривал уйти и забрать базу.', banned_at: back(4200), banned_by: 'Децим' }];
+    Object.assign(players[1], { bm_id: '101', bm_name: 'Децим', bm_servers: servers(1), bm_synced_at: back(0.1) });
     const buildings = [{ id: 'b1', name: 'Главный дом', created_at: back(70) }, { id: 'b2', name: 'Ферма', created_at: back(50) }, { id: 'b3', name: 'Передовая база', created_at: back(9) }];
     const authorizations = [];
     const put = (b, list) => list.forEach((i, k) => authorizations.push({ building_id: b, player_id: `clan${i}`, created_at: back(69 - k * 2) }));
@@ -43,7 +44,7 @@ export class DemoStore extends Base {
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
-      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members,
+      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist,
       settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true },
       pub: {
         site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', join_url: null },
@@ -70,7 +71,7 @@ export class DemoStore extends Base {
         if (!p.discord_id) return p;
         const m = members.get(p.discord_id);
         const rank = s.ranks.find((r) => r.discord_role_id && m?.roles.includes(r.discord_role_id));
-        return { ...p, in_discord: !!m, discord_nick: m?.nick ?? p.discord_nick, rank_id: p.side !== 'clan' ? null : rank ? rank.id : mapped.has(p.rank_id) ? null : p.rank_id };
+        return { ...p, in_discord: !!m, discord_nick: m?.nick ?? p.discord_nick, rank_id: rank ? rank.id : mapped.has(p.rank_id) ? null : p.rank_id };
       }),
       profiles: s.profiles.map((p) => {
         if (p.manual || p.access === 'owner') return p;
@@ -94,13 +95,22 @@ export class DemoStore extends Base {
     if (table === 'site') return this.put('site', { ...this.state.pub.site, ...patch });
     const rows = this.rows(table).map((r) => (this.hit(r, match) ? { ...r, ...patch } : r));
     this.put(table, table === 'ranks' ? rows.sort((x, y) => x.sort - y.sort) : rows);
-    if (patch.side === 'enemy') await this.remove('authorizations', { player_id: match.id });
     this.recompute();
   }
   async remove(table, match) { this.put(table, this.rows(table).filter((r) => !this.hit(r, match))); }
-  async addPlayers(ids, side = 'clan', enemy_clan = null) {
-    const fresh = ids.filter((x) => !this.state.players.some((p) => p.steam_id === x));
-    this.set({ players: [...this.state.players, ...fresh.map((steam_id) => ({ id: crypto.randomUUID(), steam_id, side, enemy_clan, created_at: new Date().toISOString() }))] });
+  async ban(who, reason) {
+    const s = this.state, p = s.players.find((x) => x.steam_id === who.steam_id), m = s.discord_members.find((x) => x.id === who.discord_id);
+    if (s.blacklist.some((e) => (who.steam_id && e.steam_id === who.steam_id) || (who.discord_id && e.discord_id === who.discord_id))) throw new AppError('Этот человек уже в списке врагов народа');
+    this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
+    if (p) await this.removePlayer(p.id);
+  }
+  async loadMine() {
+    const s = this.state, p = s.players[0], m = s.discord_members[0];
+    this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });
+  }
+  async addPlayers(ids) {
+    const fresh = ids.filter((x) => !this.state.blacklist.some((e) => e.steam_id === x) && !this.state.players.some((p) => p.steam_id === x));
+    this.set({ players: [...this.state.players, ...fresh.map((steam_id) => ({ id: crypto.randomUUID(), steam_id, side: 'clan', created_at: new Date().toISOString() }))] });
     return fresh.map((steam_id) => ({ steam_id }));
   }
   async authorize(building_id, player_id) {

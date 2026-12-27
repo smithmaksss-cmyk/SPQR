@@ -120,7 +120,7 @@ export function Who({ p, rank, onOpen, sub }) {
     <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
       <span class="who-name">${name}</span>
-      <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.side !== 'enemy' && p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
+      <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;
 }
@@ -145,8 +145,8 @@ export function Search({ value, onInput, label, autofocus }) {
 }
 
 export const hours = (n) => (n == null ? '' : `${fmt(n)} ч`);
-export const copy = (text) => navigator.clipboard.writeText(text)
-  .then(() => toast('SteamID скопирован'), () => toast('Браузер не дал скопировать', { error: true }));
+export const copy = (text, ok = 'SteamID скопирован') => navigator.clipboard.writeText(text)
+  .then(() => toast(ok), () => toast('Браузер не дал скопировать', { error: true }));
 
 export function SubNav({ items, current }) {
   return html`<nav class="subnav" aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`;
