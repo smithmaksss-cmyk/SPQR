@@ -4,6 +4,11 @@ import { DemoStore } from './demo.js';
 import { playerName, playerAvatar, steamStatus, whereabouts, fmt } from './logic.js';
 
 const params = new URLSearchParams(location.search);
+// Возврат со страницы Steam: код забираем из адреса сразу, чтобы он там не остался
+const fromSteam = new URLSearchParams(location.hash.slice(1));
+export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
+  ? { code: fromSteam.get('steam'), n: fromSteam.get('n'), error: fromSteam.get('steam_error') } : null;
+if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
   ? new DemoStore(['viewer', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'owner')

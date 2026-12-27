@@ -41,7 +41,7 @@ export class DemoStore extends Base {
     const nameOf = Object.fromEntries(buildings.map((b) => [b.id, b.name]));
     const wipe_log = authorizations.map((a) => ({ player_id: a.player_id, building_id: a.building_id, building_name: nameOf[a.building_id], first_at: a.created_at }));
     wipe_log.push({ player_id: 'clan14', building_id: 'b1', building_name: 'Главный дом', first_at: back(66) });
-    const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, created_at: back(400) };
+    const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist,
@@ -104,6 +104,7 @@ export class DemoStore extends Base {
     this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
     if (p) await this.removePlayer(p.id);
   }
+  linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];
     this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });

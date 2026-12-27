@@ -1,6 +1,8 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
-import { store, Avatar, Rank, Status, hours, copy } from './ui.js';
+import { store, attempt, Avatar, Rank, Status, hours, copy } from './ui.js';
 import { playerName, playerAvatar, fmtDay } from './logic.js';
+
+const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
 
 export function MePage({ st, waiting }) {
   useEffect(() => { store.loadMine().catch(() => {}); }, []);
@@ -20,8 +22,10 @@ export function MePage({ st, waiting }) {
             <div><dt>Статус</dt><dd><${Status} p=${p} /></dd></div>
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
             <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : 'Скрыто настройками Steam'}</dd></div>
-          </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>`
-          : html`<p class="muted">Steam пока не привязан. Пришли админу ссылку на свой профиль Steam, и он привяжет его к тебе.</p>`}
+          </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>
+            ${me && !me.steam_id && html`<p class="muted">Этот Steam привязал админ. Подтверди, что он твой.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`}`
+          : me?.steam_id ? html`<p class="muted">Steam привязан, данные скоро появятся.</p>`
+          : html`<p class="muted">Привяжи Steam, и здесь появятся ник, часы и статус. Пароль вводится на странице Steam, сайт его не видит.</p><${LinkSteam}>Привязать Steam</${LinkSteam}>`}
       </section>
       <section><h2>Discord</h2>
         ${m ? html`<dl class="facts"><div><dt>Ник на сервере</dt><dd>${m.nick}</dd></div><div><dt>Имя</dt><dd>${m.username}</dd></div>

@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, demo, useStore, useRoute, attempt, Toasts, Busy } from './ui.js';
+import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy } from './ui.js';
 import { Home } from './home.js';
 import { PlayersPage, PlayerCard } from './people.js';
 import { EnemiesPage, BanDialog } from './enemies.js';
@@ -44,7 +44,13 @@ function App() {
       if (!sessionStorage.getItem('spqr-enter')) return;
       sessionStorage.removeItem('spqr-enter');
     } catch { return; }
-    if (!route[0]) location.hash = '#/players';
+    if (!route[0]) location.hash = st.me?.steam_id ? '#/players' : '#/me';
+  }, [st.phase]);
+  const [steamDone, setSteamDone] = useState(!steamBack);
+  useEffect(() => {
+    if (steamDone || !['ready', 'pending'].includes(st.phase)) return;
+    setSteamDone(true);
+    attempt(() => store.finishSteam(steamBack), 'Steam привязан');
   }, [st.phase]);
 
   const demoBar = demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы. <a href="./">Открыть настоящий сайт</a></p>`;

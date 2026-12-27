@@ -194,6 +194,26 @@ export class LiveStore extends Base {
     return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
   }
+  linkSteam() {
+    const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem('spqr-steam', n); } catch { throw new AppError('Разреши сайту хранить данные в браузере и повтори.'); }
+    location.href = `${SUPABASE_URL}/functions/v1/steam-link?step=start&n=${n}`;
+  }
+  // n доказывает, что привязку начали в этой же вкладке, а не подсунули чужую ссылку
+  async finishSteam({ code, n, error }) {
+    let mine = null;
+    try { mine = sessionStorage.getItem('spqr-steam'); sessionStorage.removeItem('spqr-steam'); } catch { /* хранилище закрыто */ }
+    if (error) throw new AppError(error);
+    if (!code || !n || n !== mine) throw new AppError('Привязка устарела. Попробуй ещё раз.');
+    const r = await this.db.functions.invoke('steam-link', { body: { action: 'finish', code } });
+    if (r.error) {
+      let text = '';
+      try { text = (await r.error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Не удалось привязать Steam.');
+    }
+    await this.enter(true);
+    await this.loadMine();
+  }
   async loadMine() {
     const { data, error } = await this.db.rpc('my_profile');
     if (error) throw explain(error);
