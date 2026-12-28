@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
+import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
 import { plural, people, fmtFull, ago } from './logic.js';
 import { clanStatus } from './status.js';
 import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
@@ -12,94 +12,121 @@ const MAX = 1800;
 const msgs = (n) => `${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')}`;
 const at = (u) => (u ? `@${u}` : '');
 
-function useBoard(st) {
+export function useBoard(st) {
   useEffect(() => { store.loadBoard().catch(fail); }, []);
   return st.tg;
 }
 
-export function NotifyPage({ st, sub, isOwner, openMember }) {
-  const board = useBoard(st);
-  const todo = st.tgTodo || 0;
-  const nav = [['notify', 'Уведомление'], ['notify/chat', todo ? `Чат Telegram (${todo})` : 'Чат Telegram'], ['notify/log', 'История'], ...(isOwner ? [['notify/bot', 'Бот']] : [])];
-  const page = ['chat', 'log', ...(isOwner ? ['bot'] : [])].includes(sub) ? sub : '';
-  const lead = { '': 'Личное сообщение от бота клана каждому, кого отметишь.', chat: 'Кого убрать из основного чата и кого позвать. Без твоего решения бот ничего не делает.', log: 'Последние 20 рассылок и что дошло. Здесь же сообщения о сборах.', bot: 'Подключение бота Telegram.' }[page];
-  return html`<section class="notify"><${PageHead} title="Рассылка" lead=${lead} nav=${nav} current=${page ? `notify/${page}` : 'notify'} />
-    ${page === 'log' ? html`<${Log} st=${st} />` : !board ? html`<p class="muted">Загрузка…</p>`
-      : page === 'chat' ? html`<${Chat} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`
-      : page === 'bot' ? html`<${Bot} b=${board} st=${st} />` : html`<${Compose} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`}</section>`;
-}
-
-/* ---------- Новое уведомление ---------- */
+/* ---------- Кому отправить ---------- */
 function Tick({ on, some, disabled, onChange, label }) {
   const ref = useRef();
   useEffect(() => { ref.current.indeterminate = !on && !!some; }, [on, some]);
   return html`<input type="checkbox" class="tick" ref=${ref} checked=${on} disabled=${disabled} aria-label=${label} onChange=${(e) => onChange(e.target.checked)} />`;
 }
+const keyOf = (t) => `${t.via}:${t.id}`;
+const LAST = 'spqr-to';
+const lastPick = () => { try { const x = JSON.parse(localStorage.getItem(LAST)); return Array.isArray(x) ? x.filter((k) => typeof k === 'string') : []; } catch { return []; } };
 
-function Compose({ st, b, isOwner, openMember }) {
-  const [text, setText] = useState('');
+/* Выбор получателей: люди по отдельности в Discord и Telegram, чаты по отдельности. Общий для сборов и сообщений */
+export function usePick(st, start = []) {
+  const [picked, setPicked] = useState(() => new Set(start.map(keyOf)));
+  const reach = useMemo(() => new Set(st.meets?.reach || []), [st.meets]);
+  const clan = useMemo(() => st.discord_members.map((m) => ({ m, tier: clanStatus(st, m) })).filter((x) => x.tier !== 'Не в клане')
+    .sort((x, y) => x.m.nick.localeCompare(y.m.nick, 'ru')), [st.discord_members, st.ranks, st.settings]);
+  const rooms = st.meets?.rooms || [];
+  // Человек мог выйти из клана или отвязать Telegram, пока страница открыта
+  const all = [...rooms, ...clan.flatMap(({ m }) => [{ via: 'discord', id: m.id }, ...(reach.has(m.id) ? [{ via: 'telegram', id: m.id }] : [])])];
+  const targets = all.filter((t) => picked.has(keyOf(t))).map(({ via, id }) => ({ via, id }));
+  const by = (via) => targets.filter((t) => t.via.startsWith(via));
+  return {
+    reach, clan, rooms, targets, total: targets.length, by, valid: new Set(all.map(keyOf)),
+    has: (via, id) => picked.has(`${via}:${id}`),
+    set: (keys, on) => setPicked((p) => { const next = new Set(p); keys.forEach((k) => (on ? next.add(k) : next.delete(k))); return next; }),
+    only: (keys) => setPicked(new Set(keys)),
+    remember: () => { try { if (targets.length) localStorage.setItem(LAST, JSON.stringify(targets.map(keyOf))); } catch { /* без сохранения */ } },
+  };
+}
+// Кому писать о сборе в личку: в Telegram, если он привязан, иначе в Discord
+export const bestVia = (st, ids) => ids.map((id) => ({ id, via: st.meets?.reach?.includes(id) ? 'telegram' : 'discord' }));
+export const going = (m) => m.answers.filter((a) => a.answer !== 'no').map((a) => a.id);
+const SAID = { yes: 'Будет', maybe: 'Может быть', no: 'Не будет' };
+
+export function Recipients({ st, p, openMember, meet, start = 'Гражданин' }) {
   const [q, setQ] = useState('');
-  const [tier, setTier] = useState('Гражданин');
-  const [pick, setPick] = useState({ discord: new Set(), telegram: new Set() });
+  const [tier, setTier] = useState(start);
+  const said = new Map((meet?.answers || []).map((a) => [a.id, a.answer])), told = new Set((meet?.told || []).map((t) => t.id));
+  const fits = (x, k) => (k === 'silent' ? !said.has(x.m.id) : k === 'going' ? ['yes', 'maybe'].includes(said.get(x.m.id)) : !k || x.tier === k);
+  const t = q.trim().toLowerCase();
+  const shown = p.clan.filter((x) => fits(x, tier) && (!t || x.m.nick.toLowerCase().includes(t) || x.m.username.toLowerCase().includes(t)));
+  const keys = (via) => shown.map((x) => `${via}:${x.m.id}`).filter((k) => p.valid.has(k));
+  const head = (via) => { const l = keys(via), n = l.filter((k) => p.has(via, k.slice(via.length + 1))).length; return html`<th><label>${VIA[via]}<${Tick} on=${l.length > 0 && n === l.length} some=${n > 0} disabled=${!l.length} label=${`${VIA[via]}: отметить всех в списке`} onChange=${(on) => p.set(l, on)} /></label></th>`; };
+  const last = lastPick().filter((k) => p.valid.has(k));
+  const segs = [...(meet ? [['going', 'Собирались'], ['silent', 'Не ответили']] : []), ...TIERS, ['', 'Все']];
+  return html`<div class="to">
+    ${p.rooms.length > 0 && html`<div class="to-rooms"><h3>В чаты</h3><div>${p.rooms.map((r) => html`<label class="to-room" key=${keyOf(r)}><${Tick} on=${p.has(r.via, r.id)} label=${`Чат ${r.title}`} onChange=${(on) => p.set([keyOf(r)], on)} /><span>${r.title}<small>${r.via === 'chat_tg' ? 'Telegram' : 'Discord'}${told.has(r.id) ? ', уже звали' : ''}</small></span></label>`)}</div></div>`}
+    <div class="to-people"><h3>Лично</h3><span class="to-quick">${last.length > 0 && html`<button type="button" class="link" onClick=${() => p.only(last)}>Как в прошлый раз (${last.length})</button>`}
+      ${p.total > 0 && html`<button type="button" class="link" onClick=${() => p.only([])}>Снять всё</button>`}</span></div>
+    <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" />
+      <div class="segments" role="group" aria-label="Кого показать">${segs.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${tier === k} onClick=${() => setTier(k)}>${label} ${p.clan.filter((x) => fits(x, k)).length}</button>`)}</div></div>
+    <div class="panel list-panel to-list"><table><thead><tr><th>Кому</th>${head('discord')}${head('telegram')}</tr></thead>
+      <tbody>${shown.map(({ m, tier: k }) => html`<tr key=${m.id}><td><span class="to-who"><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span>${m.nick}</span><small>${[!TIERS.some(([x]) => x === tier) && k, meet && (SAID[said.get(m.id)] || (told.has(m.id) && 'Звали, молчит'))].filter(Boolean).join(', ')}</small></span></td>
+        <td><label><${Tick} on=${p.has('discord', m.id)} label=${`${m.nick}, Discord`} onChange=${(on) => p.set([`discord:${m.id}`], on)} /></label></td>
+        <td>${p.reach.has(m.id) ? html`<label><${Tick} on=${p.has('telegram', m.id)} label=${`${m.nick}, Telegram`} onChange=${(on) => p.set([`telegram:${m.id}`], on)} /></label>` : openMember ? html`<button type="button" class="link" title="Привязать Telegram" onClick=${() => openMember(m.id)}>Привязать</button>` : html`<span class="muted">Не привязан</span>`}</td></tr>`)}</tbody></table>
+      ${!shown.length && html`<p class="muted to-none">Никого не нашлось.</p>`}</div></div>`;
+}
+export const pickLine = (p) => [['chat', 'Чаты'], ['discord', 'Discord'], ['telegram', 'Telegram']].map(([k, t]) => [t, p.by(k).length]).filter(([, n]) => n).map(([t, n]) => `${t}: ${n}`).join(', ');
+// Последняя проверка перед отправкой: все имена
+export function PickNames({ st, p }) {
+  const nick = (id) => st.discord_members.find((m) => m.id === id)?.nick;
+  const rows = [['В чаты', p.by('chat').map((t) => p.rooms.find((r) => keyOf(r) === keyOf(t)).title)], ['Лично в Discord', p.by('discord').map((t) => nick(t.id))], ['Лично в Telegram', p.by('telegram').map((t) => nick(t.id))]];
+  const slow = p.by('discord').length;
+  return html`<div class="to-names">${rows.map(([t, l]) => l.length > 0 && html`<p key=${t}><strong>${t}, ${l.length}:</strong> ${l.join(', ')}</p>`)}
+    ${slow > 40 && html`<p class="muted">Discord не любит, когда бот быстро пишет многим, поэтому пауза между письмами чуть больше секунды. Это займёт около ${Math.ceil(slow / 35)} мин.</p>`}</div>`;
+}
+export const SendKind = ({ kind }) => html`<div class="segments send-kind" role="group" aria-label="Что отправить">${[['new', 'Сбор'], ['send', 'Сообщение']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => { location.hash = `#/meets/${k}`; }}>${t}</button>`)}</div>`;
+
+/* ---------- Обычное сообщение ---------- */
+export function MessageForm({ st, b, isOwner, openMember }) {
+  const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
   const draft = useRef(crypto.randomUUID());
   const pics = usePictures(4, true);
-  const reach = useMemo(() => new Set(b.reach), [b]);
-  const clan = useMemo(() => st.discord_members.map((m) => ({ m, tier: clanStatus(st, m) })).filter((x) => x.tier !== 'Не в клане')
-    .sort((x, y) => x.m.nick.localeCompare(y.m.nick, 'ru')), [st.discord_members, st.ranks, st.settings]);
-  const t = q.trim().toLowerCase();
-  const shown = clan.filter((x) => (!tier || x.tier === tier) && (!t || x.m.nick.toLowerCase().includes(t) || x.m.username.toLowerCase().includes(t)));
-  // Человек мог выйти из клана или отвязать Telegram, пока страница открыта
-  const ids = new Set(clan.map((x) => x.m.id));
-  const chosen = { discord: [...pick.discord].filter((id) => ids.has(id)), telegram: [...pick.telegram].filter((id) => ids.has(id) && reach.has(id)) };
-  const total = chosen.discord.length + chosen.telegram.length;
-  const set = (via, list, on) => setPick((p) => { const next = new Set(p[via]); list.forEach((id) => (on ? next.add(id) : next.delete(id))); return { ...p, [via]: next }; });
-  const usable = (via) => shown.map((x) => x.m.id).filter((id) => via === 'discord' || reach.has(id));
-  const head = (via) => { const list = usable(via), n = list.filter((id) => pick[via].has(id)).length; return html`<th><label>${VIA[via]}<${Tick} on=${list.length > 0 && n === list.length} some=${n > 0} disabled=${!list.length} label=${`${VIA[via]}: отметить всех в списке`} onChange=${(on) => set(via, list, on)} /></label></th>`; };
-  const ready = (text.trim() || pics.list.length) && text.length <= MAX && total > 0;
-  const lost = b.bot && !text && st.settings.site_links ? shown.map((x) => x.m.id).filter((id) => !reach.has(id)) : [];
+  const p = usePick(st);
+  const ready = (text.trim() || pics.list.length) && text.length <= MAX && p.total > 0;
+  const lost = b.bot && !text && st.settings.site_links ? p.clan.filter((x) => x.tier === 'Гражданин' && !p.reach.has(x.m.id)).map((x) => x.m.id) : [];
   const call = () => {
     setText(`Привяжи Telegram, чтобы сборы и новости клана приходили туда.\n1. Открой свой профиль на сайте: ${location.origin}${location.pathname}#/me\n2. Нажми «Привязать Telegram», а в боте «Старт».`);
-    setPick({ discord: new Set(lost), telegram: new Set() });
+    p.only(lost.map((id) => `discord:${id}`));
   };
   const send = async () => {
-    const targets = Object.entries(chosen).flatMap(([via, list]) => list.map((id) => ({ id, via })));
-    const ok = await attempt(() => store.sendNotice(draft.current, text.trim(), pics.list, targets));
-    if (!ok) return;
+    if (!await attempt(() => store.sendNotice(draft.current, text.trim(), pics.list, p.targets))) return;
+    p.remember();
     draft.current = crypto.randomUUID();
-    setAsking(false); setText(''); pics.clear(); setPick({ discord: new Set(), telegram: new Set() });
+    setAsking(false); setText(''); pics.clear(); p.only([]);
     toast('Рассылка началась');
-    location.hash = '#/notify/log';
+    location.hash = '#/meets/log';
   };
   return html`<div class="compose">
-    <div class="panel compose-text" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}><h2>Текст</h2>
-      <textarea rows="9" value=${text} aria-label="Текст уведомления" placeholder="Например: сегодня в 21:00 общий сбор, рейд." onInput=${(e) => setText(e.target.value)} onPaste=${pics.onPaste}></textarea>
+    <div class="panel compose-text" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}><${SendKind} kind="send" />
+      <textarea rows="9" value=${text} aria-label="Текст уведомления" placeholder="Например: сервер переехал, новый адрес в закрепе." onInput=${(e) => setText(e.target.value)} onPaste=${pics.onPaste}></textarea>
       <${Picked} pics=${pics} />
       <div class="compose-foot"><${PickButton} pics=${pics} cls="btn" text="Картинка" /><span class=${text.length > MAX ? 'gone' : 'muted'}>${text.length} из ${MAX}</span></div>
-      <p class="muted">До 4 картинок. Придёт в личные сообщения от бота клана.</p>
-      ${!b.bot && html`<p class="notice">Бот Telegram ещё не подключён, пока можно отправлять только в Discord.${isOwner ? html` <a href="#/notify/bot">Подключить</a>` : ''}</p>`}
-      <button class="btn btn-main btn-big" disabled=${!ready} onClick=${() => setAsking(true)}>Разослать уведомления</button>
-      <p class="muted">${total ? `Discord: ${chosen.discord.length}, Telegram: ${chosen.telegram.length}` : 'Отметь, кому и куда отправить.'}</p></div>
-    <div>${lost.length > 0 && html`<p class="to-call"><span class="muted">Без Telegram в этом списке: ${lost.length}</span><button type="button" class="btn" onClick=${call}>Позвать их привязать Telegram</button></p>`}
-      <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" />
-        <div class="segments" role="group" aria-label="Кого показать">${[...TIERS, ['', 'Все']].map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${tier === k} onClick=${() => setTier(k)}>${label} ${k ? clan.filter((x) => x.tier === k).length : clan.length}</button>`)}</div></div>
-      <div class="panel list-panel to-list"><table><thead><tr><th>Кому</th>${head('discord')}${head('telegram')}</tr></thead>
-        <tbody>${shown.map(({ m, tier: k }) => html`<tr key=${m.id}><td><span class="to-who"><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span>${m.nick}</span>${!tier && html`<small>${k}</small>`}</span></td>
-          <td><label><${Tick} on=${pick.discord.has(m.id)} label=${`${m.nick}, Discord`} onChange=${(on) => set('discord', [m.id], on)} /></label></td>
-          <td>${reach.has(m.id) ? html`<label><${Tick} on=${pick.telegram.has(m.id)} label=${`${m.nick}, Telegram`} onChange=${(on) => set('telegram', [m.id], on)} /></label>` : html`<button type="button" class="link" title="Привязать Telegram" onClick=${() => openMember(m.id)}>Привязать</button>`}</td></tr>`)}</tbody></table>
-        ${!shown.length && html`<p class="muted to-none">Никого не нашлось.</p>`}</div></div>
-    ${asking && html`<${Dialog} title="Разослать уведомления?" onClose=${() => setAsking(false)}>
-      <p>Уйдёт ${msgs(total)}: в Discord ${chosen.discord.length}, в Telegram ${chosen.telegram.length}. Отправленное вернуть нельзя.</p>
+      ${!b.bot && html`<p class="notice">Бот Telegram ещё не подключён, пока можно отправлять только в Discord.${isOwner ? html` <a href="#/meets/bot">Подключить</a>` : ''}</p>`}
+      <button class="btn btn-main btn-big" disabled=${!ready} onClick=${() => setAsking(true)}>Отправить сообщение</button>
+      <p class="muted">${p.total ? pickLine(p) : 'Отметь справа, кому и куда отправить.'}</p></div>
+    <div>${lost.length > 0 && html`<p class="to-call"><span class="muted">Граждан без Telegram: ${lost.length}</span><button type="button" class="btn" onClick=${call}>Позвать их привязать Telegram</button></p>`}
+      <${Recipients} st=${st} p=${p} openMember=${openMember} /></div>
+    ${asking && html`<${Dialog} title="Отправить сообщение?" onClose=${() => setAsking(false)}>
+      <p>Уйдёт ${msgs(p.total)}. Отправленное вернуть нельзя.</p>
       <blockquote class="letter">${text.trim() || 'Без текста'}${pics.list.length > 0 && html`<small>Картинок: ${pics.list.length}</small>`}</blockquote>
-      <details><summary>Кому</summary>${['discord', 'telegram'].map((via) => chosen[via].length > 0 && html`<p key=${via}><strong>${VIA[via]}:</strong> ${chosen[via].map((id) => st.discord_members.find((m) => m.id === id)?.nick).join(', ')}</p>`)}</details>
-      ${chosen.discord.length > 40 && html`<p class="muted">Discord не любит, когда бот быстро пишет многим, поэтому пауза между письмами чуть больше секунды. Это займёт около ${Math.ceil(chosen.discord.length / 35)} мин.</p>`}
-      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Отмена</button><${Busy} class="btn btn-main" onClick=${send}>Да, отправить</${Busy}></div></${Dialog}>`}
+      <${PickNames} st=${st} p=${p} />
+      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Назад</button><${Busy} class="btn btn-main" onClick=${send}>Да, отправить</${Busy}></div></${Dialog}>`}
   </div>`;
 }
 
 /* ---------- История ---------- */
 const STATE = { sent: 'Дошло', wait: 'В очереди', busy: 'Отправляю', closed: 'Личка закрыта', error: 'Не отправилось', stop: 'Остановлено' };
-function Log() {
+export function Log() {
   const [list, setList] = useState(null);
   const load = () => store.notices().then(setList, fail);
   const going = !!list?.some((n) => n.targets.some((t) => t.state === 'wait' || t.state === 'busy'));
@@ -120,14 +147,14 @@ function Log() {
 
 /* ---------- Основной чат ---------- */
 const WHY = (r) => (!r.on_server ? 'Нет на сервере Discord' : { reserve: 'Сейчас в резерве', recruit: 'Сейчас рекрут' }[r.tier] || 'Без гражданства');
-function Chat({ st, b, isOwner, openMember }) {
+export function Chat({ st, b, isOwner, openMember }) {
   const [all, setAll] = useState(false);
   const [match, setMatch] = useState(null);
   const [byHand, setByHand] = useState(null);
   const [total, setTotal] = useState(null);
   const nick = (id) => st.discord_members.find((m) => m.id === id);
   const chat = b.chats.find((c) => c.id === b.main);
-  if (!b.bot || !b.main) return html`<p class="notice">${!b.bot ? 'Бот Telegram ещё не подключён.' : 'Основной чат ещё не выбран.'} ${isOwner ? html`<a href="#/notify/bot">Настроить</a>` : 'Это делает владелец сайта.'}</p>`;
+  if (!b.bot || !b.main) return html`<p class="notice">${!b.bot ? 'Бот Telegram ещё не подключён.' : 'Основной чат ещё не выбран.'} ${isOwner ? html`<a href="#/meets/bot">Настроить</a>` : 'Это делает владелец сайта.'}</p>`;
   const leave = b.room.filter((r) => r.leave), stranger = b.room.filter((r) => !r.discord_id && !r.boss), known = b.room.filter((r) => r.discord_id && !r.leave);
   const kick = (r) => store.tgDo({ action: 'kick', tg_id: r.tg_id });
   const kickAll = async () => {
@@ -181,7 +208,7 @@ function Match({ st, b, r, onClose }) {
 
 /* ---------- Подключение ---------- */
 const FATHER = 'https://t.me/BotFather', SECRETS = 'https://supabase.com/dashboard/project/caevkajdjnblyrrhlvgp/functions/secrets';
-function Bot({ b, st }) {
+export function Bot({ b, st }) {
   const site = st.settings.site_links === true;
   const out = (href, t) => html`<a href=${href} target="_blank" rel="noopener noreferrer">${t}</a>`;
   const connect = () => attempt(async () => { await store.tgDo({ action: 'setup' }); await store.loadBoard(); }, 'Бот подключён');
@@ -206,7 +233,7 @@ export function MemberTelegram({ st, member: m }) {
   const load = async () => setT(await store.tgPerson(m.id));
   useEffect(() => { load().catch(fail); }, []);
   // Открыта страница рассылки: список получателей под карточкой тоже обновляем
-  const again = async () => { await load(); if (st.tg) await store.loadBoard(); };
+  const again = async () => { await load(); await store.loadMeets(); if (st.tg) await store.loadBoard(); };
   if (!t) return null;
   const who = q.trim(), good = /^(\d{3,16}|@?[A-Za-z]\w{3,31})$/.test(who);
   const link = () => attempt(async () => {

@@ -1,18 +1,13 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { PageHead, Cross } from './ui.js';
 import { plural } from './logic.js';
-import { StockPage, MakeGoal } from './stock.js';
+import { StockPage, StockHint } from './stock.js';
+import { usePlan } from './plan.js';
 import { CHECKED, TARGETS, targetOf, BOOMS, boomCount, cheapest, planCost, planWith, melee, ECO_IMG, RES } from './raid-data.js';
 
 const n = (x) => x.toLocaleString('ru-RU');
-export const NAV = [['raid', 'Взрывчатка'], ['raid/eco', 'Экорейд'], ['raid/stock', 'Склад и цель']];
+export const NAV = [['raid', 'Взрывчатка'], ['raid/eco', 'Экорейд'], ['raid/stock', 'Склад']];
 const GROUPS = [...new Set(TARGETS.map((t) => t.group))];
-const load = () => {
-  try {
-    const p = JSON.parse(localStorage.getItem('spqr-raid'));
-    return Array.isArray(p) ? p.filter(([id, k]) => targetOf(id) && k > 0 && k < 1000) : [];
-  } catch { return []; }
-};
 const time = (s) => {
   const r = Math.round(s);
   return r < 60 ? `${Math.max(1, r)} сек` : r < 3600 ? `${Math.floor(r / 60)} мин${r < 600 && r % 60 ? ` ${r % 60} сек` : ''}` : `${Math.floor(r / 3600)} ч ${Math.round((r % 3600) / 60)} мин`;
@@ -31,26 +26,24 @@ export function Step({ value, onChange, min = 0, max = 99, label }) {
 
 const Foot = () => html`<p class="muted raid-foot">Цифры для обычного сервера, цель целая, все попадания точные. Проверено ${CHECKED}. Картинки предметов принадлежат Facepunch Studios, сайт неофициальный.</p>`;
 
-export function RaidPage({ st, sub, isAdmin }) {
-  return sub === 'eco' ? html`<${Eco} />` : sub === 'stock' ? html`<${StockPage} st=${st} isAdmin=${isAdmin} />` : html`<${Boom} isAdmin=${isAdmin} />`;
+export function RaidPage({ st, sub }) {
+  return sub === 'eco' ? html`<${Eco} />` : sub === 'stock' ? html`<${StockPage} st=${st} />` : html`<${Boom} st=${st} />`;
 }
 
-function Boom({ isAdmin }) {
-  const [plan, setPlan] = useState(load);
-  const save = (p) => { setPlan(p); try { localStorage.setItem('spqr-raid', JSON.stringify(p)); } catch { /* без сохранения */ } };
+function Boom({ st }) {
+  const { plan, put, clear } = usePlan();
   const count = (id) => plan.find(([x]) => x === id)?.[1] || 0;
-  const put = (id, k) => save(k < 1 ? plan.filter(([x]) => x !== id) : plan.some(([x]) => x === id) ? plan.map((r) => (r[0] === id ? [id, k] : r)) : [...plan, [id, k]]);
   return html`<section>
     <${PageHead} title="Рейд" lead="Сколько взрывчатки и серы нужно. Нажимай на цели слева." nav=${NAV} current="raid" />
     <div class="raid">
       <div class="raid-targets">${GROUPS.map((g) => html`<section key=${g}><h2>${g}</h2><div class="tiles">
         ${TARGETS.filter((t) => t.group === g).map((t) => html`<button type="button" key=${t.id} class=${`tile ${count(t.id) ? 'tile-on' : ''}`} disabled=${count(t.id) >= 99} onClick=${() => put(t.id, count(t.id) + 1)}>
           <${Pic} src=${t.img} name=${t.name} /><span>${t.name}</span><small>${n(t.hp)} HP</small>${count(t.id) > 0 && html`<b class="tile-n">${count(t.id)}</b>`}</button>`)}</div></section>`)}</div>
-      <aside class="panel raid-plan"><header><h2>План рейда</h2>${plan.length > 0 && html`<button class="link" onClick=${() => save([])}>Очистить</button>`}</header>
+      <aside class="panel raid-plan"><header><h2>План рейда</h2>${plan.length > 0 && html`<button class="link" onClick=${clear}>Очистить</button>`}</header>
         ${plan.length ? html`<ul class="plan-list">${plan.map(([id, k]) => html`<li key=${id}><${Pic} src=${targetOf(id).img} name=${targetOf(id).name} /><span>${targetOf(id).name}</span>
               <${Step} value=${k} label=${targetOf(id).name} onChange=${(v) => put(id, v)} />
               <button class="icon-btn" aria-label=${`Убрать: ${targetOf(id).name}`} onClick=${() => put(id, 0)}><${Cross} /></button></li>`)}</ul>
-            <${Result} plan=${plan} />${isAdmin && html`<${MakeGoal} plan=${plan} />`}`
+            <${StockHint} st=${st} plan=${plan} /><${Result} plan=${plan} />`
           : html`<p class="muted">Нажми на стену, дверь или шкаф. Каждое нажатие добавляет одну штуку.</p>`}
       </aside>
     </div>
