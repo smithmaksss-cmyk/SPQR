@@ -264,7 +264,10 @@ export class LiveStore extends Base {
   replyTicket(p_ticket, p_body) { return this.ticketDo('ticket_reply', { p_ticket, p_body }); }
   setTicket(p_ticket, p_status) { return this.ticketDo('ticket_status', { p_ticket, p_status }); }
   seeTicket(p_ticket) { return this.ticketDo('ticket_seen', { p_ticket }); }
-  withdrawTerms(p_ticket) { return this.ticketDo('withdraw_terms', { p_ticket }); }
+  async withdrawTerms(p_ticket) {
+    await this.run(this.db.rpc('ticket_is_withdraw', { p_ticket }));
+    return this.ticketDo('withdraw_terms', { p_ticket });
+  }
   loadPlay(id) { return this.run(this.db.rpc('play_history', { p_player: id })); }
 
   insert(table, rows) { return this.run(this.db.from(table).insert(rows).select(), table); }
