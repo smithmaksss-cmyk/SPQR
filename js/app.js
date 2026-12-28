@@ -13,6 +13,7 @@ import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 import { YoutubePage, tubeNews } from './youtube.js';
+import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
 
 function Gate({ children }) {
   return html`<main class="gate"><div class="gate-panel panel"><${Wordmark} />${children}</div></main>`;
@@ -24,7 +25,7 @@ function SignIn({ st }) {
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}
     ${st.discordReady === false ? html`<p>Вход через Discord ещё не подключён.</p>`
       : html`<p>Войди через Discord. Если у тебя есть роль клана, база откроется сразу. Иначе заявку одобрит админ.</p>
-        <${Busy} class="btn btn-main" onClick=${() => attempt(() => store.signIn())}>Войти через Discord</${Busy}>`}
+        <${SignInButton} />`}
     <p>Ещё не в клане? <a href="#/apply">Подай заявку</a></p>
   </${Gate}>`;
 }
@@ -96,14 +97,17 @@ function App() {
   }, [st.phase]);
   const [steamDone, setSteamDone] = useState(!steamBack);
   useEffect(() => {
-    if (steamDone || !['ready', 'pending'].includes(st.phase)) return;
+    if (steamDone || !['ready', 'pending'].includes(st.phase) || (st.me && st.me.agreed_version !== TERMS)) return;
     setSteamDone(true);
     attempt(() => store.finishSteam(steamBack), 'Steam привязан');
-  }, [st.phase]);
+  }, [st.phase, st.me?.agreed_version]);
 
   const demoBar = demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы. <a href="./">Открыть настоящий сайт</a></p>`;
   let body;
   if (!route[0]) body = html`${demoBar}<${Home} st=${st} />`;
+  else if (isDoc(route[0])) body = html`<${LegalPage} kind=${route[0]} />`;
+  // Без согласия дальше главной и открытых страниц не пускаем
+  else if (route[0] !== 'youtube' && ['ready', 'pending'].includes(st.phase) && st.me && st.me.agreed_version !== TERMS) body = html`<${AgreeGate} st=${st} />`;
   else if (route[0] === 'apply') body = html`${demoBar}<${ApplyPage} st=${st} />`;
   // Каналы клана открыты всем, вход для них не нужен
   else if (route[0] === 'youtube' && st.phase !== 'ready' && !st.tier) body = html`${demoBar}<header class="top"><div class="top-in"><${Wordmark} /><div class="me me-right"><a class="btn" href="#/players">Вход для своих</a></div></div></header><main class="page"><${YoutubePage} st=${st} sub=${route[1]} third=${route[2]} /></main>`;

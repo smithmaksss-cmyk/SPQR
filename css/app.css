@@ -318,6 +318,32 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 
 /* Статус в клане */
 .status-panel { border: 1px solid var(--line); background: var(--bar); border-radius: 6px; padding: 16px 18px; display: grid; gap: 12px; }
+.agree { display: grid; gap: 8px; }
+.agree p { padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--bar); }
+.legal > section { max-width: 78ch; margin: 0 auto; padding-top: 36px; padding-bottom: 60px; }
+.legal h2 { margin: 30px 0 10px; font-size: 22px; }
+.legal p + p { margin-top: 8px; }
+.legal ul { list-style: disc; padding-left: 22px; display: grid; gap: 8px; }
+.home-foot span { display: flex; gap: 18px; justify-content: center; margin-top: 8px; }
+.play { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 16px; }
+.play-days { display: grid; gap: 14px; justify-items: stretch; }
+.play-days > .btn { justify-self: start; }
+.play-row { display: grid; grid-template-columns: 92px 1fr 64px; gap: 6px 14px; align-items: center; }
+.play-date { color: var(--dim); font-size: 14px; white-space: nowrap; }
+.play-sum { text-align: right; font-weight: 600; white-space: nowrap; }
+.play-track { position: relative; height: 18px; border-radius: 4px; background: linear-gradient(90deg, transparent calc(100% - 1px), var(--line) 0) 0 0 / 25% 100%, var(--bar); }
+.play-bar { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 4px; background: var(--gold); box-shadow: 0 0 0 1px var(--panel); }
+.play-bar:hover { background: var(--gold-hi); }
+.play-live { background: #8fd17a; }
+.play-axis { align-items: end; }
+.play-ticks { position: relative; height: 18px; font-size: 13px; color: var(--dim); }
+.play-ticks i { position: absolute; font-style: normal; transform: translateX(-50%); }
+.play-ticks .tick-0 { left: 0; transform: none; } .play-ticks .tick-6 { left: 25%; } .play-ticks .tick-12 { left: 50%; } .play-ticks .tick-18 { left: 75%; } .play-ticks .tick-24 { left: auto; right: 0; transform: none; }
+.play-list { grid-column: 2 / -1; list-style: none; display: grid; gap: 2px; font-size: 14px; }
+.play-list li { display: grid; grid-template-columns: 112px 1fr auto; gap: 12px; }
+.play-time { font-variant-numeric: tabular-nums; }
+.play-len { color: var(--dim); }
+.play-servers { border: 0; padding: 0; }
 .who-tag { margin-left: 8px; padding: 1px 8px; border-radius: 20px; background: var(--raised); color: var(--dim); font-size: 13px; font-weight: 400; white-space: nowrap; }
 .accounts, .my-accounts { display: grid; gap: 10px; }
 .accounts ul, .my-accounts ul { list-style: none; display: grid; gap: 6px; }

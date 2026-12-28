@@ -6,6 +6,7 @@ import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
 } from './logic.js';
 import { SteamDesk } from './steam.js';
+import { PlayHistory } from './sessions.js';
 import { PlayerGames } from './games.js';
 import { StatusPanel } from './status.js';
 import { ChronicleSide } from './chronicle.js';
@@ -171,6 +172,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
     </p>
     ${isAdmin && html`<${SteamDesk} st=${st} p=${p} isOwner=${isOwner} />`}
     <${PlayerGames} st=${st} p=${p} />
+    ${isAdmin && html`<${PlayHistory} st=${st} p=${p} />`}
     ${isAdmin && html`<${Servers} p=${p} st=${st} isAdmin=${isAdmin} />`}
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>

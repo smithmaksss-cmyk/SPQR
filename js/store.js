@@ -159,6 +159,11 @@ export class LiveStore extends Base {
       const { me, my_chats, links, ...tables } = await this.run(this.db.rpc('bootstrap'));
       this.entered = Date.now();
       this.pushSeen(0);
+      let terms = null;
+      try { terms = sessionStorage.getItem('spqr-agree'); sessionStorage.removeItem('spqr-agree'); } catch { /* спросим после входа */ }
+      if (me && terms && me.agreed_version !== terms) {
+        try { me.agreed_at = await this.run(this.db.rpc('accept_terms', { p_version: terms })); me.agreed_version = terms; } catch { /* спросим после входа */ }
+      }
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
         forget();
@@ -235,13 +240,21 @@ export class LiveStore extends Base {
   }
 
   // back: куда вернуть человека после Discord
-  signIn(back) {
-    try { sessionStorage.setItem('spqr-enter', back || '1'); } catch { /* хранилище закрыто */ }
+  // terms: редакция правил и согласия, которую человек отметил перед входом
+  signIn(back, terms) {
+    try { sessionStorage.setItem('spqr-enter', back || '1'); if (terms) sessionStorage.setItem('spqr-agree', terms); } catch { /* хранилище закрыто */ }
     return this.run(this.db.auth.signInWithOAuth({
       provider: 'discord', options: { redirectTo: location.origin + location.pathname, scopes: 'identify' },
     }));
   }
   async signOut() { await this.db.auth.signOut({ scope: 'local' }); }
+  async acceptTerms(version) {
+    const at = await this.run(this.db.rpc('accept_terms', { p_version: version }));
+    this.set({ me: { ...this.state.me, agreed_at: at, agreed_version: version } });
+    this.remember();
+  }
+  async withdrawTerms() { await this.run(this.db.rpc('withdraw_terms')); await this.signOut(); }
+  loadPlay(id) { return this.run(this.db.rpc('play_history', { p_player: id })); }
 
   insert(table, rows) { return this.run(this.db.from(table).insert(rows).select(), table); }
   update(table, match, patch) { return this.run(this.db.from(table).update(patch).match(match), table); }

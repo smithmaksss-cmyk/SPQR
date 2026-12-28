@@ -60,6 +60,6 @@ export function Home({ st }) {
           </div>`;
         })}<p class="tube-all"><a class="btn" href="#/youtube">Все ролики</a></p></section>`}
     </main>
-    <footer class="home-foot">Сайт клана SPQR. Не связан с Facepunch Studios и Valve.</footer>
+    <footer class="home-foot">Сайт клана SPQR. Не связан с Facepunch Studios и Valve.<span><a href="#/rules">Правила</a> <a href="#/consent">Согласие на обработку данных</a></span></footer>
   </div>`;
 }

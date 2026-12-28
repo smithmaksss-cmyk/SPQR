@@ -58,7 +58,7 @@ export class DemoStore extends Base {
       { id: 'h2', title: 'Пример: короткий вайп перед праздниками', body: 'Играли вчетвером, без спешки. Поставили маленькую базу у маяка, выбили чертежи и проверили новую схему ловушек.\n\nСхема сработала дважды.', author_id: 'u1', author_name: 'Ты', author_avatar: null, created_at: back(780), edited_at: null }].reverse();
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
+    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-28', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
@@ -231,6 +231,18 @@ export class DemoStore extends Base {
     return { name: p.nickname, open: p.is_public, playing: null, games: { state: shut ? 'hidden' : 'open', count: shut ? 0 : 42, played: shut ? 0 : 37, minutes: (p.steam_hours || 0) * 60 },
       rust: { listed: !shut && !none, minutes: (p.rust_hours || 0) * 60, recent: null }, recent: shut ? [] : none ? [{ name: 'Crosshair X', two: 1539 }] : [{ name: 'Rust', two: (p.rust_hours_2w || 0) * 60 }],
       stats: { state: p.stats_hidden ? 'closed' : 'open', code: p.stats_hidden ? 400 : 200 } };
+  }
+  async acceptTerms(v) { this.set({ me: { ...this.state.me, agreed_at: new Date().toISOString(), agreed_version: v } }); }
+  async withdrawTerms() { location.href = './'; }
+  async loadPlay(id) {
+    const i = this.state.players.findIndex((x) => x.id === id), p = this.state.players[i];
+    if (!this.state.profiles.some((x) => x.steam_id === p.steam_id)) return { linked: false, since: null, sessions: [], servers: [] };
+    const list = ['Rustoria.co - EU East Long', '[EU] Пример Вайп Четверг x2', 'Пример Solo/Duo/Trio'], own = this.state.players.filter((x) => x.id === id || x.main_id === id);
+    const at = (d, h) => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - d); return t.getTime() + h * 36e5; };
+    const raw = [[0, 0, 1.4, 0], [1, 18.2, 23.6, 0], [2, 19, 27.5, 0], [4, 12.1, 13.4, 1], [4, 20, 25.2, 0], [5, 21.3, 23.9, 2], [8, 16, 23, 1], [9, 17.5, 20.1, 1], [15, 10, 14, 0], [22, 20, 26, 0]];
+    const sessions = raw.map(([d, a, b, n], k) => ({ id: k, player_id: own[k % 4 === 3 ? own.length - 1 : 0].id, addr: `203.0.113.${n}:28015`, server: list[n], from: new Date(at(d, a)).toISOString(), to: new Date(Math.min(at(d, b), Date.now())).toISOString(), live: false })).filter((s) => s.from < s.to);
+    const servers = list.map((server, n) => { const own = sessions.filter((s) => s.server === server); return { addr: `203.0.113.${n}:28015`, server, times: own.length, minutes: Math.round(own.reduce((t, s) => t + (Date.parse(s.to) - Date.parse(s.from)) / 6e4, 0)), last: own[0]?.to }; }).sort((a, b) => b.minutes - a.minutes);
+    return { linked: true, since: new Date(at(25, 12)).toISOString(), sessions, servers };
   }
   async detachSteam(id) {
     const p = this.state.players.find((x) => x.id === id);

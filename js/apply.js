@@ -1,3 +1,4 @@
+import { SignInButton } from './legal.js';
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, Wordmark, copy } from './ui.js';
 import { parseSteam, fmtFull } from './logic.js';
@@ -93,8 +94,8 @@ export function ApplyPage({ st }) {
   else if (!inside) body = html`<h1>Заявка на вступление</h1>
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}
     <p>Сначала войдите через Discord. По нему мы пришлём вам ответ, а вы всегда сможете посмотреть решение на этой странице.</p>
-    <p class="muted">Сайт получит только имя, аватар и ID в Discord. Пароль вводится на странице Discord.</p>
-    <p class="hero-actions"><${Busy} class="btn btn-main btn-big" onClick=${() => attempt(() => store.signIn('#/apply'))}>Войти через Discord</${Busy}></p>`;
+    <p class="muted">При входе Discord передаст сайту имя, аватар и ID. Пароль вводится на странице Discord.</p>
+    <${SignInButton} back="#/apply" big />`;
   else if (!mine || again) body = html`<${ApplyForm} onSent=${load} />`;
   else if (mine.status === 'new') body = html`<h1>Заявка отправлена</h1><p>${fmtFull(mine.created_at)}. Глава клана её ещё не рассмотрел.</p>
     <p>Решение пришлёт бот в личные сообщения Discord. Ещё оно появится на этой странице.</p>
