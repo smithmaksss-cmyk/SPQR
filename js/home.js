@@ -1,5 +1,5 @@
 import { html } from '../vendor/preact-htm.js';
-import { Avatar, Linkify } from './ui.js';
+import { Avatar, Linkify, Wordmark } from './ui.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
 
@@ -15,26 +15,32 @@ export function Home({ st }) {
   const site = pub?.site || { tagline: 'Клан в Rust', about: '' };
   const news = pub?.news || [];
   const channels = pub?.channels || [];
+  const out = { target: '_blank', rel: 'noopener noreferrer' };
   return html`<div class="home">
     <header class="hero">
+      <picture class="hero-art"><source media="(max-width: 820px)" srcset="img/testudo-m.webp" /><img src="img/testudo.webp" alt="" width="2400" height="1060" fetchpriority="high" /></picture>
+      <div class="home-top"><${Wordmark} />
+        <nav aria-label="Вход">${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
+          <a class="btn" href="#/players">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>
       <div class="hero-in">
-        <h1>SPQR</h1>
-        <p class="hero-line">${site.tagline}</p>
-        <div class="hero-actions">
-          ${!inside && html`<a class="btn btn-main btn-big" href="#/apply">Подать заявку на вступление</a>`}
-          <a class=${`btn btn-big ${inside ? 'btn-main' : 'btn-onred'}`} href="#/players">${inside ? 'Открыть базу клана' : 'Вход для своих'}</a>
-          ${site.join_url && html`<a class="btn btn-big btn-onred" href=${site.join_url} target="_blank" rel="noopener noreferrer">Наш Discord</a>`}
-        </div>
+        <div class="hero-text"><h1>SPQR</h1>
+          <p class="hero-line">${site.tagline}</p>
+          <div class="hero-actions">
+            ${inside ? html`<a class="btn btn-main btn-plate" href="#/players">Открыть базу клана</a>`
+              : html`<a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a>`}</div></div>
+        <${Countdown} time=${site.wipe_time} />
       </div>
-      <div class="meander" aria-hidden="true"></div>
     </header>
     <main class="home-body">
-      ${isAdmin && html`<p class="home-edit"><a href="#/settings/home">Изменить главную страницу</a></p>`}
       ${pub?.error && html`<p class="notice">Новости и видео не загрузились. ${pub.error}</p>`}
-      <${Countdown} time=${site.wipe_time} />
-      ${site.about && html`<section class="about"><${Text}>${site.about}</${Text}></section>`}
+      ${site.about && html`<section class="about"><h2>О клане</h2><div><${Text}>${site.about}</${Text}></div></section>`}
+      ${!inside && html`<section class="join-steps"><h2>Как вступить</h2><ol>
+        <li class="panel"><h3>Заполните анкету</h3><p>Вход через Discord, тринадцать вопросов и правила клана. Ответы увидит только глава.</p></li>
+        <li class="panel"><h3>Дождитесь решения</h3><p>Бот пришлёт ответ в личные сообщения Discord. Статус всегда виден на странице заявки.</p></li>
+        <li class="panel"><h3>Получите роль</h3><p>С ролью в Discord откроется база клана: штаб, топ игроков и состав.</p></li></ol>
+        <a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a></section>`}
       ${news.length > 0 && html`<section class="news"><h2>Новости</h2>
-        ${news.slice(0, 12).map((n) => html`<article key=${n.id}><time datetime=${n.published_at}>${fmtDay(n.published_at)}</time>
+        ${news.slice(0, 12).map((n) => html`<article class="panel" key=${n.id}><time datetime=${n.published_at}>${fmtDay(n.published_at)}</time>
           <div><h3>${n.title}</h3><${Text}>${n.body}</${Text}></div></article>`)}</section>`}
       ${channels.length > 0 && html`<section class="tube"><h2>Наш YouTube</h2>
         ${channels.map((c) => {

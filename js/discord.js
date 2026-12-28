@@ -1,5 +1,5 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, byName, Dialog, Busy, Avatar, Search, SubNav, Cross } from './ui.js';
+import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatPage } from './chat.js';
 
@@ -12,9 +12,9 @@ const Chip = ({ role, onRemove }) => html`<span class="chip" style=${{ '--rank':
 
 export function DiscordPage(props) {
   const chat = props.sub === 'chat';
-  return html`<section><header class="page-head"><h1>Discord</h1>${!chat && html`<span class="head-count">${props.st.discord_members.length}</span>`}
-      ${!chat && props.isAdmin && html`<div class="head-actions"><${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}></div>`}</header>
-    <${SubNav} items=${[['discord', 'Участники'], ['discord/chat', 'Чаты']]} current=${chat ? 'discord/chat' : 'discord'} />
+  return html`<section><${PageHead} title="Discord" count=${chat ? null : props.st.discord_members.length} nav=${[['discord', 'Участники'], ['discord/chat', 'Чаты']]} current=${chat ? 'discord/chat' : 'discord'}
+      lead=${chat ? 'Живые чаты сервера. Открыты те, что доступны твоим ролям.' : `Копия сервера ${props.st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`}>
+      ${!chat && props.isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}>`}</${PageHead}>
     ${chat ? html`<${ChatPage} ...${props} />` : html`<${Members} ...${props} />`}</section>`;
 }
 
@@ -41,7 +41,6 @@ function Members({ st, isAdmin, open, openMember }) {
     .sort((a, b) => top(b) - top(a) || a.nick.localeCompare(b.nick, 'ru'));
   const s = st.settings;
   return html`<div>
-    <p class="lead">Копия сервера ${s.discord_guild_name || 'Discord'}. Обновляется каждую минуту.</p>
     ${s.discord_error && html`<p class="notice">${s.discord_error}.</p>`}
     ${isAdmin && !s.discord_can_edit && !s.discord_error && html`<${NeedRights} />`}
     <div class="filters">
@@ -54,7 +53,7 @@ function Members({ st, isAdmin, open, openMember }) {
     </div>
     ${!st.discord_members.length ? html`<div class="empty"><p>Участники ещё не загрузились. Обычно это занимает до минуты.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск или фильтры.</p>`
-      : html`<ul class="rows people">${shown.slice(0, limit).map((m) => {
+      : html`<div class="panel list-panel"><ul class="rows people members-list">${shown.slice(0, limit).map((m) => {
         const mine = m.roles.map((r) => roleOf.get(r)).filter(Boolean).sort((a, b) => b.position - a.position);
         const steam = linked.get(m.id);
         return html`<li class="row member" key=${m.id}>
@@ -64,7 +63,7 @@ function Members({ st, isAdmin, open, openMember }) {
           <span class="member-steam">${steam ? steam.map((p) => html`<button key=${p.id} class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>`)
             : isAdmin ? html`<button class="btn btn-quiet" onClick=${() => openMember(m.id)}>Привязать Steam</button>` : html`<span class="muted">Без Steam</span>`}</span>
         </li>`;
-      })}</ul>`}
+      })}</ul></div>`}
     ${shown.length > limit && html`<button class="btn more" onClick=${() => setLimit(limit + page)}>Показать ещё ${Math.min(page, shown.length - limit)}</button>`}
   </div>`;
 }

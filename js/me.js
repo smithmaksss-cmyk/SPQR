@@ -21,14 +21,14 @@ export function MePage({ st, waiting }) {
   const p = mine.player, m = mine.member;
   const name = p ? playerName(p) : m?.nick || me?.display_name || 'Профиль';
   return html`<section class="me-page">
-    ${waiting && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
-    <header class="me-head"><${Avatar} src=${(p && playerAvatar(p)) || m?.avatar_url || me?.avatar_url} name=${name} />
+    <header class="band"><div class="band-in me-head"><${Avatar} src=${(p && playerAvatar(p)) || m?.avatar_url || me?.avatar_url} name=${name} />
       <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
       ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>
-        ${p.synced_at && html`<span class="muted">Обновлено ${ago(p.synced_at)}</span>`}</div>`}</header>
+        ${p.synced_at && html`<span class="muted">Обновлено ${ago(p.synced_at)}</span>`}</div>`}</div></header>
+    ${waiting && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
     ${!waiting && p?.stats_hidden && html`<p class="notice">Статистика Rust закрыта. ${OPEN_STATS} Потом нажми «Обновить данные Steam».</p>`}
     <div class="me-cols">
-      <section><h2>Steam</h2>
+      <section class="panel"><h2>Steam</h2>
         ${p ? html`<dl class="facts">
             ${p.nickname && html`<div><dt>Ник</dt><dd>${p.nickname}</dd></div>`}
             <div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button></dd></div>
@@ -40,17 +40,17 @@ export function MePage({ st, waiting }) {
           : me?.steam_id ? html`<p class="muted">Steam привязан, данные скоро появятся.</p>`
           : html`<p class="muted">Привяжи Steam, и здесь появятся ник, часы и статус. Пароль вводится на странице Steam, сайт его не видит.</p><${LinkSteam}>Привязать Steam</${LinkSteam}>`}
       </section>
-      <section><h2>Discord</h2>
+      <section class="panel"><h2>Discord</h2>
         ${m ? html`<dl class="facts"><div><dt>Ник на сервере</dt><dd>${m.nick}</dd></div><div><dt>Имя</dt><dd>${m.username}</dd></div>
             ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}</dl>
             <h3>Роли</h3><div class="chips">${m.roles.length ? m.roles.map((r) => html`<span class="chip" key=${r.id} style=${{ '--rank': r.color || '#ab9c8b' }}>${r.name}</span>`) : html`<span class="muted">Ролей нет</span>`}</div>`
           : html`<p class="muted">Тебя нет на сервере клана в Discord.</p>
             ${st.pub?.site?.join_url && html`<p><a class="btn btn-main" href=${st.pub.site.join_url} target="_blank" rel="noopener noreferrer">Зайти на сервер</a></p>`}`}
       </section>
-      ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section><h2>Этот вайп</h2><dl class="facts">
+      ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section class="panel"><h2>Этот вайп</h2><dl class="facts">
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}
     </div>
-    ${!waiting && p && html`<${PlayerStats} st=${st} p=${p} quiet />`}
+    ${!waiting && p && html`<div class="panel"><${PlayerStats} st=${st} p=${p} quiet /></div>`}
   </section>`;
 }

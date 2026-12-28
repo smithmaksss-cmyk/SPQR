@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
+import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
 import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPlayer, fmtFull } from './logic.js';
 
 const low = (s) => (s || '').toLowerCase();
@@ -26,19 +26,19 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
     .filter((e) => !t || (id ? steams(e).includes(id) : [e.name, e.steam_name, e.discord_name, e.reason, e.discord_id, e.bm_id, ...steams(e)].some((x) => low(x).includes(t))));
   const current = st.blacklist.find((e) => e.id === card);
   return html`<section>
-    <header class="page-head"><h1>Враги народа</h1><span class="head-count">${st.blacklist.length}</span></header>
-    <p class="lead">Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа.</p>
-    ${isAdmin && html`<div class="enemy-new"><h2>Новая карточка</h2>
+    <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа." />
+    <div class=${isAdmin ? 'with-side' : ''}>
+    ${isAdmin && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
       <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
         aside=${html`<button type="button" class="link" onClick=${() => openBan({})}>Выбрать из игроков или Discord</button>`} /></div>`}
-    ${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
+    <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
     ${!st.blacklist.length ? html`<div class="empty"><p>Список пуст.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
-      : html`<ul class="rows people">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
+      : html`<div class="panel list-panel"><ul class="rows people enemies">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
           <button class="who" title="Открыть карточку" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
             <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${[nicks(e), e.accounts.length && `ещё аккаунтов: ${e.accounts.length}`].filter(Boolean).join(', ')}</span></span></button>
           <span class="enemy-reason">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Без заметок</span>`}</span>
-          <${Links} e=${e} /><span class="muted enemy-date">${fmtFull(e.banned_at)}</span></li>`)}</ul>`}
+          <${Links} e=${e} /><span class="muted enemy-date">${fmtFull(e.banned_at)}</span></li>`)}</ul></div>`}</div></div>
     ${current && html`<${EnemyCard} key=${current.id} e=${current} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
   </section>`;
 }

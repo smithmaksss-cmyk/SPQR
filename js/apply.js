@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, copy } from './ui.js';
+import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, Wordmark, copy } from './ui.js';
 import { parseSteam, fmtFull } from './logic.js';
 
 const QUESTIONS = [
@@ -57,14 +57,14 @@ function ApplyForm({ onSent }) {
   };
   return html`<h1>Заявка на вступление</h1><p class="lead">Ответы увидит только глава клана. Решение придёт в личные сообщения Discord и появится на этой странице.</p>
         <form onSubmit=${send}>
-          <section><h2>Анкета</h2>
+          <section class="panel"><h2>Анкета</h2>
             ${QUESTIONS.map(([k, label, o = {}]) => html`<label class="field" key=${k}><span>${label}</span>
               ${o.long ? html`<textarea rows="2" required maxlength="600" value=${form[k] || ''} onInput=${(e) => put(k, e.target.value)}></textarea>`
                 : html`<input type=${o.type || 'text'} required maxlength=${o.maxlength || 600} inputmode=${o.inputmode} placeholder=${o.placeholder} autocomplete=${o.autocomplete || 'off'} pattern=${k === 'age' ? '[0-9]{1,2}' : undefined} value=${form[k] || ''} onInput=${(e) => put(k, e.target.value)} />`}
               ${o.hint && html`<small>${o.hint}</small>`}</label>`)}</section>
-          <section><h2>Соглашения клана</h2><p class="muted">Если с чем-то не согласны, вступать не нужно.</p>
+          <section class="panel"><h2>Соглашения клана</h2><p class="muted">Если с чем-то не согласны, вступать не нужно.</p>
             ${RULES.map((t, i) => html`<label class="check" key=${i}><input type="checkbox" required checked=${!!rules[i]} onChange=${(e) => setRules({ ...rules, [i]: e.target.checked })} /><span>${t}</span></label>`)}</section>
-          <section><h2>Личные данные</h2>
+          <section class="panel"><h2>Личные данные</h2>
             <label class="check"><input type="checkbox" required checked=${privacy} onChange=${(e) => setPrivacy(e.target.checked)} /><span>Согласен, чтобы глава клана увидел и хранил мои ответы, включая ФИО и телефон, для решения по заявке, и чтобы бот клана прислал мне ответ в Discord. По моей просьбе ответы удалят.</span></label></section>
           <button class="btn btn-main btn-big" disabled=${busy}>${busy ? 'Отправляю…' : 'Принимаю и отправляю'}</button>
         </form>`;
@@ -103,7 +103,7 @@ export function ApplyPage({ st }) {
     ${mine.reply && html`<p class="apply-reply"><${Linkify} text=${mine.reply} /></p>`}
     ${mine.status === 'accepted' ? html`<${JoinServer} st=${st} why="Зайдите на наш сервер: вся жизнь клана там." />`
       : html`<p><button class="btn" onClick=${() => setAgain(true)}>Подать новую заявку</button></p>`}`;
-  return html`<header class="top"><div class="top-in"><a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
+  return html`<header class="top"><div class="top-in"><${Wordmark} />
       ${inside && html`<div class="me me-right"><button class="link" onClick=${() => store.signOut()}>Выйти</button></div>`}</div></header>
     <main class="page apply">${body}</main>`;
 }
@@ -159,7 +159,7 @@ export function Applications({ st }) {
       const bad = enemy(a.steam_id);
       const who = st.profiles.find((p) => p.id === a.profile_id);
       const member = who && st.discord_members.find((m) => m.id === who.discord_id);
-      return html`<details class="application" key=${a.id} open=${shown.length === 1}><summary><strong>${a.answers.nick}</strong> <span class="muted">${fmtFull(a.created_at)}</span> <span class=${a.status === 'new' ? 'guest' : 'muted'}>${STATUS[a.status]}</span>${bad && html` <span class="gone">Во врагах народа: ${bad.name}</span>`}</summary>
+      return html`<details class="application panel" key=${a.id} open=${shown.length === 1}><summary><strong>${a.answers.nick}</strong> <span class="muted">${fmtFull(a.created_at)}</span> <span class=${a.status === 'new' ? 'guest' : 'muted'}>${STATUS[a.status]}</span>${bad && html` <span class="gone">Во врагах народа: ${bad.name}</span>`}</summary>
         <dl class="answers">
           <div><dt>Discord</dt><dd>${who ? html`<a href=${`https://discord.com/users/${who.discord_id}`} target="_blank" rel="noopener noreferrer">${member?.nick || who.display_name}</a>, ${member ? 'есть на сервере' : 'на сервере нет'}` : 'Не входил через Discord'}</dd></div>
           ${QUESTIONS.map(([k, label]) => html`<div key=${k}><dt>${label}</dt><dd>${k === 'steam_url' ? html`<a href=${a.answers[k]} target="_blank" rel="noopener noreferrer">${a.answers[k]}</a>`

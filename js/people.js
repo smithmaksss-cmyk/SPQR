@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import {
-  store, attempt, fail, toast, byName, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, copy,
+  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, copy,
 } from './ui.js';
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
@@ -32,8 +32,8 @@ export function PlayersPage({ st, isAdmin, open }) {
   const fits = (p) => !rank || (rank === 'guest' ? p.side === 'guest' : rank === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === rank);
   const shown = clan.filter((p) => matchPlayer(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
-    <header class="page-head"><h1>Игроки</h1><span class="head-count">${clan.length}</span>
-      ${isAdmin && html`<div class="head-actions"><button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button></div>`}</header>
+    <${PageHead} title="Игроки" count=${clan.length} lead="Все, кто играет с кланом: статус, сервер и часы обновляются из Steam.">
+      ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button>`}</${PageHead}>
     ${!st.steamKey && isAdmin && html`<p class="notice">Ключ Steam ещё не подключён, поэтому ники и аватары не загружаются. SteamID уже можно добавлять.</p>`}
     ${clan.length > 0 && html`<div class="filters">
       <${Search} value=${q} onInput=${setQ} label="Ник, SteamID или ссылка на профиль" />
@@ -44,7 +44,8 @@ export function PlayersPage({ st, isAdmin, open }) {
     </div>`}
     ${!clan.length ? html`<div class="empty"><p>${isAdmin ? 'Вставь SteamID или ссылки на профили, можно сразу списком. Другой путь: открой вкладку Discord и привяжи Steam к участнику сервера.' : 'Админ ещё не добавил игроков.'}</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск или ранг.</p>`
-      : html`<ul class="rows people">${shown.slice(0, limit).map((p) => html`<${Row} key=${p.id} p=${p} rank=${ranks.get(p.rank_id)} open=${open} />`)}</ul>`}
+      : html`<div class="panel list-panel"><div class="list-head roster-head" aria-hidden="true"><span>Игрок</span><span>Сервер</span><span>За 2 недели</span><span>В Rust</span><span>Баны</span><span>SteamID</span></div>
+        <ul class="rows people roster">${shown.slice(0, limit).map((p) => html`<${Row} key=${p.id} p=${p} rank=${ranks.get(p.rank_id)} open=${open} />`)}</ul></div>`}
     ${shown.length > limit && html`<button class="btn more" onClick=${() => setLimit(limit + nextPage)}>Показать ещё ${Math.min(nextPage, shown.length - limit)}</button>`}
     ${adding && html`<${AddPeople} st=${st} onClose=${() => setAdding(false)} />`}
   </section>`;

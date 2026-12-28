@@ -1,13 +1,12 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, toast, byName, Dialog, Busy, Avatar, Who, Search, SubNav, Cross } from './ui.js';
+import { store, attempt, toast, byName, PageHead, Dialog, Busy, Avatar, Who, Search, Cross } from './ui.js';
 import { StartWipe } from './wipe.js';
 import { upkeepPercent, playerName, playerAvatar, matchPlayer, people, fmt, fmtDate } from './logic.js';
 
 export function AuthPage(props) {
   const wipe = props.sub === 'wipe';
   return html`<section>
-    <header class="page-head"><h1>Авторизация</h1></header>
-    <${SubNav} items=${[['auth', 'Постройки'], ['auth/wipe', 'За вайп']]} current=${wipe ? 'auth/wipe' : 'auth'} />
+    <${PageHead} title="Авторизация" nav=${[['auth', 'Постройки'], ['auth/wipe', 'За вайп']]} current=${wipe ? 'auth/wipe' : 'auth'} lead="Кто авторизован в каждой постройке и сколько процентов это добавляет к содержанию." />
     ${wipe ? html`<${Wipe} ...${props} />` : html`<${Buildings} ...${props} />`}
   </section>`;
 }
@@ -96,14 +95,14 @@ function Building({ b, st, isAdmin, open }) {
         <button class="btn btn-quiet" onClick=${() => setDialog('rename')}>Переименовать</button>
         <button class="btn btn-quiet" onClick=${() => setDialog('delete')}>Удалить</button></div>`}
     </header>
-    <div class="tax">
+    <div class="panel tax">
       <p class=${`tax-number ${n > settings.free_players + settings.mid_players ? 'tax-high' : percent ? 'tax-mid' : ''}`}>+${fmt(percent)}%</p>
       <p class="tax-text"><strong>к стоимости содержания</strong><br />
         ${people(n)}. ${next ? `Следующий добавит ещё ${fmt(next)}%.` : percent ? 'Это максимум.' : 'Следующий ничего не добавит.'}</p>
     </div>
     <${Formation} list=${list} settings=${settings} open=${open} />
     <div class="split">
-      <div><h3>Авторизованы</h3>
+      <div class="panel"><h3>Авторизованы</h3>
         ${!n && html`<p class="muted">Никого. ${isAdmin ? 'Выбери людей из списка игроков.' : ''}</p>`}
         <ul class="rows">${list.map((p) => html`<li key=${p.id} class="row">
           <${Who} p=${p} rank=${ranks.get(p.rank_id)} onOpen=${() => open(p.id)} />
@@ -126,7 +125,7 @@ function Picker({ st, b, taken }) {
   const clan = st.players.filter((p) => p.side === 'clan');
   const free = clan.filter((p) => !taken.has(p.id));
   const found = free.filter((p) => matchPlayer(p, q)).sort(byName);
-  return html`<aside class="picker"><h3>Не авторизованы</h3>
+  return html`<aside class="panel picker"><h3>Не авторизованы</h3>
     <${Search} value=${q} onInput=${setQ} label="Ник или SteamID" />
     <ul class="rows picker-rows">${found.slice(0, 60).map((p) => html`<li key=${p.id}>
       <${Busy} class="pick" onClick=${() => attempt(() => store.authorize(b.id, p.id))}>
@@ -157,7 +156,7 @@ function Wipe({ st, isAdmin, open }) {
     ${all.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /></div>`}
     ${!all.length ? html`<div class="empty"><p>Пока никого. Люди попадают сюда сами после первой авторизации.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
-      : html`<ul class="rows wipe">${shown.map((p) => html`<li key=${p.id} class="row">
+      : html`<ul class="rows wipe panel list-panel">${shown.map((p) => html`<li key=${p.id} class="row">
           <${Who} p=${p} rank=${ranks.get(p.rank_id)} onOpen=${() => open(p.id)} />
           <span class="wipe-places">${seen.get(p.id).places.join(', ')}</span>
           <span class="muted">${fmtDate(seen.get(p.id).first)}</span>

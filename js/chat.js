@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Confirm, Avatar, Linkify, Cross } from './ui.js';
+import { store, attempt, PageHead, Busy, Confirm, Avatar, Linkify, Cross } from './ui.js';
 import { plural } from './logic.js';
 
 const time = (d) => new Date(d).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -25,7 +25,7 @@ const FOOT = html`<p class="muted chat-foot">Последние 50 сообще�
 export function ChannelPage({ st, sub, isOwner }) {
   const c = st.myChats.find((x) => x.id === sub);
   if (!c) return null;
-  return html`<section class="chat"><header class="page-head"><h1>${c.name}</h1></header><${Feed} key=${c.id} id=${c.id} isOwner=${isOwner} />${FOOT}</section>`;
+  return html`<section><${PageHead} title=${c.name} lead="Живой канал из Discord. Видят только те, у кого есть нужная роль.">${isOwner && html`<a class="btn" href="#/settings/chats">Настроить</a>`}</${PageHead}><div class="chat"><${Feed} key=${c.id} id=${c.id} isOwner=${isOwner} />${FOOT}</div></section>`;
 }
 
 function Feed({ id, isOwner }) {
@@ -85,9 +85,9 @@ export function ChatSettings({ st }) {
     <p class="muted">Чат на сайте видит только тот, у кого в Discord есть хотя бы одна из выбранных ролей. Это относится и к тебе. Сообщения на сайте не хранятся.</p>
     ${error && html`<p class="notice">${error}</p>`}
     ${info && !info.content_on && html`<p class="notice">${INTENT}</p>`}
-    <ul class="rows">${st.chats.map((c) => {
+    <ul class="cards">${st.chats.map((c) => {
       const ch = channelOf.get(c.channel_id);
-      return html`<li class="chat-row" key=${c.id}>
+      return html`<li class="chat-row panel" key=${c.id}>
         <label class="field"><span>Название на сайте</span><input maxlength="60" value=${c.name} onChange=${(e) => { const v = e.target.value.trim(); if (v && v !== c.name) save(c, { name: v }); else e.target.value = c.name; }} /></label>
         <p class="muted">${!info ? '' : ch ? `Канал в Discord: ${ch.name}` : 'Канала больше нет в Discord'}${ch && !ch.readable ? html`. <span class="gone">Боту закрыт этот канал: дай ему права «Просматривать канал» и «Читать историю сообщений»</span>` : ''}</p>
         <div class="chips">${c.role_ids.map((r) => html`<span class="chip" key=${r} style=${{ '--rank': roleOf.get(r)?.color || '#ab9c8b' }}>${roleOf.get(r)?.name || 'Удалённая роль'}

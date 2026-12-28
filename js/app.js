@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy } from './ui.js';
+import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy, Avatar, Icon, Wordmark } from './ui.js';
 import { Home } from './home.js';
 import { PlayersPage, PlayerCard } from './people.js';
 import { EnemiesPage, BanDialog } from './enemies.js';
@@ -12,7 +12,7 @@ import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 
 function Gate({ children }) {
-  return html`<main class="gate"><div class="gate-panel"><a class="wordmark wordmark-big" href="#/" aria-label="SPQR, на главную">SPQR</a>${children}</div></main>`;
+  return html`<main class="gate"><div class="gate-panel panel"><${Wordmark} />${children}</div></main>`;
 }
 
 function SignIn({ st }) {
@@ -27,12 +27,28 @@ function SignIn({ st }) {
 }
 
 function Pending({ st }) {
-  return html`<header class="top"><div class="top-in"><a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
+  return html`<header class="top"><div class="top-in"><${Wordmark} />
       <div class="me me-right"><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
     <main class="page"><${MePage} st=${st} waiting /></main>`;
 }
 
-const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['discord', 'Discord'], ['enemies', 'Враги народа', 'Враги'], ['settings', 'Настройки', 'Опции'], ['auth', 'Авторизация', 'Авториз.']];
+const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['discord', 'Discord'], ['enemies', 'Враги народа'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
+const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
+
+// Телефон: четыре раздела под пальцем, остальное в «Ещё»
+function Dock({ tabs, tab, badge }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [tab]);
+  const main = tabs.slice(0, 4), rest = [...tabs.slice(4), ['me', 'Мой профиль']];
+  const inRest = rest.some(([k]) => k === tab);
+  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${k === 'settings' && badge > 0 && html`<span class="badge">${badge}</span>`}</a>`;
+  return html`<div class="dock-wrap">
+    ${open && html`<button class="dock-shade" aria-label="Закрыть меню" onClick=${() => setOpen(false)}></button>
+      <nav class="dock-more" aria-label="Остальные разделы">${rest.map((t) => link(t))}
+        <button onClick=${() => store.signOut()}><${Icon} name="out" size=${22} /><span>${demo ? 'Закрыть пример' : 'Выйти'}</span></button></nav>`}
+    <nav class="dock" aria-label="Разделы">${main.map((t) => link(t))}
+      <button aria-expanded=${open} class=${inRest || open ? 'on' : ''} onClick=${() => setOpen(!open)}><${Icon} name="more" size=${22} /><span>Ещё</span>${badge > 0 && !open && html`<span class="badge">${badge}</span>`}</button></nav></div>`;
+}
 
 function App() {
   const st = useStore();
@@ -87,11 +103,13 @@ function App() {
     const Page = { players: PlayersPage, wipe: WipePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChannelPage;
     body = html`
       <header class="top"><div class="top-in">
-        <a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
-        <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label, short]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${short ? html`<span class="long">${label}</span><span class="short">${short}</span>` : label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}</a>`)}</nav>
-        <div class="me"><a href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}>${st.me.display_name}</a><button class="link" onClick=${() => store.signOut()}>${demo ? 'Закрыть пример' : 'Выйти'}</button></div>
+        <${Wordmark} />
+        <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
+          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}</a>`)}</nav>
+        <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
+          <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
+      <${Dock} tabs=${tabs} tab=${tab} badge=${waiting} />
       ${demoBar}
       <main class="page"><${Page} key=${tab} ...${page} /></main>
       ${card && (card.member

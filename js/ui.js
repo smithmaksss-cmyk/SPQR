@@ -154,9 +154,41 @@ export const copy = (text, ok = 'SteamID скопирован') => navigator.cli
   .then(() => toast(ok), () => toast('Браузер не дал скопировать', { error: true }));
 
 export function SubNav({ items, current }) {
-  return html`<nav class="subnav" aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`;
+  const nav = useRef();
+  // На телефоне подвозим открытый раздел в видимую часть
+  useEffect(() => {
+    const el = nav.current.querySelector('[aria-current]');
+    if (el) nav.current.scrollLeft = el.offsetLeft - nav.current.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
+  }, [current]);
+  return html`<nav class="subnav" ref=${nav} aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`;
 }
 
 // Текст, в котором ссылки можно нажать
 export const Linkify = ({ text }) => String(text || '').split(/(https?:\/\/[^\s<>"]+[^\s<>"'.,;:!?)\]])/).map((bit, i) => (i % 2
   ? html`<a href=${bit} target="_blank" rel="noopener noreferrer">${bit.replace(/^https?:\/\/(www\.)?/, '')}</a>` : bit));
+
+// Иконки одной толщины линий, рисованы на сетке 24
+const ICONS = {
+  players: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.4a3.5 3.5 0 0 1 0 6.2M18 14.4c2.2.8 3.5 2.8 3.5 5.6',
+  wipe: 'M7 4h10v5a5 5 0 0 1-10 0V4zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8 20.5h8M9.5 17.5h5v3h-5z',
+  hq: 'M6 21.5V2.5M6 4h13l-3.5 4.5L19 13H6',
+  discord: 'M4 5h16v11.5h-8.5L7 20.5v-4H4zM8.5 10.750h.01M12 10.750h.01M15.5 10.750h.01',
+  enemies: 'M4 3.5l11.5 11.5M20 3.5L8.5 15M13 17.5l4.5-4.5M11 17.5L6.5 13M15.750 15.250l4 4.250M8.250 15.250l-4 4.250',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  out: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
+  me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c0-3.900 3.300-6.5 7.5-6.5s7.5 2.600 7.5 6.5',
+};
+export const Icon = ({ name, size = 20 }) => html`<svg class="icon" viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" stroke-width=${name === 'more' ? 3 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
+
+export const Wordmark = () => html`<a class="wordmark" href="#/" aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;
+
+// Шапка страницы: название, пояснение, действия справа, подразделы снизу
+export function PageHead({ title, count, lead, children, nav, current }) {
+  return html`<header class="band"><div class="band-in">
+      <div class="band-row"><div class="band-text"><h1>${title}${count != null && html` <span class="head-count">${count}</span>`}</h1>${lead && html`<p class="band-lead">${lead}</p>`}</div>
+        ${children && html`<div class="head-actions">${children}</div>`}</div>
+      ${nav && html`<${SubNav} items=${nav} current=${current} />`}
+    </div></header>`;
+}

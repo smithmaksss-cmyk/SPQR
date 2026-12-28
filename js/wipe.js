@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, Dialog, Busy, Avatar, Search } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, Avatar, Search } from './ui.js';
 import {
-  STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, playerAvatar, matchPlayer, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, nextWipes, fmtMsk, playerName, playerAvatar, matchPlayer, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 
 export const currentWipe = (st) => st.wipes.find((w) => !w.ended_at);
@@ -18,8 +18,18 @@ export function Countdown({ time }) {
   const s = Math.floor((next - now) / 1000);
   const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
   const parts = [d && [d, plural(d, 'день', 'дня', 'дней')], [h, plural(h, 'час', 'часа', 'часов')], [m, plural(m, 'минута', 'минуты', 'минут')], !d && [s % 60, plural(s % 60, 'секунда', 'секунды', 'секунд')]].filter(Boolean);
-  return html`<div class="countdown"><p class="count-parts" role="timer">${parts.map(([n, w]) => html`<span key=${w[0]}><b>${n}</b> ${w}</span>`)}</p>
-    <p class="muted">до глобального вайпа Rust: ${fmtMsk(next)}</p></div>`;
+  const later = nextWipes(time, 3, now).slice(1);
+  return html`<div class="countdown panel"><h2>Глобальный вайп Rust</h2>
+    <p class="count-parts" role="timer">${parts.map(([n, w]) => html`<span key=${w[0]}><b>${n}</b> ${w}</span>`)}</p>
+    <dl class="count-dates"><div class="count-next"><dt>Ближайший</dt><dd>${fmtMsk(next)}</dd></div>
+      ${later.map((t, i) => html`<div key=${t}><dt>${i ? 'Потом' : 'Следующий'}</dt><dd>${fmtMsk(t)}</dd></div>`)}</dl></div>`;
+}
+
+/* Пьедестал: первые трое по выбранному столбцу */
+function Podium({ top, by, label, open }) {
+  return html`<ol class="podium">${top.map((x) => html`<li key=${x.p.id} class=${`podium-${x.place}`}><button onClick=${() => open(x.p.id)} title="Открыть карточку">
+    <span class="podium-place">${x.place}</span><${Avatar} src=${playerAvatar(x.p)} name=${playerName(x.p)} key=${playerAvatar(x.p)} />
+    <span class="podium-text"><span class="podium-name">${playerName(x.p)}</span><span class="podium-value"><b>${show(by, statOf(x.g, by))}</b> ${label}</span></span></button></li>`)}</ol>`;
 }
 
 export function StartWipe({ st, onClose }) {
@@ -53,7 +63,7 @@ export function WipePage({ st, isAdmin, isOwner, open }) {
   const wipe = (!ever && st.wipes.find((w) => w.id === id)) || cur;
   useEffect(() => { store.syncStats().catch(() => {}); }, []);
   useEffect(() => { if (wipe && !st.stats[wipe.id]) store.loadStats(wipe.id).catch(fail); }, [wipe?.id]);
-  if (!wipe) return html`<section><header class="page-head"><h1>Вайп</h1></header><p class="muted">Вайп ещё не начат.</p></section>`;
+  if (!wipe) return html`<section><${PageHead} title="Вайп" /><p class="muted">Вайп ещё не начат.</p></section>`;
   const isNow = wipe.id === cur?.id;
   const players = new Map(st.players.map((p) => [p.id, p]));
   const all = (st.stats[wipe.id] || []).filter((r) => players.has(r.player_id)).map((r) => ({ r, p: players.get(r.player_id), g: ever ? r.last : gain(r) }));
@@ -71,9 +81,8 @@ export function WipePage({ st, isAdmin, isOwner, open }) {
   const missed = last > new Date(cur.started_at).getTime();
   const pick = (k) => setSort({ key: k, up: k === by && !sort.up });
   return html`<section>
-    <header class="page-head"><h1>Вайп</h1>
-      ${isAdmin && html`<div class="head-actions"><button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button></div>`}</header>
-    <${Countdown} time=${st.pub?.site?.wipe_time} />
+    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл с начала вайпа.">
+      ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
     <div class="wipe-line"><div>
         <h2>Топ игроков</h2>
@@ -82,9 +91,10 @@ export function WipePage({ st, isAdmin, isOwner, open }) {
         ${[...st.wipes].reverse().map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? `${fmtDay(w.started_at)} – ${fmtDay(w.ended_at)}` : 'Текущий вайп'}</option>`)}</select>
         ${isOwner && html`<button class="btn btn-quiet" onClick=${() => setRemoving(wipe)}>Удалить этот вайп</button>`}`}
       <${Period} ever=${ever} onPick=${setEver} /></div>
-    ${!all.length ? html`<div class="empty"><p>${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'}</p></div>` : html`
-      <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /></div>
-      <div class="table-wrap"><table class="stats"><thead><tr><th scope="col">Игрок</th>${cols.map(([label, k]) => html`<th scope="col" key=${k} aria-sort=${k === by ? (sort.up ? 'ascending' : 'descending') : null}>
+    ${!all.length ? html`<div class="wipe-top"><div class="empty panel"><p>${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'}</p></div><${Countdown} time=${st.pub?.site?.wipe_time} /></div>` : html`
+      <div class="wipe-top"><${Podium} top=${places.slice(0, 3)} by=${by} label=${cols.find(([, k]) => k === by)[0]} open=${open} /><${Countdown} time=${st.pub?.site?.wipe_time} /></div>
+      <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /><p class="muted filters-hint">Нажми на столбец, чтобы отсортировать</p></div>
+      <div class="table-wrap panel list-panel"><table class="stats"><thead><tr><th scope="col">Игрок</th>${cols.map(([label, k]) => html`<th scope="col" key=${k} aria-sort=${k === by ? (sort.up ? 'ascending' : 'descending') : null}>
           <button onClick=${() => pick(k)} title="Сортировать">${label}${k === by && html`<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d=${sort.up ? 'M1 7l4-5 4 5z' : 'M1 3l4 5 4-5z'} fill="currentColor" /></svg>`}</button></th>`)}</tr></thead>
         <tbody>${rows.map(({ r, p, g, place }) => html`<tr key=${p.id}><th scope="row"><div class="placed"><span class=${`place ${place < 4 ? 'place-top' : ''}`}>${place}</span><button class="who" onClick=${() => open(p.id)} title="Открыть карточку"><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />
             <span class="who-text"><span class="who-name">${playerName(p)}</span>${p.side === 'guest' ? html`<span class="who-sub guest">Не в клане</span>`

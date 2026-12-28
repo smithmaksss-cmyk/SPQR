@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, fail, Dialog, Busy, Confirm, Avatar, SubNav } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, Confirm, Avatar } from './ui.js';
 import { NeedRights } from './discord.js';
 import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
@@ -13,8 +13,7 @@ export function SettingsPage({ st, isOwner, sub }) {
   const pages = isOwner ? [PAGES[0], ...OWNER, ...PAGES.slice(1)] : PAGES;
   const current = pages.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
   return html`<section class="settings">
-    <header class="page-head"><h1>Настройки</h1></header>
-    <${SubNav} items=${pages} current=${current} />
+    <${PageHead} title="Настройки" nav=${pages} current=${current} />
     ${current === 'settings' && html`<${AccessList} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/applications' && html`<${Applications} st=${st} />`}
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
@@ -34,7 +33,7 @@ function AccessList({ st, isOwner }) {
   const change = (p, v) => attempt(() => store.setAccess(p.id, v), v === 'auto' ? `${p.display_name}: доступ по роли Discord` : `${p.display_name}: ${ACCESS[v].toLowerCase()}`);
   return html`<div class="block">
     <p class="muted">Здесь все, кто входил на сайт. Участник смотрит, админ редактирует. Доступ по роли меняется вместе с Discord, выставленный вручную остаётся как есть.</p>
-    <ul class="rows">${list.map((p) => {
+    <ul class="rows panel list-panel">${list.map((p) => {
       const fixed = p.access === 'owner' || p.id === st.me.id || (!isOwner && p.access === 'admin');
       return html`<li key=${p.id} class="row access-row">
         <span class="who who-static"><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span><span class="who-sub">${isWaiting(p) ? 'Ждёт одобрения' : ACCESS[p.access]}${p.access !== 'owner' && !isWaiting(p) ? (p.manual ? ', вручную' : ', по роли Discord') : ''}</span></span></span>
@@ -88,9 +87,9 @@ function Ranks({ st, isOwner }) {
     <p class="muted">Ранг показывает роль в клане и может открывать сайт. Если ролей несколько, человек получит ранг, который стоит выше, и самый широкий доступ.</p>
     ${s.discord_error ? html`<p class="notice">${s.discord_error}.</p>` : s.discord_synced_at && html`<p class="muted">Сервер ${s.discord_guild_name}, данные на ${fmtDate(s.discord_synced_at)}.</p>`}
     ${!s.discord_can_edit && !s.discord_error && html`<${NeedRights} />`}
-    <ul class="rows">${st.ranks.map((r, i) => {
+    <ul class="cards">${st.ranks.map((r, i) => {
       const locked = r.access === 'admin' && !isOwner;
-      return html`<li key=${r.id} class="row rank-row">
+      return html`<li key=${r.id} class="panel rank-row">
         <input type="color" aria-label=${`Цвет: ${r.name}`} value=${r.color} disabled=${locked} onChange=${(e) => edit(r, { color: e.target.value })} />
         <input class="rank-input" aria-label="Название ранга" maxlength="40" value=${r.name} disabled=${locked} onChange=${(e) => {
           const v = e.target.value.trim();
@@ -144,7 +143,7 @@ function HomeEditor({ st }) {
   };
   return html`<div class="home-editor">
     <p class="muted">Эту страницу видят все. <a href="#/">Посмотреть</a></p>
-    <form class="block" onSubmit=${save}><h2>О клане</h2>
+    <form class="block panel" onSubmit=${save}><h2>О клане</h2>
       <label class="field"><span>Строка под названием</span><input maxlength="120" required ...${field('tagline')} /></label>
       <label class="field"><span>Рассказ о клане</span><textarea rows="6" maxlength="3000" ...${field('about')}></textarea></label>
       <label class="field"><span>Приглашение в Discord клана</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
@@ -152,12 +151,12 @@ function HomeEditor({ st }) {
       <label class="field"><span>Время глобального вайпа по Москве</span><input type="time" ...${field('wipe_time')} />
         <small>Если пусто, берётся расписание Facepunch: 19:00 по Лондону. Это 22:00 МСК зимой и 21:00 МСК летом.</small></label>
       <button class="btn btn-main">Сохранить</button></form>
-    <div class="block"><h2>YouTube</h2>
+    <div class="block panel"><h2>YouTube</h2>
       <ul class="rows">${channels.map((c) => html`<li class="row" key=${c.id}><span class="who who-static"><${Avatar} src=${c.avatar_url} name=${c.title || 'Y'} /><span class="who-text"><span class="who-name">${c.title || c.url.split('/').pop()}</span>
         <span class=${`who-sub ${c.error ? 'gone' : ''}`}>${c.error || c.url.replace('https://www.', '')}</span></span></span>
         <${Confirm} ask="Убрать" sure="Точно убрать" onYes=${() => attempt(() => store.remove('channels', { id: c.id }), 'Канал убран')} /></li>`)}</ul>
       <form class="inline-form" onSubmit=${addChannel}><input aria-label="Ссылка на канал" placeholder="https://www.youtube.com/@канал" value=${url} onInput=${(e) => setUrl(e.target.value)} /><button class="btn">Добавить канал</button></form></div>
-    <div class="block"><div class="page-head"><h2>Новости</h2><div class="head-actions"><button class="btn" onClick=${() => setPost({ title: '', body: '' })}>Написать новость</button></div></div>
+    <div class="block panel"><div class="page-head"><h2>Новости</h2><div class="head-actions"><button class="btn" onClick=${() => setPost({ title: '', body: '' })}>Написать новость</button></div></div>
       ${!news.length && html`<p class="muted">Новостей пока нет.</p>`}
       <ul class="rows">${news.map((n) => html`<li class="row" key=${n.id}><span class="who-text news-line"><span class="who-name">${n.title}</span><span class="who-sub">${fmtDay(n.published_at)}</span></span>
         <button class="btn btn-quiet" onClick=${() => setPost(n)}>Изменить</button>
@@ -194,7 +193,7 @@ function Upkeep({ s }) {
   };
   return html`<div class="block narrow">
     <p class="muted">Правила обычного сервера: 4 бесплатно, 6 по 2%, дальше по 4%, максимум 300%. Меняй, если на вашем сервере другие.</p>
-    <form class="upkeep-form" onSubmit=${save}>
+    <form class="upkeep-form panel" onSubmit=${save}>
       ${UPKEEP.map(([k, label, step]) => html`<label class="field" key=${k}><span>${label}</span>
         <input type="number" min="0" step=${step} required value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} /></label>`)}
       <button class="btn btn-main" disabled=${!changed}>Сохранить расчёт</button></form>
