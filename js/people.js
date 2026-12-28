@@ -3,7 +3,7 @@ import {
   store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, copy,
 } from './ui.js';
 import {
-  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
+  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
 } from './logic.js';
 import { SteamDesk } from './steam.js';
 import { PlayerGames } from './games.js';
@@ -14,7 +14,7 @@ const nextPage = 100;
 
 function Row({ p, rank, open, isAdmin }) {
   return html`<li class="row">
-    <${Who} p=${p} rank=${rank} onOpen=${() => open(p.id)} sub=${p.side === 'guest' ? html`<span class="guest">Не в клане</span><${Status} p=${p} />` : undefined} />
+    <${Who} p=${p} rank=${rank} onOpen=${() => open(p.id)} tag=${p.more && accountsWord(p.more.length + 1)} sub=${p.side === 'guest' ? html`<span class="guest">Не в клане</span><${Status} p=${p} />` : undefined} />
     ${isAdmin && html`<${Where} p=${p} />`}
     <span class="cell-hours" title="Во всех играх Steam за последние 2 недели">${p.steam_hours_2w != null && html`${hours(p.steam_hours_2w)}<small> за 2 нед.</small>`}</span>
     <span class="cell-hours" title="Всего в Rust">${p.rust_hours != null && html`${hours(p.rust_hours)}<small> в Rust</small>`}</span>
@@ -31,9 +31,9 @@ export function PlayersPage({ st, isAdmin, open }) {
   useEffect(() => { if (isAdmin) store.syncBm().catch(() => {}); }, []);
   const ranks = new Map(st.ranks.map((r) => [r.id, r]));
   // Сюда входят и те, кто сам привязал Steam, но в клан ещё не принят
-  const clan = st.players;
+  const clan = roster(st.players);
   const fits = (p) => !rank || (rank === 'guest' ? p.side === 'guest' : rank === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === rank);
-  const shown = clan.filter((p) => matchPlayer(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
+  const shown = clan.filter((p) => matchPerson(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
     <${PageHead} title="Игроки" count=${clan.length} lead=${isAdmin ? 'Все, кто играет с кланом. Статус и сервер видят только админы.' : 'Все, кто играет с кланом. Часы обновляются из Steam.'}>
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button>`}</${PageHead}>
@@ -103,7 +103,19 @@ function Servers({ p, st, isAdmin }) {
   </section>`;
 }
 
-export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, openBan, openStatus }) {
+/* Все Steam одного человека */
+function Accounts({ group, p, open }) {
+  const [sum] = roster(group);
+  return html`<section class="accounts"><h3>Аккаунты Steam <span class="head-count">${group.length}</span></h3>
+    <ul>${group.map((x) => html`<li key=${x.id}><button type="button" class=${`account ${x.id === p.id ? 'account-on' : ''}`} disabled=${x.id === p.id} onClick=${() => open(x.id)}>
+      <${Avatar} src=${x.avatar_url} name=${x.nickname || x.steam_id} key=${x.avatar_url} /><span class="who-text"><span class="who-name">${x.nickname || x.steam_id}</span>
+        <span class="who-sub">${x.main_id ? 'Дополнительный' : 'Основной'}<${Status} p=${x} /></span></span>
+      <span class="account-hours">${x.rust_hours != null ? `${hours(x.rust_hours)} в Rust` : x.synced_at ? 'Часы не видны' : 'Загружается'}</span></button></li>`)}</ul>
+    ${sum.rust_hours != null && html`<p class="muted">Вместе: ${hours(sum.rust_hours)} в Rust${sum.steam_hours != null ? `, ${hours(sum.steam_hours)} в Steam` : ''}.</p>`}
+  </section>`;
+}
+
+export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer, openMember, openBan, openStatus }) {
   const p = st.players.find((x) => x.id === id);
   const [form, setForm] = useState(() => p && ({ alias: p.alias || '', rank_id: p.rank_id || '', discord: p.discord_id || '', bm: p.bm_id ? `https://www.battlemetrics.com/players/${p.bm_id}` : '', note: p.note || '' }));
   const [picking, setPicking] = useState(false);
@@ -112,6 +124,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
   if (!p) return null;
   const rank = st.ranks.find((r) => r.id === p.rank_id);
   const member = st.discord_members.find((m) => m.id === p.discord_id);
+  const main = mainOf(st.players, p), group = st.players.filter((x) => x.id === main.id || x.main_id === main.id);
   const names = new Map(st.buildings.map((b) => [b.id, b.name]));
   const homes = st.authorizations.filter((a) => a.player_id === p.id && names.has(a.building_id));
   const field = (k) => ({ value: form[k], onInput: (e) => setForm({ ...form, [k]: e.target.value }) });
@@ -122,11 +135,14 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
     if (bm.bad) return toast('Нужна ссылка вида battlemetrics.com/players/123456', { error: true });
     const patch = { alias: form.alias.trim() || null, discord_id: d.id, bm_id: bm.id, note: form.note.trim() || null };
     if (!d.id || !p.discord_id) patch.rank_id = form.rank_id || null;
+    // Discord и ранг у дополнительного аккаунта общие с основным
+    if (p.main_id) { delete patch.discord_id; delete patch.rank_id; }
     if (await attempt(() => store.update('players', { id: p.id }, patch), 'Карточка сохранена') && bm.id && bm.id !== p.bm_id) store.syncBm([p.id]).catch(fail);
   };
   return html`<${Dialog} title=${playerName(p)} onClose=${onClose} wide>
     ${p.side === 'guest' && html`<div class="notice guest-note"><p>Привязал свой Steam на сайте, но в клан не принят.${isAdmin ? ' Доступ к базе открывается отдельно, в настройках.' : ''}</p>
       ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.update('players', { id: p.id }, { side: 'clan' }), 'Добавлен в клан')}>Добавить в клан</${Busy}>`}</div>`}
+    ${p.main_id && html`<p class="notice">Дополнительный аккаунт. Основной: <button class="link" onClick=${() => openPlayer(main.id)}>${playerName(main)}</button></p>`}
     <div class="card-top">
       <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} />
       <dl class="facts">
@@ -144,7 +160,8 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
         ${!isAdmin && p.note && html`<div><dt>Заметка</dt><dd class="note">${p.note}</dd></div>`}
       </dl>
     </div>
-    ${isAdmin && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
+    ${group.length > 1 && html`<${Accounts} group=${group} p=${p} open=${openPlayer} />`}
+    ${isAdmin && !p.main_id && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
       onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
     <p class="card-links">
       <a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Steam</a>
@@ -157,13 +174,13 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
     ${isAdmin && html`<${Servers} p=${p} st=${st} isAdmin=${isAdmin} />`}
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>
-      ${p.discord_id ? html`<div class="field"><span>Ранг</span><p class="muted">Берётся из ролей Discord. ${member && html`<button class="link" onClick=${() => openMember(member.id)}>Изменить роли</button>`}</p></div>`
+      ${p.main_id ? null : p.discord_id ? html`<div class="field"><span>Ранг</span><p class="muted">Берётся из ролей Discord. ${member && html`<button class="link" onClick=${() => openMember(member.id)}>Изменить роли</button>`}</p></div>`
         : html`<label class="field"><span>Ранг</span><select value=${form.rank_id} onChange=${(e) => setForm({ ...form, rank_id: e.target.value })}>
             <option value="">Без ранга</option>${st.ranks.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>`}
       <label class="field field-full"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/123456" ...${field('bm')} /></label>
-      <div class="field field-full"><label class="field"><span>Discord: ID или ссылка на профиль</span><input inputmode="url" placeholder="123456789012345678" ...${field('discord')} /></label>
+      ${!p.main_id && html`<div class="field field-full"><label class="field"><span>Discord: ID или ссылка на профиль</span><input inputmode="url" placeholder="123456789012345678" ...${field('discord')} /></label>
         ${picking ? html`<${MemberPicker} st=${st} self=${p.id} hint=${p.nickname} onPick=${(m) => { setForm({ ...form, discord: m.id }); setPicking(false); }} />`
-          : st.discord_members.length > 0 && html`<button type="button" class="link" onClick=${() => setPicking(true)}>Выбрать с сервера Discord</button>`}</div>
+          : st.discord_members.length > 0 && html`<button type="button" class="link" onClick=${() => setPicking(true)}>Выбрать с сервера Discord</button>`}</div>`}
       <label class="field field-full"><span>Заметка</span><textarea rows="3" maxlength="2000" ...${field('note')}></textarea></label>
     </div>
     <div class="actions">
@@ -176,7 +193,7 @@ const low = (s) => (s || '').toLowerCase();
 
 function MemberPicker({ st, self, hint, onPick }) {
   const [q, setQ] = useState('');
-  const taken = new Set(st.players.filter((p) => p.id !== self && p.discord_id).map((p) => p.discord_id));
+  const taken = new Set(st.players.filter((p) => p.id !== self && p.main_id !== self && p.discord_id).map((p) => p.discord_id));
   const has = (m, t) => low(m.nick).includes(t) || low(m.username).includes(t);
   const near = low(hint);
   const found = st.discord_members.filter((m) => !taken.has(m.id) && has(m, low(q.trim())))

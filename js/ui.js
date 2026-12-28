@@ -146,12 +146,12 @@ export function Status({ p }) {
   return html`<span class=${`status status-${s.kind}`}>${s.text}</span>`;
 }
 
-export function Who({ p, rank, onOpen, sub }) {
+export function Who({ p, rank, onOpen, sub, tag }) {
   const name = playerName(p);
   return html`<button class="who" onClick=${onOpen} title="Открыть карточку">
     <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
-      <span class="who-name">${name}</span>
+      <span class="who-name">${name}${tag && html`<span class="who-tag">${tag}</span>`}</span>
       <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;

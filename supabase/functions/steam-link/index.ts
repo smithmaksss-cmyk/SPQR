@@ -87,20 +87,32 @@ async function loadProfile(steamId: string) {
   } catch { /* загрузится при следующем обновлении */ }
 }
 
-async function finish(req: Request, code: string) {
+async function finish(req: Request, code: string, extra: boolean) {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: auth } = await db.auth.getUser(jwt);
   if (!auth?.user) return reply({ error: "Сначала войди на сайт" }, 401);
-  const { data: mine } = await db.from("profiles").select("id, steam_id").eq("id", auth.user.id).maybeSingle();
+  const { data: mine } = await db.from("profiles").select("id, steam_id, discord_id").eq("id", auth.user.id).maybeSingle();
   if (!mine) return reply({ error: "Профиль не найден" }, 403);
 
   const { data: tickets, error } = await db.rpc("ticket_use", { p_code: code, p_kind: "steam" });
   if (error) throw error;
   const steamId = tickets?.[0]?.steam_id;
   if (!steamId) return reply({ error: "Привязка устарела. Попробуй ещё раз" }, 400);
+
+  // Ещё один аккаунт того же человека. Все проверки внутри базы
+  if (extra) {
+    const { error: refused } = await db.rpc("steam_add", { p_profile: mine.id, p_steam: steamId });
+    if (refused?.code === "P0001") return reply({ error: refused.message }, 409);
+    if (refused) throw refused;
+    await loadProfile(steamId);
+    return reply({ ok: true });
+  }
+
   if (mine.steam_id && mine.steam_id !== steamId) return reply({ error: "К профилю уже привязан другой Steam" }, 409);
 
   if (!mine.steam_id) {
+    const { data: other } = await db.from("players").select("discord_id").eq("steam_id", steamId).not("main_id", "is", null).maybeSingle();
+    if (other && other.discord_id !== mine.discord_id) return reply({ error: "Этот Steam уже добавлен другому игроку" }, 409);
     const { error: taken } = await db.from("profiles").update({ steam_id: steamId }).eq("id", mine.id).is("steam_id", null);
     if (taken?.code === "23505") return reply({ error: "Этот Steam уже привязан к другому профилю" }, 409);
     if (taken) throw taken;
@@ -121,7 +133,7 @@ Deno.serve(async (req) => {
       return go(SITE);
     }
     const body = await req.json().catch(() => ({}));
-    if (body.action === "finish" && typeof body.code === "string" && /^[0-9a-f]{64}$/.test(body.code)) return await finish(req, body.code);
+    if (body.action === "finish" && typeof body.code === "string" && /^[0-9a-f]{64}$/.test(body.code)) return await finish(req, body.code, body.extra === true);
     return reply({ error: "Неверный запрос" }, 400);
   } catch (e) {
     console.error("steam-link failed", (e as any)?.message ?? "unknown");

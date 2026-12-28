@@ -1,7 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
 import { BanRights } from './status.js';
-import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPlayer, fmtFull } from './logic.js';
+import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull } from './logic.js';
 
 const low = (s) => (s || '').toLowerCase();
 const steamUrl = (id) => `https://steamcommunity.com/profiles/${id}`;
@@ -113,7 +113,7 @@ export function BanDialog({ st, target, onClose }) {
   const t = low(q.trim());
   const linked = new Set(st.players.map((p) => p.discord_id).filter(Boolean));
   const found = !t ? [] : [
-    ...st.players.filter((p) => p.side === 'clan' && matchPlayer(p, q)).map((p) => ({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p), sub: 'Игрок' })),
+    ...roster(st.players).filter((p) => p.side === 'clan' && matchPerson(p, q)).map((p) => ({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p), sub: 'Игрок' })),
     ...st.discord_members.filter((m) => !linked.has(m.id) && (low(m.nick).includes(t) || low(m.username).includes(t))).map((m) => ({ discord_id: m.id, name: m.nick, avatar: m.avatar_url, sub: `Discord, ${m.username}` })),
   ];
   const pickSteam = () => attempt(async () => {

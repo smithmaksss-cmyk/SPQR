@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { Avatar, Search, smooth } from './ui.js';
-import { playerName, playerAvatar, matchPlayer } from './logic.js';
+import { playerName, playerAvatar, matchPerson } from './logic.js';
 
 /* Пьедестал: первые трое по выбранному столбцу */
 function Podium({ top, label, text, open }) {
@@ -19,7 +19,7 @@ export function Board({ all, cols, valueOf, show, start, open, side, empty, unkn
   const value = (x) => valueOf(x.g, by) ?? -1;
   const places = [...all].sort((a, b) => value(b) - value(a) || playerName(a.p).localeCompare(playerName(b.p), 'ru'));
   places.forEach((x, i) => { x.place = i && value(places[i - 1]) === value(x) ? places[i - 1].place : i + 1; });
-  const rows = places.filter(({ p }) => matchPlayer(p, q));
+  const rows = places.filter(({ p }) => matchPerson(p, q));
   if (sort.up) rows.reverse();
   const pick = (k) => smooth(() => setSort({ key: k, up: k === by && !sort.up }));
   const top = places.slice(0, 3).filter((x) => valueOf(x.g, by) != null);

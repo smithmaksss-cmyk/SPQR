@@ -90,7 +90,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
   const can = (r) => isAdmin && st.settings.discord_can_edit && r.editable && (isOwner || (!r.dangerous && !adminRoles.has(r.id)));
   const mine = roles.filter((r) => m.roles.includes(r.id));
   const free = roles.filter((r) => !m.roles.includes(r.id) && can(r));
-  const steam = st.players.filter((p) => p.discord_id === m.id);
+  const steam = st.players.filter((p) => p.discord_id === m.id).sort((a, b) => !!a.main_id - !!b.main_id);
   const profile = st.profiles.find((p) => p.discord_id === m.id);
   const setRole = (r, on) => attempt(() => store.setRole(m.id, r.id, on), on ? `Роль «${r.name}» выдана` : `Роль «${r.name}» снята`);
   const parsed = parseSteam(q);
@@ -116,7 +116,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
         ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}
         ${isAdmin && html`<div><dt>Доступ к сайту</dt><dd>${!profile ? 'Ещё не входил' : { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: { Рекрут: 'Чат рекрутов', Резерв: 'Чат резерва и летопись' }[!profile.manual && clanStatus(st, m)] || 'Закрыт' }[profile.access]}</dd></div>`}
         <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>
-          ${isAdmin && html`<${Busy} class="link muted-link" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
+          ${isAdmin && !p.main_id && html`<${Busy} class="link muted-link" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>
     ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
       onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: steam[0] ? playerName(steam[0]) : m.nick, avatar: m.avatar_url })} />`}

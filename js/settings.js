@@ -66,7 +66,7 @@ function Ranks({ st, isOwner }) {
   const roles = [...st.discord_roles].sort((a, b) => b.position - a.position);
   const roleOf = new Map(roles.map((r) => [r.id, r]));
   const used = new Set(st.ranks.map((r) => r.discord_role_id).filter(Boolean));
-  const count = (r) => st.players.filter((p) => p.rank_id === r.id).length;
+  const count = (r) => st.players.filter((p) => p.rank_id === r.id && !p.main_id).length;
   const holders = (r) => st.discord_members.filter((m) => m.roles.includes(r.discord_role_id)).length;
   const edit = (r, patch) => attempt(() => store.update('ranks', { id: r.id }, patch), 'Ранг сохранён');
   const refresh = () => Promise.all([store.load?.('players'), store.load?.('profiles')]).catch(fail);

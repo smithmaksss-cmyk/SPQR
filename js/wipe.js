@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, PageHead, Dialog, Busy, smooth } from './ui.js';
 import {
-  OPEN_STATS, noRust, NO_RUST, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
@@ -61,14 +61,19 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   useEffect(() => { if (wipe && !st.stats[wipe.id]) store.loadStats(wipe.id).catch(fail); }, [wipe?.id]);
   if (!wipe) return html`<section><${PageHead} title="Вайп" /><p class="muted">Вайп ещё не начат.</p></section>`;
   const isNow = wipe.id === cur?.id;
-  const players = new Map(st.players.map((p) => [p.id, p]));
-  const all = (st.stats[wipe.id] || []).filter((r) => players.has(r.player_id)).map((r) => ({ r, p: players.get(r.player_id), g: ever ? r.last : gain(r),
-    sub: !ever && new Date(r.since) - new Date(wipe.started_at) > 36e5 && `с ${fmtDate(r.since)}` }));
+  const byId = new Map((st.stats[wipe.id] || []).map((r) => [r.player_id, r]));
+  // Несколько аккаунтов одного человека складываем в одну строку
+  const all = roster(st.players).map((p) => {
+    const rows = [p, ...(p.more || [])].map((x) => byId.get(x.id)).filter(Boolean);
+    if (!rows.length) return null;
+    const late = rows.length === 1 && !ever && new Date(rows[0].since) - new Date(wipe.started_at) > 36e5;
+    return { p, g: sumStats(rows.map((r) => (ever ? r.last : gain(r)))), sub: rows.length > 1 ? accountsWord(rows.length) : late && `с ${fmtDate(rows[0].since)}` };
+  }).filter(Boolean);
   // Счётчик серы у Rust заявлен, но на проверенном профиле Steam его не отдаёт. Столбец появится сам, если придут данные
   const cols = TOP.filter(([, k]) => k !== 'harvest.sulfur_ore' || all.some((x) => statOf(x.g, k) > 0));
   const have = new Set(all.map((x) => x.p.id));
-  const hidden = st.players.filter((p) => p.stats_hidden && !have.has(p.id) && !noRust(p));
-  const absent = st.players.filter((p) => p.stats_hidden && !have.has(p.id) && noRust(p));
+  const hidden = roster(st.players).filter((p) => p.stats_hidden && !have.has(p.id) && !noRust(p));
+  const absent = roster(st.players).filter((p) => p.stats_hidden && !have.has(p.id) && noRust(p));
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
   return html`<section>

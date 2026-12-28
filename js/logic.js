@@ -44,6 +44,40 @@ export function parseDiscord(raw) {
 }
 
 export const playerName = (p) => p.alias || p.nickname || p.discord_nick || p.steam_id;
+/* Несколько Steam у одного человека. Список людей: у каждого основной аккаунт, остальные в more, часы сложены */
+const total = (list, k) => { const v = list.map((x) => x[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
+const groups = new WeakMap();
+export function roster(players) {
+  if (groups.has(players)) return groups.get(players);
+  const more = new Map(), ids = new Set(players.map((p) => p.id));
+  for (const p of players) if (p.main_id && ids.has(p.main_id)) more.set(p.main_id, [...(more.get(p.main_id) || []), p]);
+  const out = players.filter((p) => !p.main_id || !ids.has(p.main_id)).map((p) => {
+    const extra = more.get(p.id);
+    if (!extra) return p;
+    const all = [p, ...extra];
+    // Статус и сервер берём у того аккаунта, с которого играют сейчас
+    const live = all.find((x) => x.game_id === '252490') || all.find((x) => x.game_id) || all.find((x) => x.persona_state > 0) || p;
+    const banned = all.filter((x) => x.vac_bans || x.game_bans);
+    return { ...p, more: extra,
+      ...Object.fromEntries(['steam_hours', 'steam_hours_2w', 'rust_hours', 'rust_hours_2w', 'vac_bans', 'game_bans'].map((k) => [k, total(all, k)])),
+      days_since_ban: banned.length ? Math.min(...banned.map((x) => x.days_since_ban ?? 0)) : p.days_since_ban,
+      // Участникам статус игры база не отдаёт, пустым его тоже не показываем
+      ...('persona_state' in p ? { persona_state: live.persona_state, game_id: live.game_id, game_name: live.game_name, server_addr: live.server_addr, server_name: live.server_name } : {}) };
+  });
+  groups.set(players, out);
+  return out;
+}
+// Основной аккаунт для любого из группы
+export const mainOf = (players, p) => (p.main_id && players.find((x) => x.id === p.main_id)) || p;
+export const accountsWord = (n) => `${n} ${plural(n, 'аккаунт', 'аккаунта', 'аккаунтов')}`;
+// Складывает счётчики нескольких аккаунтов
+export function sumStats(list) {
+  if (list.length === 1) return list[0];
+  const out = {};
+  for (const g of list) for (const [k, v] of Object.entries(g)) if (typeof v === 'number') out[k] = (out[k] || 0) + v;
+  return out;
+}
+
 export const playerAvatar = (p) => p.avatar_url || p.discord_avatar_url;
 
 const norm = (s) => (s || '').toLowerCase().replaceAll('ё', 'е');
@@ -56,6 +90,8 @@ export function matchPlayer(p, query) {
   return norm(p.nickname).includes(q) || norm(p.alias).includes(q) || norm(p.discord_nick).includes(q) || p.steam_id.includes(q)
     || (p.discord_id || '').includes(q);
 }
+// Ищем человека по любому его аккаунту
+export const matchPerson = (p, q) => matchPlayer(p, q) || (p.more || []).some((x) => matchPlayer(x, q));
 
 export function parseBattlemetrics(raw) {
   const t = raw.trim();

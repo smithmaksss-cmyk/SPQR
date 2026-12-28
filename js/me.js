@@ -5,6 +5,15 @@ import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } fr
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
 
+// Ещё один Steam того же человека. Убирает его только админ
+function MyAccounts({ list }) {
+  return html`<div class="my-accounts"><h3>Другие мои аккаунты</h3>
+    ${list.length > 0 && html`<ul>${list.map((a) => html`<li key=${a.id}><${Avatar} src=${a.avatar_url} name=${a.nickname || a.steam_id} key=${a.avatar_url} /><span class="who-text"><a class="who-name" href=${`https://steamcommunity.com/profiles/${a.steam_id}`} target="_blank" rel="noopener noreferrer">${a.nickname || a.steam_id}</a>
+      <span class="who-sub">${a.rust_hours != null ? `${hours(a.rust_hours)} в Rust` : a.steam_hours != null ? 'Steam не показывает Rust' : 'Часы появятся в течение получаса, если они открыты'}</span></span></li>`)}</ul>`}
+    ${list.length < 5 && html`<p class="muted">Играешь ещё с одного Steam? Добавь его, часы и статистика сложатся. На странице Steam войди в другой аккаунт. Убрать его потом сможет только админ.</p>
+      <p><button class="btn" onClick=${() => attempt(async () => store.linkSteam(true))}>Добавить ещё аккаунт</button></p>`}</div>`;
+}
+
 async function refresh() {
   try {
     const stats = await store.refreshMe();
@@ -40,6 +49,7 @@ export function MePage({ st, waiting }) {
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
             <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : noRust(p) ? 'Steam не показывает Rust' : 'Скрыто настройками Steam'}</dd></div>
           </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>
+            ${me?.steam_id && html`<${MyAccounts} list=${mine.accounts || []} />`}
             ${me && !me.steam_id && !p.steam_free && html`<p class="muted">Этот Steam привязал админ. Подтверди, что он твой.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`}`
           : me?.steam_id ? html`<p class="muted">Steam привязан, но в списке игроков тебя нет. Подтверди Steam ещё раз, и карточка вернётся.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`
           : html`<p class="muted">Привяжи Steam, и здесь появятся ник, часы и статус. Пароль вводится на странице Steam, сайт его не видит.</p><${LinkSteam}>Привязать Steam</${LinkSteam}>`}

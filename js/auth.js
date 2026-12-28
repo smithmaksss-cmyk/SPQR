@@ -1,7 +1,10 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, toast, byName, PageHead, Dialog, Busy, Avatar, Who, Search, Cross } from './ui.js';
 import { StartWipe } from './wipe.js';
-import { upkeepPercent, playerName, playerAvatar, matchPlayer, people, fmt, fmtDate } from './logic.js';
+import { upkeepPercent, mainOf, playerName, playerAvatar, matchPlayer, people, fmt, fmtDate } from './logic.js';
+
+// В шкафу Rust каждый аккаунт занимает отдельное место, поэтому здесь аккаунты не объединяем
+const whose = (st, p) => (p.main_id ? `аккаунт ${playerName(mainOf(st.players, p))}` : null);
 
 export function AuthPage(props) {
   const wipe = props.sub === 'wipe';
@@ -105,7 +108,7 @@ function Building({ b, st, isAdmin, open }) {
       <div class="panel"><h3>Авторизованы</h3>
         ${!n && html`<p class="muted">Никого. ${isAdmin ? 'Выбери людей из списка игроков.' : ''}</p>`}
         <ul class="rows">${list.map((p) => html`<li key=${p.id} class="row">
-          <${Who} p=${p} rank=${ranks.get(p.rank_id)} onOpen=${() => open(p.id)} />
+          <${Who} p=${p} rank=${ranks.get(p.rank_id)} tag=${whose(st, p)} onOpen=${() => open(p.id)} />
           ${isAdmin && html`<button class="icon-btn" title="Снять авторизацию" aria-label=${`Снять авторизацию: ${playerName(p)}`} onClick=${() => expel(p)}><${Cross} /></button>`}
         </li>`)}</ul>
       </div>
@@ -130,7 +133,7 @@ function Picker({ st, b, taken }) {
     <ul class="rows picker-rows">${found.slice(0, 60).map((p) => html`<li key=${p.id}>
       <${Busy} class="pick" onClick=${() => attempt(() => store.authorize(b.id, p.id))}>
         <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />
-        <span class="who-text"><span class="who-name">${playerName(p)}</span></span>
+        <span class="who-text"><span class="who-name">${playerName(p)}${whose(st, p) && html`<span class="who-tag">${whose(st, p)}</span>`}</span></span>
         <span class="pick-action">Авторизовать</span></${Busy}></li>`)}</ul>
     ${found.length > 60 && html`<p class="muted">Показаны первые 60. Уточни поиск.</p>`}
     ${!found.length && html`<p class="muted">${!clan.length ? html`Список игроков пуст. <a href="#/players">Добавь SteamID</a>.`
@@ -157,7 +160,7 @@ function Wipe({ st, isAdmin, open }) {
     ${!all.length ? html`<div class="empty"><p>Пока никого. Люди попадают сюда сами после первой авторизации.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
       : html`<ul class="rows wipe panel list-panel">${shown.map((p) => html`<li key=${p.id} class="row">
-          <${Who} p=${p} rank=${ranks.get(p.rank_id)} onOpen=${() => open(p.id)} />
+          <${Who} p=${p} rank=${ranks.get(p.rank_id)} tag=${whose(st, p)} onOpen=${() => open(p.id)} />
           <span class="wipe-places">${seen.get(p.id).places.join(', ')}</span>
           <span class="muted">${fmtDate(seen.get(p.id).first)}</span>
           <span class=${`now ${now.has(p.id) ? 'now-in' : ''}`}>${now.has(p.id) ? 'Авторизован' : 'Не авторизован'}</span></li>`)}</ul>`}

@@ -48,6 +48,8 @@ export class DemoStore extends Base {
     const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
     Object.assign(players[16], { rust_hours: null, rust_hours_2w: null });
+    players.push({ ...base(21, 'Маркус второй', 'clan'), main_id: players[0].id, discord_id: players[0].discord_id, rank_id: 'r1' });
+    for (const w of wipes) stats[w.id].push({ wipe_id: w.id, player_id: players[players.length - 1].id, base: tally(21, 2), last: Object.fromEntries(Object.entries(tally(21, 2)).map(([c, v]) => [c, v + 5])), since: w.started_at, updated_at: back(0.3) });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
     const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }, { id: 'c4', channel_id: '200000000000000005', name: 'Рекруты', role_ids: ['d0', 'd1'], sort: 3 }, { id: 'c5', channel_id: '200000000000000006', name: 'Резерв', role_ids: ['d7', 'd1'], sort: 4 }];
     const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
@@ -209,7 +211,7 @@ export class DemoStore extends Base {
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];
-    this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });
+    this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, accounts: s.players.filter((x) => x.main_id === p.id), homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });
   }
   async addPlayers(ids) {
     const fresh = ids.filter((x) => !this.state.blacklist.some((e) => e.steam_id === x || e.accounts.some((a) => a.steam_id === x)) && !this.state.players.some((p) => p.steam_id === x));
@@ -232,6 +234,7 @@ export class DemoStore extends Base {
   }
   async detachSteam(id) {
     const p = this.state.players.find((x) => x.id === id);
+    if (p.main_id) return this.removePlayer(id);
     this.set({ players: this.state.players.map((x) => (x.id === id ? { ...x, steam_free: true } : x)), profiles: this.state.profiles.map((x) => (x.steam_id === p.steam_id ? { ...x, steam_id: null } : x)) });
   }
   async removePlayer(id) {

@@ -258,7 +258,7 @@ export class LiveStore extends Base {
   }
   removeBuilding(id) { return this.run(this.db.from('buildings').delete().eq('id', id), 'buildings', 'authorizations'); }
   removePlayer(id) { return this.run(this.db.rpc('player_delete', { p_player: id }), 'players', 'authorizations', 'wipe_log', 'profiles'); }
-  detachSteam(id) { return this.run(this.db.rpc('steam_detach', { p_player: id }), 'players', 'profiles'); }
+  detachSteam(id) { return this.run(this.db.rpc('steam_detach', { p_player: id }), 'players', 'profiles', 'authorizations', 'wipe_log'); }
   // Спрашивает Steam про одного игрока и сразу обновляет всё, что удалось получить
   async checkSteam(p) {
     const r = await this.steam({ action: 'check', id: p.steam_id });
@@ -437,18 +437,18 @@ export class LiveStore extends Base {
       }
     }, 1200);
   }
-  linkSteam() {
+  linkSteam(extra) {
     const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    try { sessionStorage.setItem('spqr-steam', n); } catch { throw new AppError('Разреши сайту хранить данные в браузере и повтори.'); }
+    try { sessionStorage.setItem('spqr-steam', n); sessionStorage.setItem('spqr-steam-extra', extra ? '1' : ''); } catch { throw new AppError('Разреши сайту хранить данные в браузере и повтори.'); }
     location.href = `${SUPABASE_URL}/functions/v1/steam-link?step=start&n=${n}`;
   }
   // n доказывает, что привязку начали в этой же вкладке, а не подсунули чужую ссылку
   async finishSteam({ code, n, error }) {
-    let mine = null;
-    try { mine = sessionStorage.getItem('spqr-steam'); sessionStorage.removeItem('spqr-steam'); } catch { /* хранилище закрыто */ }
+    let mine = null, extra = false;
+    try { mine = sessionStorage.getItem('spqr-steam'); extra = !!sessionStorage.getItem('spqr-steam-extra'); sessionStorage.removeItem('spqr-steam'); sessionStorage.removeItem('spqr-steam-extra'); } catch { /* хранилище закрыто */ }
     if (error) throw new AppError(error);
     if (!code || !n || n !== mine) throw new AppError('Привязка устарела. Попробуй ещё раз.');
-    const r = await this.db.functions.invoke('steam-link', { body: { action: 'finish', code } });
+    const r = await this.db.functions.invoke('steam-link', { body: { action: 'finish', code, extra } });
     if (r.error) {
       let text = '';
       try { text = (await r.error.context.json()).error; } catch { /* ответа нет */ }
@@ -456,6 +456,8 @@ export class LiveStore extends Base {
     }
     await this.enter(true);
     await this.loadMine();
+    // Часы нового аккаунта подтянутся сразу, если Steam недавно не спрашивали. Иначе по расписанию
+    if (this.state.phase === 'ready') Promise.allSettled([this.games('sync'), this.syncStats()]).then(() => Promise.allSettled([this.load('players'), this.loadMine()]));
   }
   // Обновить свои данные Steam прямо сейчас. Возвращает, открыта ли статистика Rust
   async refreshMe() {

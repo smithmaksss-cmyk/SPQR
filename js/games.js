@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, fail, PageHead, smooth } from './ui.js';
-import { fmt, plural, playerName, people, OPEN_STATS } from './logic.js';
+import { fmt, plural, playerName, people, OPEN_STATS, roster, sumStats, accountsWord } from './logic.js';
 import { Board } from './board.js';
 import { PlayerStats } from './wipe.js';
 
@@ -44,17 +44,25 @@ const PAGES = {
   all: { title: 'Топ по часам', lead: 'Сколько каждый наиграл во всех играх Steam.', cols: ALL_COLS, start: 'total' },
 };
 
+const together = (l) => (l.length === 1 ? l[0] : { ...sumStats(l), played: Math.max(...l.map((x) => x.played || 0)) });
+
 export function GamesTop({ st, kind, open }) {
   const page = PAGES[kind];
   useEffect(() => { store.loadGamesTop().catch(fail); store.syncGames().catch(() => {}); }, []);
   const data = st.gamesTop;
   const libs = new Map((data?.libs || []).map((l) => [l.player_id, l]));
   const stats = new Map((data?.[kind] || []).map((r) => [r.player_id, r]));
-  const seen = st.players.filter((p) => libs.get(p.id) && !libs.get(p.id).hidden);
-  const list = kind === 'all' ? seen.map((p) => ({ p, g: allOf(libs.get(p.id)) }))
-    : seen.filter((p) => libs.get(p.id)[page.min] > 0).map((p) => { const r = stats.get(p.id); return { p, closed: r?.status === 'hidden', g: page.of(r?.status === 'ok' ? r.stats : null, libs.get(p.id)[page.min]) }; });
+  const crew = roster(st.players).map((p) => { const own = [p, ...(p.more || [])], l = own.map((x) => libs.get(x.id)).filter((x) => x && !x.hidden); return { p, own, lib: l.length ? together(l) : null }; });
+  const list = crew.filter((x) => x.lib && (kind === 'all' || x.lib[page.min] > 0)).map(({ p, own, lib }) => {
+    const sub = own.length > 1 && accountsWord(own.length);
+    if (kind === 'all') return { p, sub, g: allOf(lib) };
+    const rows = own.map((x) => stats.get(x.id)).filter(Boolean), ok = rows.filter((r) => r.status === 'ok').map((r) => r.stats);
+    // Счётчики CS2 складываются, а звание и средние Dota 2 берём с аккаунта, где больше матчей
+    const best = !ok.length ? null : kind === 'cs' ? sumStats(ok) : ok.reduce((a, b) => (b.win + b.lose > a.win + a.lose ? b : a));
+    return { p, sub, closed: !ok.length && rows.some((r) => r.status === 'hidden'), g: page.of(best, lib[page.min]) };
+  });
   const closed = list.filter((x) => x.closed);
-  const noHours = st.players.filter((p) => libs.get(p.id)?.hidden);
+  const noHours = crew.filter((x) => !x.lib && x.own.some((o) => libs.get(o.id)?.hidden)).map((x) => x.p);
   return html`<section>
     <${PageHead} title=${page.title} lead=${page.lead} nav=${TOPS} current=${`wipe/${kind}`} />
     <${Board} key=${kind} all=${list} cols=${page.cols} valueOf=${(g, k) => g[k]} show=${show} start=${page.start} open=${open} unknown="Данные закрыты"

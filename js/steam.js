@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { store, attempt, Busy, Confirm, copy, hours } from './ui.js';
-import { steamVerdict, fmt, plural } from './logic.js';
+import { steamVerdict, fmt, plural, mainOf, playerName } from './logic.js';
 
 const h = (min) => hours(Math.round(min / 6) / 10);
 const GAMES = { open: 'Открыт', hidden: 'Закрыт', no_hours: 'Открыт, но часы скрыты' };
@@ -27,12 +27,15 @@ function Report({ r }) {
 export function SteamDesk({ st, p, isOwner }) {
   const [report, setReport] = useState(null);
   const owner = st.profiles.find((x) => x.steam_id && x.steam_id === p.steam_id);
-  const strong = owner && ['owner', 'admin'].includes(owner.access) && !isOwner && owner.id !== st.me.id;
+  const main = p.main_id && mainOf(st.players, p);
+  const head = main ? st.profiles.find((x) => x.steam_id === main.steam_id) : owner;
+  const strong = head && ['owner', 'admin'].includes(head.access) && !isOwner && head.id !== st.me.id;
   const check = async () => { setReport(null); const r = await attempt(() => store.checkSteam(p)); if (r) setReport(r); };
   return html`<section class="steam-desk"><h3>Проверка Steam</h3>
     <p class="muted">${p.steam_free ? 'Steam отвязан. Человек должен зайти на сайт, открыть свой профиль и привязать нужный аккаунт. Карточка, ранг и авторизации сохранятся.'
-      : owner ? `Steam привязал сам игрок, вход через Discord: ${owner.display_name}.` : 'Этот Steam добавил админ, сам игрок его не подтверждал.'}</p>
+      : main ? `Игрок ${playerName(main)} добавил этот аккаунт сам и подтвердил его через Steam.` : owner ? `Steam привязал сам игрок, вход через Discord: ${owner.display_name}.` : 'Этот Steam добавил админ, сам игрок его не подтверждал.'}</p>
     <div class="steam-actions"><${Busy} class="btn" onClick=${check}>Проверить Steam</${Busy}>
+      ${main && !strong && html`<${Confirm} ask="Убрать аккаунт" sure="Точно убрать, часы и авторизации пропадут" onYes=${() => attempt(() => store.detachSteam(p.id), 'Аккаунт убран из группы')} />`}
       ${owner && !strong && html`<${Confirm} ask="Отвязать Steam" sure="Точно отвязать" onYes=${() => attempt(() => store.detachSteam(p.id), 'Steam отвязан. Теперь игрок может привязать другой')} />`}</div>
     ${report && html`<${Report} r=${report} />`}
   </section>`;

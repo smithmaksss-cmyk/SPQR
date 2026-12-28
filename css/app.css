@@ -318,6 +318,18 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 
 /* Статус в клане */
 .status-panel { border: 1px solid var(--line); background: var(--bar); border-radius: 6px; padding: 16px 18px; display: grid; gap: 12px; }
+.who-tag { margin-left: 8px; padding: 1px 8px; border-radius: 20px; background: var(--raised); color: var(--dim); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.accounts, .my-accounts { display: grid; gap: 10px; }
+.accounts ul, .my-accounts ul { list-style: none; display: grid; gap: 6px; }
+.account { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bar); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.account:hover { border-color: var(--edge); }
+.account-on { border-color: var(--gold); cursor: default; }
+.account .avatar, .my-accounts .avatar { width: 36px; height: 36px; flex: none; }
+.account .who-text, .my-accounts .who-text { flex: 1; min-width: 0; }
+.account-hours { color: var(--dim); font-size: 14px; text-align: right; }
+.my-accounts { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.my-accounts li { display: flex; align-items: center; gap: 12px; }
+.my-accounts .who-sub { white-space: normal; }
 .steam-desk { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 12px; }
 .steam-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .steam-report { display: grid; gap: 14px; }
