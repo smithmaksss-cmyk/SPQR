@@ -252,7 +252,7 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .stats .sorted { font-weight: 700; color: var(--gold); }
 .stats .zero { color: #757a86; font-weight: 400; }
 .stats .who-name { max-width: 240px; }
-.placed { display: flex; align-items: center; gap: 14px; }
+.placed { width: max-content; display: flex; align-items: center; gap: 14px; }
 .placed .who { flex: none; }
 .place { flex: none; width: 28px; text-align: center; font: 700 24px/1 var(--display); color: var(--dim); }
 .place-top { color: var(--gold); }
@@ -276,6 +276,34 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .servers th { text-align: left; font-weight: 400; color: var(--dim); padding: 4px 12px 6px 0; }
 .servers td { padding: 7px 12px 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .servers td + td, .servers th + th { white-space: nowrap; }
+
+/* Другие игры */
+.wipe-top-solo { grid-template-columns: minmax(0, 1fr); }
+.player-games { display: grid; gap: 22px; justify-items: start; }
+.player-games > * { width: 100%; }
+.player-games > .segments, .player-games > .btn { width: auto; }
+.dialog-body .player-games { border-top: 1px solid var(--line); padding-top: 20px; }
+.dialog-body .player-games .player-stats { border: 0; padding: 0; }
+.player-games .stat-cols h4 { margin: 0 0 4px; color: var(--gold); font-weight: 600; }
+.player-games .stat-cols dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.player-games .stat-cols dt { color: var(--dim); overflow-wrap: anywhere; }
+.player-games .stat-cols dd { font-variant-numeric: tabular-nums; text-align: right; }
+.figures { display: flex; flex-wrap: wrap; gap: 14px 44px; }
+.figures > div { display: grid; gap: 4px; }
+.figures dd { font: 800 46px/.95 var(--display); }
+.figures dt { color: var(--dim); font-size: 14px; }
+.games-note { font-size: 14px; max-width: 78ch; }
+.library { display: grid; }
+.library li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 190px; align-items: center; gap: 16px; padding: 9px 0; }
+.library li + li { border-top: 1px solid var(--line); }
+.game-pic { display: block; width: 92px; height: 35px; background: var(--raised); border-radius: 3px; overflow: hidden; }
+.game-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.game-text { display: grid; gap: 7px; min-width: 0; }
+.game-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-bar { height: 5px; background: var(--field); border-radius: 3px; overflow: hidden; }
+.game-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; }
+.game-hours { display: grid; text-align: right; font-variant-numeric: tabular-nums; }
+.game-hours small { color: var(--dim); font-size: 13px; }
 
 /* Профиль */
 .me-head { display: flex; align-items: center; gap: 24px; padding-bottom: 32px; }
@@ -561,6 +589,10 @@ dialog::backdrop { background: rgb(8 9 12 / .76); }
   .place { width: 24px; font-size: 21px; }
   .guest-note { flex-wrap: wrap; }
 
+  .library li { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; }
+  .game-pic { width: 64px; height: 24px; }
+  .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .figures dd { font-size: 38px; }
   .me-head { flex-wrap: wrap; gap: 16px; padding-bottom: 20px; }
   .me-head > div:not(.me-refresh) { flex: 1; min-width: 0; }
   .me-head > .avatar { width: 72px; height: 72px; }

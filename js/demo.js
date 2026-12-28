@@ -196,6 +196,27 @@ export class DemoStore extends Base {
     });
   }
   async loadStats() {}
+  // Выдуманные цифры для CS2, Dota 2 и библиотеки
+  gamesOf(p) {
+    const i = this.state.players.indexOf(p);
+    if (p.steam_hours == null) return { lib: { player_id: p.id, hidden: true, games: [] } };
+    const cs = i % 3 === 2 ? 0 : 6000 + (i * 7411) % 160000, dota = i % 3 === 0 ? 0 : 4000 + (i * 9173) % 210000, rust = p.rust_hours * 60;
+    const small = ['Dead by Daylight', 'PUBG: BATTLEGROUNDS', 'Terraria', 'Left 4 Dead 2', "Garry's Mod", 'Wallpaper Engine', 'Euro Truck Simulator 2', 'Among Us', 'Valheim', 'ARK: Survival Evolved', 'Phasmophobia', 'Project Zomboid', 'Raft', 'The Forest', 'Portal 2', 'War Thunder'].map((name, k) => ({ id: 1000 + k, name, min: Math.round(9000 / (k + 1) + (i * 131) % 300), two: k === 1 ? 90 : 0, last: Math.floor(Date.now() / 1000) - 86400 * (30 + k * 40) }));
+    const games = [{ id: 1, name: 'Rust', min: rust, two: 2400, last: 0 }, { id: 2, name: 'Counter-Strike 2', min: cs, two: 0, last: 1790000000 }, { id: 3, name: 'Dota 2', min: dota, two: 0, last: 1780000000 }, ...small].filter((g) => g.min).sort((a, b) => b.min - a.min);
+    const kills = Math.round(cs / 2.1), rounds = Math.round(cs / 2.4);
+    const at = new Date().toISOString();
+    return {
+      lib: { player_id: p.id, hidden: false, total_minutes: games.reduce((n, g) => n + g.min, 0), recent_minutes: Math.round(p.steam_hours_2w * 60), rust_minutes: rust, cs_minutes: cs, dota_minutes: dota, played: games.length, games, synced_at: at },
+      cs: { player_id: p.id, game: 'cs', status: !cs ? 'none' : i === 4 ? 'hidden' : 'ok', stats: { total_kills: kills, total_deaths: Math.round(kills / (.7 + (i % 7) / 10)), total_kills_headshot: Math.round(kills * (.28 + (i % 9) / 40)), total_shots_hit: kills * 4, total_shots_fired: kills * (17 + i % 8), total_matches_played: Math.round(rounds / 22), total_matches_won: Math.round(rounds / (43 + i % 6)), total_mvps: Math.round(rounds / 8), total_rounds_played: rounds, total_wins: Math.round(rounds * .5), total_kills_ak47: Math.round(kills * .31), total_kills_awp: Math.round(kills * .12), total_kills_m4a1: Math.round(kills * .16), total_kills_deagle: Math.round(kills * .07), total_planted_bombs: 200 + i * 31, total_defused_bombs: 40 + i * 9, total_damage_done: kills * 130, total_rounds_map_de_dust2: 900, total_wins_map_de_dust2: 470, total_rounds_map_de_inferno: 400, total_wins_map_de_inferno: 190 } },
+      dota: { player_id: p.id, game: 'dota', status: !dota ? 'none' : i % 5 === 4 ? 'hidden' : 'ok', stats: { rank: i % 7 ? 10 * (2 + i % 7) + 1 + i % 5 : null, place: null, win: 300 + i * 41, lose: 320 + i * 33, avg: { kills: 5 + i % 6, deaths: 5 + i % 4, assists: 9 + i % 8, gold_per_min: 330 + i * 17, xp_per_min: 420 + i * 19, last_hits: 110 + i * 9, denies: 6.4, level: 21.3, hero_damage: 15200 + i * 700, tower_damage: 2100 + i * 90, hero_healing: 600, duration: 2280 }, heroes: ['Pudge', 'Invoker', 'Juggernaut', 'Lion', 'Sniper'].map((name, k) => ({ name, games: 180 - k * 30, win: 95 - k * 14, last: 0 })) } },
+    };
+  }
+  async loadGamesTop() {
+    const all = this.state.players.map((p) => this.gamesOf(p));
+    this.set({ gamesTop: { libs: all.map((x) => x.lib), cs: all.map((x) => x.cs).filter(Boolean), dota: all.map((x) => x.dota).filter(Boolean) } });
+  }
+  async loadPlayerGames(id) { this.set({ playerGames: { ...this.state.playerGames, [id]: this.gamesOf(this.state.players.find((p) => p.id === id)) } }); }
+  async syncGames() {}
   async syncStats() {}
   async setAccess(id, access) {
     await this.update('profiles', { id }, access === 'auto' ? { manual: false } : { access, manual: true });

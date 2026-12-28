@@ -210,3 +210,5 @@ export function statOf(g, key) {
 }
 export const otherStats = (g) => Object.entries(g).filter(([k, v]) => v > 0 && k !== 'rust_minutes' && !NAMED.has(k))
   .map(([k, v]) => [statLabel(k), v, k]).sort(([a], [b]) => a.localeCompare(b, 'ru'));
+
+export const OPEN_STATS = 'Чтобы открыть: Steam → «Редактировать профиль» → «Приватность» → «Доступ к игровой информации»: «Открытый».';

@@ -5,7 +5,7 @@ import {
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
 } from './logic.js';
-import { PlayerStats } from './wipe.js';
+import { PlayerGames } from './games.js';
 
 const nextPage = 100;
 
@@ -147,7 +147,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       ${p.bm_id ? html`<a href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">BattleMetrics</a>`
         : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
     </p>
-    <${PlayerStats} st=${st} p=${p} />
+    <${PlayerGames} st=${st} p=${p} />
     <${Servers} p=${p} st=${st} isAdmin=${isAdmin} />
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>

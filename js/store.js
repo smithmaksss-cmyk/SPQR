@@ -6,7 +6,7 @@ const TABLES = {
   settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], myChats: [], stats: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
 const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
 
 export class AppError extends Error {}
@@ -197,6 +197,28 @@ export class LiveStore extends Base {
     const data = await this.rust({ action: 'sync', force });
     if (!data.skipped) await Promise.all([this.load('players'), this.loadStats()]);
   }
+  // Другие игры грузим только там, где их открыли. Для топа берём лишь нужные счётчики
+  async loadGamesTop() {
+    const pick = ['total_kills', 'total_deaths', 'total_kills_headshot', 'total_shots_hit', 'total_shots_fired', 'total_matches_played', 'total_matches_won', 'total_mvps'];
+    const [libs, cs, dota] = await Promise.all([
+      this.run(this.db.from('player_games').select('player_id,hidden,total_minutes,recent_minutes,rust_minutes,cs_minutes,dota_minutes,played').limit(1000)),
+      this.run(this.db.from('game_stats').select(`player_id,status,${pick.map((k) => `${k}:stats->${k}`).join(',')}`).eq('game', 'cs').limit(1000)),
+      this.run(this.db.from('game_stats').select('player_id,status,rank:stats->rank,place:stats->place,win:stats->win,lose:stats->lose,avg:stats->avg').eq('game', 'dota').limit(1000)),
+    ]);
+    const wrap = (rows) => rows.map(({ player_id, status, ...stats }) => ({ player_id, status, stats }));
+    this.set({ gamesTop: { libs, cs: wrap(cs), dota: wrap(dota) } });
+  }
+  async loadPlayerGames(id) {
+    const [libs, rows] = await Promise.all([
+      this.run(this.db.from('player_games').select('*').eq('player_id', id)), this.run(this.db.from('game_stats').select('*').eq('player_id', id))]);
+    this.set({ playerGames: { ...this.state.playerGames, [id]: { lib: libs[0], cs: rows.find((r) => r.game === 'cs'), dota: rows.find((r) => r.game === 'dota') } } });
+  }
+  async games(action) {
+    const { data, error } = await this.db.functions.invoke('games', { body: { action } });
+    if (error) throw new AppError('Другие игры сейчас не обновились. Попробуй позже.');
+    return data;
+  }
+  async syncGames() { if ((await this.games('sync')).updated) await this.loadGamesTop(); }
   setAccess(target, new_access) {
     return this.run(new_access === 'auto' ? this.db.rpc('set_access_auto', { target }) : this.db.rpc('set_access', { target, new_access }), 'profiles');
   }
@@ -287,10 +309,12 @@ export class LiveStore extends Base {
   }
   // Обновить свои данные Steam прямо сейчас. Возвращает, открыта ли статистика Rust
   async refreshMe() {
-    const data = await this.steam({ action: 'me' });
+    const [data] = await Promise.all([this.steam({ action: 'me' }), this.state.phase === 'ready' ? this.games('me').catch(() => {}) : null]);
     if (data.no_key) throw new AppError('Ключ Steam ещё не подключён.');
     if (data.skipped) throw new AppError('Данные обновлялись только что. Подожди 20 секунд.');
     await Promise.all([this.loadMine(), ...(this.state.phase === 'ready' ? [this.load('players'), this.loadStats()] : [])]);
+    const me = this.state.mine?.player?.id;
+    if (me && this.state.phase === 'ready') await this.loadPlayerGames(me);
     return data.stats;
   }
   async loadMine() {

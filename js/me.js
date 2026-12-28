@@ -1,7 +1,7 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
-import { PlayerStats, OPEN_STATS } from './wipe.js';
-import { playerName, playerAvatar, fmtDay, ago } from './logic.js';
+import { PlayerGames } from './games.js';
+import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS } from './logic.js';
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
 
@@ -51,6 +51,6 @@ export function MePage({ st, waiting }) {
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}
     </div>
-    ${!waiting && p && html`<div class="panel"><${PlayerStats} st=${st} p=${p} quiet /></div>`}
+    ${!waiting && p && html`<div class="panel"><${PlayerGames} st=${st} p=${p} /></div>`}
   </section>`;
 }

@@ -1,8 +1,10 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy, Avatar, Search } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy } from './ui.js';
 import {
-  STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, nextWipes, fmtMsk, playerName, playerAvatar, matchPlayer, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, nextWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
+import { Board } from './board.js';
+import { GamesTop, TOPS } from './games.js';
 
 export const currentWipe = (st) => st.wipes.find((w) => !w.ended_at);
 const whole = (n) => Math.round(n).toLocaleString('ru-RU');
@@ -25,13 +27,6 @@ export function Countdown({ time }) {
       ${later.map((t, i) => html`<div key=${t}><dt>${i ? 'Потом' : 'Следующий'}</dt><dd>${fmtMsk(t)}</dd></div>`)}</dl></div>`;
 }
 
-/* Пьедестал: первые трое по выбранному столбцу */
-function Podium({ top, by, label, open }) {
-  return html`<ol class="podium">${top.map((x) => html`<li key=${x.p.id} class=${`podium-${x.place}`}><button onClick=${() => open(x.p.id)} title="Открыть карточку">
-    <span class="podium-place">${x.place}</span><${Avatar} src=${playerAvatar(x.p)} name=${playerName(x.p)} key=${playerAvatar(x.p)} />
-    <span class="podium-text"><span class="podium-name">${playerName(x.p)}</span><span class="podium-value"><b>${show(by, statOf(x.g, by))}</b> ${label}</span></span></button></li>`)}</ol>`;
-}
-
 export function StartWipe({ st, onClose }) {
   return html`<${Dialog} title="Начать новый вайп?" onClose=${onClose}>
     <p>Удалятся без возможности вернуть: постройки (${st.buildings.length}), авторизации (${st.authorizations.length}) и список авторизованных за вайп.</p>
@@ -52,12 +47,14 @@ function DeleteWipe({ wipe, onClose, onDone }) {
   </${Dialog}>`;
 }
 
-export function WipePage({ st, isAdmin, isOwner, open }) {
+export function WipePage(props) {
+  return ['cs', 'dota', 'all'].includes(props.sub) ? html`<${GamesTop} key=${props.sub} ...${props} kind=${props.sub} />` : html`<${RustTop} ...${props} />`;
+}
+
+function RustTop({ st, isAdmin, isOwner, open }) {
   const cur = currentWipe(st);
   const [id, setId] = useState(null);
   const [ever, setEver] = useState(false);
-  const [sort, setSort] = useState({ key: 'kill_player', up: false });
-  const [q, setQ] = useState('');
   const [asking, setAsking] = useState(false);
   const [removing, setRemoving] = useState(null);
   const wipe = (!ever && st.wipes.find((w) => w.id === id)) || cur;
@@ -66,22 +63,16 @@ export function WipePage({ st, isAdmin, isOwner, open }) {
   if (!wipe) return html`<section><${PageHead} title="Вайп" /><p class="muted">Вайп ещё не начат.</p></section>`;
   const isNow = wipe.id === cur?.id;
   const players = new Map(st.players.map((p) => [p.id, p]));
-  const all = (st.stats[wipe.id] || []).filter((r) => players.has(r.player_id)).map((r) => ({ r, p: players.get(r.player_id), g: ever ? r.last : gain(r) }));
+  const all = (st.stats[wipe.id] || []).filter((r) => players.has(r.player_id)).map((r) => ({ r, p: players.get(r.player_id), g: ever ? r.last : gain(r),
+    sub: !ever && new Date(r.since) - new Date(wipe.started_at) > 36e5 && `с ${fmtDate(r.since)}` }));
   // Счётчик серы у Rust заявлен, но на проверенном профиле Steam его не отдаёт. Столбец появится сам, если придут данные
   const cols = TOP.filter(([, k]) => k !== 'harvest.sulfur_ore' || all.some((x) => statOf(x.g, k) > 0));
-  const by = cols.some(([, k]) => k === sort.key) ? sort.key : 'kill_player';
-  const value = (x) => statOf(x.g, by) ?? -1;
-  const places = [...all].sort((a, b) => value(b) - value(a) || playerName(a.p).localeCompare(playerName(b.p), 'ru'));
-  places.forEach((x, i) => { x.place = i && value(places[i - 1]) === value(x) ? places[i - 1].place : i + 1; });
-  const rows = places.filter(({ p }) => matchPlayer(p, q));
-  if (sort.up) rows.reverse();
   const have = new Set(all.map((x) => x.p.id));
   const hidden = st.players.filter((p) => p.stats_hidden && !have.has(p.id));
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
-  const pick = (k) => setSort({ key: k, up: k === by && !sort.up });
   return html`<section>
-    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл с начала вайпа.">
+    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл с начала вайпа." nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
     <div class="wipe-line"><div>
@@ -91,16 +82,8 @@ export function WipePage({ st, isAdmin, isOwner, open }) {
         ${[...st.wipes].reverse().map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? `${fmtDay(w.started_at)} – ${fmtDay(w.ended_at)}` : 'Текущий вайп'}</option>`)}</select>
         ${isOwner && html`<button class="btn btn-quiet" onClick=${() => setRemoving(wipe)}>Удалить этот вайп</button>`}`}
       <${Period} ever=${ever} onPick=${setEver} /></div>
-    ${!all.length ? html`<div class="wipe-top"><div class="empty panel"><p>${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'}</p></div><${Countdown} time=${st.pub?.site?.wipe_time} /></div>` : html`
-      <div class="wipe-top"><${Podium} top=${places.slice(0, 3)} by=${by} label=${cols.find(([, k]) => k === by)[0]} open=${open} /><${Countdown} time=${st.pub?.site?.wipe_time} /></div>
-      <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /><p class="muted filters-hint">Нажми на столбец, чтобы отсортировать</p></div>
-      <div class="table-wrap panel list-panel"><table class="stats"><thead><tr><th scope="col">Игрок</th>${cols.map(([label, k]) => html`<th scope="col" key=${k} aria-sort=${k === by ? (sort.up ? 'ascending' : 'descending') : null}>
-          <button onClick=${() => pick(k)} title="Сортировать">${label}${k === by && html`<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d=${sort.up ? 'M1 7l4-5 4 5z' : 'M1 3l4 5 4-5z'} fill="currentColor" /></svg>`}</button></th>`)}</tr></thead>
-        <tbody>${rows.map(({ r, p, g, place }) => html`<tr key=${p.id}><th scope="row"><div class="placed"><span class=${`place ${place < 4 ? 'place-top' : ''}`}>${place}</span><button class="who" onClick=${() => open(p.id)} title="Открыть карточку"><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />
-            <span class="who-text"><span class="who-name">${playerName(p)}</span>${p.side === 'guest' ? html`<span class="who-sub guest">Не в клане</span>`
-              : !ever && new Date(r.since) - new Date(wipe.started_at) > 36e5 && html`<span class="who-sub">с ${fmtDate(r.since)}</span>`}</span></button></div></th>
-          ${cols.map(([, k]) => { const v = statOf(g, k); return html`<td key=${k} class=${`${v ? '' : 'zero'} ${k === by ? 'sorted' : ''}`} title=${v == null ? 'Часы скрыты в Steam' : null}>${show(k, v)}</td>`; })}</tr>`)}</tbody></table></div>
-      ${!rows.length && html`<p class="muted">Никого не нашлось. Измени поиск.</p>`}`}
+    <${Board} all=${all} cols=${cols} valueOf=${statOf} show=${show} start="kill_player" open=${open} unknown="Часы скрыты в Steam" side=${html`<${Countdown} time=${st.pub?.site?.wipe_time} />`}
+      empty=${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'} />
     <div class="stats-foot">
       <p class="muted">Данные Steam, обновляются раз в полчаса. Считается игра на всех серверах Rust, поэтому цифры примерные. ${isAdmin && isNow && html`<${Busy} class="link" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>Обновить сейчас</${Busy}>`}</p>
       ${isNow && hidden.length > 0 && html`<p><strong>Нет в топе, статистика скрыта: ${people(hidden.length)}.</strong> ${hidden.slice(0, 30).map(playerName).join(', ')}${hidden.length > 30 ? ' и другие' : ''}. ${OPEN_STATS}</p>`}
@@ -114,14 +97,13 @@ function Period({ ever, onPick }) {
   return html`<div class="segments" role="group" aria-label="Период"><button type="button" aria-pressed=${!ever} onClick=${() => onPick(false)}>За вайп</button><button type="button" aria-pressed=${ever} onClick=${() => onPick(true)}>За всё время</button></div>`;
 }
 
-export const OPEN_STATS = 'Чтобы открыть: Steam → «Редактировать профиль» → «Приватность» → «Доступ к игровой информации»: «Открытый».';
 
 /* Полная статистика одного игрока: за вайп и за всё время */
-export function PlayerStats({ st, p, quiet }) {
+export function PlayerStats({ st, p }) {
   const [ever, setEver] = useState(false);
   const cur = currentWipe(st);
   const row = cur && (st.stats[cur.id] || []).find((r) => r.player_id === p.id);
-  if (!row) return p.stats_hidden && !quiet ? html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">Steam не отдаёт статистику. ${OPEN_STATS}</p></div>` : null;
+  if (!row) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">${p.stats_hidden ? `Steam не отдаёт статистику. ${OPEN_STATS}` : 'Статистика ещё не загружена. Обычно это занимает до получаса.'}</p></div>`;
   const g = ever ? row.last : gain(row);
   const groups = STAT_GROUPS.map(([k, label, list]) => [k, label, list.filter(([, key]) => statOf(g, key) > 0)]).filter(([, , l]) => l.length);
   const other = otherStats(g);

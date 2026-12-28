@@ -1,0 +1,195 @@
+// Часы во всех играх Steam, статистика CS2 (Steam) и Dota 2 (OpenDota).
+// Steam по Dota счётчиков не отдаёт, поэтому матчи берём у OpenDota: он видит только открытую историю.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const STEAM = "https://api.steampowered.com";
+const DOTA = "https://api.opendota.com/api";
+const RUST = 252490, CS = 730, DOTA2 = 570;
+// OpenDota без ключа: 60 запросов в минуту. На игрока уходит до четырёх
+const PER_RUN = 10;
+const FRESH_MIN = 360;
+const DOTA_FRESH_MS = 20 * 3_600_000;
+const ME_PAUSE_MS = 20_000;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const serverKey = (() => {
+  try {
+    const key = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default;
+    if (key) return key as string;
+  } catch { /* старый формат ключей ниже */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+})();
+const db = createClient(Deno.env.get("SUPABASE_URL")!, serverKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+class SourceError extends Error {}
+type Due = { id: string; steam_id: string; dota_at: string | null };
+
+async function steam(path: string, params: Record<string, string>) {
+  const url = `${STEAM}${path}?${new URLSearchParams({ key: Deno.env.get("STEAM_API_KEY")!.trim(), ...params })}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+  } catch {
+    // В тексте исходной ошибки может быть адрес с ключом
+    throw new SourceError("Steam не отвечает");
+  }
+  if (res.status === 429) throw new SourceError("Steam просит подождать");
+  return res;
+}
+
+async function save(table: string, row: Record<string, unknown>) {
+  const { error } = await db.from(table).upsert(row);
+  if (error) throw error;
+}
+const now = () => new Date().toISOString();
+
+// Возвращает минуты по играм. null: список игр скрыт
+async function library(p: Due) {
+  const res = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: p.steam_id, include_played_free_games: "1", include_appinfo: "1" });
+  if (!res.ok) return undefined;
+  const games: any[] = (await res.json())?.response?.games ?? [];
+  const played = games.filter((g) => g.playtime_forever > 0).sort((a, b) => b.playtime_forever - a.playtime_forever);
+  if (!played.length) {
+    await save("player_games", { player_id: p.id, hidden: true, total_minutes: null, recent_minutes: null, rust_minutes: null, cs_minutes: null, dota_minutes: null, played: null, games: [], synced_at: now() });
+    return null;
+  }
+  const of = (id: number) => played.find((g) => g.appid === id)?.playtime_forever ?? 0;
+  const row = {
+    player_id: p.id, hidden: false,
+    total_minutes: played.reduce((n, g) => n + g.playtime_forever, 0),
+    recent_minutes: games.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0),
+    rust_minutes: of(RUST), cs_minutes: of(CS), dota_minutes: of(DOTA2),
+    played: played.length,
+    games: played.slice(0, 200).map((g) => ({ id: g.appid, name: String(g.name ?? g.appid).slice(0, 120), min: g.playtime_forever, two: g.playtime_2weeks ?? 0, last: g.rtime_last_played ?? 0 })),
+    synced_at: now(),
+  };
+  await save("player_games", row);
+  return row;
+}
+
+async function cs(p: Due) {
+  const res = await steam("/ISteamUserStats/GetUserStatsForGame/v2/", { appid: String(CS), steamid: p.steam_id });
+  const list = res.ok ? (await res.json())?.playerstats?.stats : null;
+  if (!res.ok && res.status !== 403 && res.status !== 400) return;
+  if (!Array.isArray(list) || !list.length) return await save("game_stats", { player_id: p.id, game: "cs", status: "hidden", stats: {}, updated_at: now() });
+  const stats: Record<string, number> = {};
+  for (const s of list) if (typeof s.name === "string" && /^total_/.test(s.name) && Number.isFinite(s.value) && s.value) stats[s.name] = s.value;
+  await save("game_stats", { player_id: p.id, game: "cs", status: "ok", stats, updated_at: now() });
+}
+
+// Имена героев одни на весь запуск: новые герои появляются сами
+let heroNames: Promise<Map<number, string>> | null = null;
+function heroes() {
+  heroNames ??= fetch(`${DOTA}/heroes`, { signal: AbortSignal.timeout(15_000) }).then(async (r) => {
+    if (!r.ok) throw new SourceError("OpenDota не отвечает");
+    return new Map<number, string>((await r.json()).map((h: any) => [h.id, h.localized_name]));
+  }).catch(() => { heroNames = null; return new Map<number, string>(); });
+  return heroNames;
+}
+
+async function dota(p: Due) {
+  const account = String(BigInt(p.steam_id) - 76561197960265728n);
+  const get = async (path: string, method = "GET") => {
+    let res: Response;
+    try { res = await fetch(`${DOTA}/players/${account}${path}`, { method, signal: AbortSignal.timeout(15_000) }); } catch { throw new SourceError("OpenDota не отвечает"); }
+    if (res.status === 429) throw new SourceError("OpenDota просит подождать");
+    return res;
+  };
+  const about = await get("");
+  if (about.status === 404) {
+    // Либо история матчей закрыта, либо OpenDota ещё не искал этого игрока. Просим поискать
+    await get("/refresh", "POST").catch(() => {});
+    return await save("game_stats", { player_id: p.id, game: "dota", status: "hidden", stats: {}, updated_at: now() });
+  }
+  if (!about.ok) return;
+  const info = await about.json();
+  const names = await heroes();
+  const [wl, totals, played] = await Promise.all(["/wl", "/totals", "/heroes"].map(async (x) => { const r = await get(x); return r.ok ? await r.json() : null; }));
+  if (!wl || !Array.isArray(totals) || !Array.isArray(played)) return;
+  const matches = (wl.win ?? 0) + (wl.lose ?? 0);
+  if (!matches) return await save("game_stats", { player_id: p.id, game: "dota", status: "hidden", stats: {}, updated_at: now() });
+  const avg: Record<string, number> = {}, sum: Record<string, number> = {};
+  for (const t of totals) if (t.n > 0) { avg[t.field] = Math.round((t.sum / t.n) * 100) / 100; sum[t.field] = Math.round(t.sum); }
+  await save("game_stats", {
+    player_id: p.id, game: "dota", status: "ok", updated_at: now(),
+    stats: {
+      rank: info.rank_tier ?? null, place: info.leaderboard_rank ?? null, win: wl.win, lose: wl.lose, avg, sum,
+      heroes: played.filter((h: any) => h.games > 0).slice(0, 10).map((h: any) => ({ name: names.get(Number(h.hero_id)) ?? `Герой ${h.hero_id}`, games: h.games, win: h.win, last: h.last_played ?? 0 })),
+    },
+  });
+}
+
+async function one(p: Due, askDota: boolean) {
+  const lib = await library(p);
+  if (!lib) return;
+  const none = (game: string) => save("game_stats", { player_id: p.id, game, status: "none", stats: {}, updated_at: now() });
+  await (lib.cs_minutes ? cs(p) : none("cs"));
+  if (!lib.dota_minutes) await none("dota");
+  else if (askDota) await dota(p);
+}
+
+async function sync() {
+  const { data, error } = await db.rpc("games_due", { fresh_minutes: FRESH_MIN, max_rows: PER_RUN });
+  if (error) throw error;
+  const due = (data ?? []) as Due[];
+  let done = 0;
+  for (let i = 0; i < due.length; i += 4) {
+    const part = due.slice(i, i + 4);
+    const res = await Promise.allSettled(part.map((p) => one(p, !p.dota_at || Date.now() - Date.parse(p.dota_at) > DOTA_FRESH_MS)));
+    for (const r of res) {
+      if (r.status === "fulfilled") done++;
+      else if (!(r.reason instanceof SourceError)) console.error("games player failed", r.reason?.message ?? "unknown");
+    }
+  }
+  return done;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Нужен POST" }, 405);
+
+  let isCron = false, mySteam: string | null = null, member = false;
+  const cronToken = req.headers.get("x-cron-token");
+  if (cronToken) {
+    const { data } = await db.rpc("discord_cron_ok", { token: cronToken });
+    if (data !== true) return reply({ error: "Нет доступа" }, 403);
+    isCron = true;
+  } else {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: auth } = await db.auth.getUser(jwt);
+    if (!auth?.user) return reply({ error: "Нужно войти" }, 401);
+    const { data: profile } = await db.from("profiles").select("access, steam_id").eq("id", auth.user.id).maybeSingle();
+    member = ["viewer", "admin", "owner"].includes(profile?.access ?? "");
+    mySteam = profile?.steam_id ?? null;
+    if (!member) return reply({ error: "Нет доступа" }, 403);
+  }
+  if (!Deno.env.get("STEAM_API_KEY")?.trim()) return reply({ no_key: true });
+  const body = await req.json().catch(() => ({}));
+
+  try {
+    if (body.action === "me" && !isCron) {
+      if (!mySteam) return reply({ error: "Сначала привяжи Steam" }, 400);
+      const { data: p } = await db.from("players").select("id, steam_id, player_games(synced_at)").eq("steam_id", mySteam).maybeSingle();
+      if (!p) return reply({ error: "Твоего Steam нет в базе" }, 404);
+      const last = (p as any).player_games?.synced_at;
+      if (last && Date.now() - Date.parse(last) < ME_PAUSE_MS) return reply({ skipped: true });
+      await one({ id: p.id, steam_id: p.steam_id, dota_at: null }, true);
+      return reply({ updated: 1 });
+    }
+    if (body.action !== "sync") return reply({ error: "Неверный запрос" }, 400);
+    const { data: free } = await db.rpc("games_claim", { min_seconds: isCron ? 60 : 300 });
+    if (!free) return reply({ skipped: true });
+    return reply({ updated: await sync() });
+  } catch (e) {
+    if (e instanceof SourceError) return reply({ error: e.message }, 502);
+    console.error("games failed", (e as any)?.message ?? "unknown");
+    return reply({ error: "Не удалось обновить игры" }, 500);
+  }
+});
