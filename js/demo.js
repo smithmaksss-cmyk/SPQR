@@ -24,7 +24,7 @@ export class DemoStore extends Base {
       rank_id: null, discord_id: null, discord_nick: null, in_discord: null, bm_id: null, bm_servers: null,
       persona_state: i % 3 ? 1 : 0, game_id: i % 4 === 1 ? '252490' : null, server_addr: i % 4 === 1 ? '203.0.113.7:28015' : null, server_name: i % 4 === 1 ? '[EU] Пример Вайп Четверг x2' : null,
       is_public: i !== 9, rust_hours: i === 9 ? null : 640 + i * 397, steam_hours: i === 9 ? null : 1900 + i * 611, steam_hours_2w: i === 9 ? null : (i * 17) % 90 + 0.5, rust_hours_2w: i === 9 ? null : (i * 13) % 70,
-      vac_bans: 0, game_bans: i === 13 ? 1 : 0, days_since_ban: i === 13 ? 1240 : 0, synced_at: back(0), created_at: back(300 - i),
+      vac_bans: 0, game_bans: i === 13 ? 1 : 0, days_since_ban: i === 13 ? 1240 : 0, synced_at: back(11), hours_synced_at: back(3), created_at: back(300 - i),
     });
     const players = names.map((n, i) => ({
       ...base(i, n, 'clan'), alias: i === 6 ? 'Железный' : null, rank_id: i < 4 ? 'r1' : i < 15 ? 'r2' : null, note: i === 2 ? 'Отвечает за электрику' : null,
@@ -136,7 +136,7 @@ export class DemoStore extends Base {
   }
   async refreshMe() {
     const now = new Date().toISOString();
-    this.set({ mine: { ...this.state.mine, player: { ...this.state.mine.player, synced_at: now, stats_at: now } } });
+    this.set({ mine: { ...this.state.mine, player: { ...this.state.mine.player, hours_synced_at: now, stats_at: now } } });
     return 'open';
   }
   async saveEnemy(e) {
