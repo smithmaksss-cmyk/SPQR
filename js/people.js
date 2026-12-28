@@ -5,6 +5,7 @@ import {
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
 } from './logic.js';
+import { SteamDesk } from './steam.js';
 import { PlayerGames } from './games.js';
 import { StatusPanel } from './status.js';
 import { ChronicleSide } from './chronicle.js';
@@ -151,6 +152,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       ${p.bm_id ? html`<a href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">BattleMetrics</a>`
         : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
     </p>
+    ${isAdmin && html`<${SteamDesk} st=${st} p=${p} isOwner=${isOwner} />`}
     <${PlayerGames} st=${st} p=${p} />
     ${isAdmin && html`<${Servers} p=${p} st=${st} isAdmin=${isAdmin} />`}
     ${isAdmin && html`<div class="card-form">
@@ -165,7 +167,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       <label class="field field-full"><span>Заметка</span><textarea rows="3" maxlength="2000" ...${field('note')}></textarea></label>
     </div>
     <div class="actions">
-      <div class="actions-left">${isOwner && html`<${Confirm} ask="Удалить из базы" sure="Точно удалить" onYes=${() => attempt(() => store.removePlayer(p.id), 'Удалён из базы')} />`}</div>
+      <div class="actions-left">${isOwner && html`<${Confirm} ask="Удалить из базы" sure="Удалить вместе со статистикой" onYes=${() => attempt(() => store.removePlayer(p.id), 'Удалён из базы, Steam отвязан. Вернуться можно, привязав Steam заново')} />`}</div>
       <${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div>`}
   </${Dialog}>`;
 }

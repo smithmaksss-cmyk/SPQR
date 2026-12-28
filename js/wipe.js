@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, PageHead, Dialog, Busy, smooth } from './ui.js';
 import {
-  OPEN_STATS, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, noRust, NO_RUST, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
@@ -67,7 +67,8 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   // Счётчик серы у Rust заявлен, но на проверенном профиле Steam его не отдаёт. Столбец появится сам, если придут данные
   const cols = TOP.filter(([, k]) => k !== 'harvest.sulfur_ore' || all.some((x) => statOf(x.g, k) > 0));
   const have = new Set(all.map((x) => x.p.id));
-  const hidden = st.players.filter((p) => p.stats_hidden && !have.has(p.id));
+  const hidden = st.players.filter((p) => p.stats_hidden && !have.has(p.id) && !noRust(p));
+  const absent = st.players.filter((p) => p.stats_hidden && !have.has(p.id) && noRust(p));
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
   return html`<section>
@@ -86,6 +87,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     <div class="stats-foot">
       <p class="muted">Данные Steam, обновляются раз в полчаса. Считается игра на всех серверах Rust, поэтому цифры примерные. ${isAdmin && isNow && html`<${Busy} class="link" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>Обновить сейчас</${Busy}>`}</p>
       ${isNow && hidden.length > 0 && html`<p><strong>Нет в топе, статистика скрыта: ${people(hidden.length)}.</strong> ${hidden.slice(0, 30).map(playerName).join(', ')}${hidden.length > 30 ? ' и другие' : ''}. ${OPEN_STATS}</p>`}
+      ${isNow && absent.length > 0 && html`<p><strong>Нет в топе, Steam не показывает Rust: ${people(absent.length)}.</strong> ${absent.slice(0, 30).map(playerName).join(', ')}. Причину покажет «Проверить Steam» в карточке игрока, её видят админы.</p>`}
     </div>
     ${asking && html`<${StartWipe} st=${st} onClose=${() => { setAsking(false); setId(null); }} />`}
     ${removing && html`<${DeleteWipe} wipe=${removing} onClose=${() => setRemoving(null)} onDone=${() => { setRemoving(null); setId(null); }} />`}
@@ -105,7 +107,7 @@ export function PlayerStats({ st, p }) {
   useEffect(() => { if (cur && !loaded) store.loadStats(cur.id).catch(fail); }, [cur?.id]);
   const row = cur && (st.stats[cur.id] || []).find((r) => r.player_id === p.id);
   if (cur && !loaded) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">Загрузка…</p></div>`;
-  if (!row) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">${p.stats_hidden ? `Steam не отдаёт статистику. ${OPEN_STATS}` : 'Статистика ещё не загружена. Обычно это занимает до получаса.'}</p></div>`;
+  if (!row) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">${p.stats_hidden && noRust(p) ? NO_RUST : p.stats_hidden ? `Steam не отдаёт статистику. ${OPEN_STATS}` : 'Статистика ещё не загружена. Обычно это занимает до получаса.'}</p></div>`;
   const g = ever ? row.last : gain(row);
   const groups = STAT_GROUPS.map(([k, label, list]) => [k, label, list.filter(([, key]) => statOf(g, key) > 0)]).filter(([, , l]) => l.length);
   const other = otherStats(g);

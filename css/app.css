@@ -318,6 +318,18 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 
 /* Статус в клане */
 .status-panel { border: 1px solid var(--line); background: var(--bar); border-radius: 6px; padding: 16px 18px; display: grid; gap: 12px; }
+.steam-desk { border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 12px; }
+.steam-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.steam-report { display: grid; gap: 14px; }
+.steam-report dl { display: grid; gap: 8px; margin: 0; }
+.steam-report dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 14px; }
+.steam-report dt { color: var(--dim); }
+.steam-report dd { margin: 0; overflow-wrap: anywhere; }
+.steam-report .yes dd { color: #8fd17a; }
+.steam-report .no dd { color: var(--gold-hi); font-weight: 600; }
+.steam-report .notice { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.steam-report .notice li + li { margin-top: 6px; }
+.steam-report .steam-ok { border-color: var(--line); background: var(--bar); }
 .status-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .status-buttons .btn { padding-inline: 14px; }
 .btn-warn { border-color: #8d3a2c; color: var(--red-text); }

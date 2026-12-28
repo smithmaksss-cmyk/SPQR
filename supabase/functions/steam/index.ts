@@ -188,17 +188,81 @@ async function syncMe(steamId: string) {
   return reply({ stats: stats ? "open" : "hidden" });
 }
 
+// Проверка одного игрока для админа: что именно Steam отдаёт, а что скрывает. Заодно обновляет его данные
+async function check(steamId: string) {
+  const { data: p, error } = await db.from("players").select("id").eq("steam_id", steamId).maybeSingle();
+  if (error) throw error;
+  if (!p) return reply({ error: "Этого Steam нет в базе" }, 404);
+  const [sum, owned, last, res] = await Promise.all([
+    steam("/ISteamUser/GetPlayerSummaries/v2/", { steamids: steamId }),
+    steam("/IPlayerService/GetOwnedGames/v1/", { steamid: steamId, include_played_free_games: "1", include_appinfo: "1" }),
+    steam("/IPlayerService/GetRecentlyPlayedGames/v1/", { steamid: steamId }).catch(() => null),
+    ask("/ISteamUserStats/GetUserStatsForGame/v2/", { appid: String(RUST_APP_ID), steamid: steamId }),
+    syncProfiles([steamId]),
+  ]);
+  const who = sum?.response?.players?.[0];
+  if (!who) return reply({ error: "Steam не нашёл такой аккаунт" }, 404);
+
+  const all: any[] = owned?.response?.games ?? [];
+  const played = all.filter((g) => g.playtime_forever > 0).sort((a, b) => b.playtime_forever - a.playtime_forever);
+  const of = (id: number) => played.find((g) => g.appid === id)?.playtime_forever ?? 0;
+  const recent: any[] = last?.response?.games ?? [];
+  const minutes = of(RUST_APP_ID);
+  if (played.length) {
+    // CS2 и Dota 2 подробно обновит функция games: ставим запись в начало её очереди
+    const { error } = await db.from("player_games").upsert({
+      player_id: p.id, hidden: false, total_minutes: played.reduce((n, g) => n + g.playtime_forever, 0),
+      recent_minutes: all.reduce((n, g) => n + (g.playtime_2weeks ?? 0), 0),
+      rust_minutes: minutes, cs_minutes: of(730), dota_minutes: of(570), played: played.length,
+      games: played.slice(0, 200).map((g) => ({ id: g.appid, name: String(g.name ?? g.appid).slice(0, 120), min: g.playtime_forever, two: g.playtime_2weeks ?? 0, last: g.rtime_last_played ?? 0 })),
+      synced_at: new Date(Date.now() - HOURS_FRESH_MS).toISOString(),
+    });
+    if (error) throw error;
+  }
+
+  let state = "error", stats: Record<string, number> | null = null;
+  if (res.ok) {
+    const list = (await res.json())?.playerstats?.stats;
+    state = Array.isArray(list) && list.length ? "open" : "empty";
+    if (state === "open") {
+      stats = {};
+      for (const s of list) if (typeof s.name === "string" && Number.isFinite(s.value)) stats[s.name] = s.value;
+      if (minutes > 0) stats.rust_minutes = minutes;
+    }
+  } else if (res.status === 403 || res.status === 400) state = "closed";
+  if (state !== "error") {
+    const { error } = await db.rpc("stats_apply", { rows: [{ steam_id: steamId, stats }] });
+    if (error) throw error;
+  }
+  return reply({
+    name: who.personaname, open: who.communityvisibilitystate === 3, playing: who.gameextrainfo ?? null,
+    games: { state: !all.length ? "hidden" : played.length ? "open" : "no_hours", count: all.length, played: played.length, minutes: played.reduce((n, g) => n + g.playtime_forever, 0) },
+    rust: { listed: all.some((g) => g.appid === RUST_APP_ID), minutes, recent: recent.find((g) => g.appid === RUST_APP_ID)?.playtime_forever ?? null },
+    recent: recent.slice(0, 5).map((g) => ({ name: String(g.name ?? g.appid).slice(0, 80), two: g.playtime_2weeks ?? 0 })),
+    stats: { state, code: res.status },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Нужен POST" }, 405);
 
-  // Кто спрашивает: проверяем вход и доступ сами
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token) return reply({ error: "Нужно войти" }, 401);
-  const { data: auth } = await db.auth.getUser(token);
-  if (!auth?.user) return reply({ error: "Нужно войти" }, 401);
-  const { data: profile } = await db.from("profiles").select("access, steam_id").eq("id", auth.user.id).maybeSingle();
-  const access = profile?.access;
+  // Кто спрашивает: проверяем вход и доступ сами. База ходит со своим ключом
+  let access = "", mySteam: string | null = null;
+  const cronToken = req.headers.get("x-cron-token");
+  if (cronToken) {
+    const { data } = await db.rpc("discord_cron_ok", { token: cronToken });
+    if (data !== true) return reply({ error: "Нет доступа" }, 403);
+    access = "admin";
+  } else {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!token) return reply({ error: "Нужно войти" }, 401);
+    const { data: auth } = await db.auth.getUser(token);
+    if (!auth?.user) return reply({ error: "Нужно войти" }, 401);
+    const { data: profile } = await db.from("profiles").select("access, steam_id").eq("id", auth.user.id).maybeSingle();
+    access = profile?.access ?? "";
+    mySteam = profile?.steam_id ?? null;
+  }
   const isAdmin = access === "admin" || access === "owner";
 
   let body: any;
@@ -206,11 +270,17 @@ Deno.serve(async (req) => {
 
   const forMe = body?.action === "me";
   if (!isAdmin && access !== "viewer" && !forMe) return reply({ error: "Нет доступа" }, 403);
-  if (forMe && !profile?.steam_id) return reply({ error: "Сначала привяжи Steam" }, 400);
+  if (forMe && !mySteam) return reply({ error: "Сначала привяжи Steam" }, 400);
   if (!Deno.env.get("STEAM_API_KEY")?.trim()) return reply({ no_key: true });
 
   try {
-    if (forMe) return await syncMe(profile!.steam_id);
+    if (forMe) return await syncMe(mySteam!);
+
+    if (body?.action === "check") {
+      if (!isAdmin) return reply({ error: "Нет доступа" }, 403);
+      if (typeof body.id !== "string" || !/^7656119\d{10}$/.test(body.id)) return reply({ error: "Неверный запрос" }, 400);
+      return await check(body.id);
+    }
 
     if (body?.action === "resolve") {
       if (!isAdmin) return reply({ error: "Нет доступа" }, 403);

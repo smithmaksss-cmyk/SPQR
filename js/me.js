@@ -1,14 +1,15 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
 import { PlayerGames } from './games.js';
-import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS } from './logic.js';
+import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } from './logic.js';
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
 
 async function refresh() {
   try {
     const stats = await store.refreshMe();
-    if (stats === 'hidden') toast('Часы и статус обновлены, но статистика Rust закрыта в настройках Steam.', { error: true });
+    if (stats === 'hidden' && noRust(store.state.mine?.player || {})) toast('Данные обновлены, но Rust в списке игр Steam не виден. Что проверить, написано на этой странице.', { error: true });
+    else if (stats === 'hidden') toast('Часы и статус обновлены, но статистика Rust закрыта в настройках Steam.', { error: true });
     else if (stats === 'error') toast('Часы и статус обновлены, а статистику Steam сейчас не отдал. Попробуй позже.', { error: true });
     else toast('Данные Steam обновлены');
   } catch (e) { fail(e); }
@@ -28,7 +29,8 @@ export function MePage({ st, waiting }) {
     ${st.tier === 'reserve' && html`<p class="notice">Ты в резерве клана: открыты чат резерва и летопись. Появится время играть, напиши в чат, и тебя вернут.</p>`}
     ${st.tier === 'recruit' && html`<p class="notice">Ты рекрут, идёт испытательный срок. Пока открыт чат рекрутов, вся база откроется вместе с гражданством.</p>`}
     ${waiting && !st.tier && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
-    ${!waiting && p?.stats_hidden && html`<p class="notice">Статистика Rust закрыта. ${OPEN_STATS} Потом нажми «Обновить данные Steam».</p>`}
+    ${p?.steam_free && html`<div class="notice"><p>Админ отвязал этот Steam. Привяжи аккаунт, на котором играешь в Rust.</p><${LinkSteam}>Привязать Steam</${LinkSteam}></div>`}
+    ${!waiting && !p?.steam_free && p?.stats_hidden && html`<p class="notice">${noRust(p) ? `${NO_RUST} Приватность снимается в библиотеке: правая кнопка на Rust → «Управление». Если Rust на другом аккаунте, напиши админу, он отвяжет этот Steam.` : `Статистика Rust закрыта. ${OPEN_STATS} Потом нажми «Обновить данные Steam».`}</p>`}
     <div class="me-cols">
       <section class="panel"><h2>Steam</h2>
         ${p ? html`<dl class="facts">
@@ -36,10 +38,10 @@ export function MePage({ st, waiting }) {
             <div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button></dd></div>
             ${['admin', 'owner'].includes(me?.access) && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
-            <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : 'Скрыто настройками Steam'}</dd></div>
+            <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : noRust(p) ? 'Steam не показывает Rust' : 'Скрыто настройками Steam'}</dd></div>
           </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>
-            ${me && !me.steam_id && html`<p class="muted">Этот Steam привязал админ. Подтверди, что он твой.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`}`
-          : me?.steam_id ? html`<p class="muted">Steam привязан, данные скоро появятся.</p>`
+            ${me && !me.steam_id && !p.steam_free && html`<p class="muted">Этот Steam привязал админ. Подтверди, что он твой.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`}`
+          : me?.steam_id ? html`<p class="muted">Steam привязан, но в списке игроков тебя нет. Подтверди Steam ещё раз, и карточка вернётся.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`
           : html`<p class="muted">Привяжи Steam, и здесь появятся ник, часы и статус. Пароль вводится на странице Steam, сайт его не видит.</p><${LinkSteam}>Привязать Steam</${LinkSteam}>`}
       </section>
       <section class="panel"><h2>Discord</h2>

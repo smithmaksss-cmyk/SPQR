@@ -47,6 +47,7 @@ export class DemoStore extends Base {
       placed_blocks: (i * 173) % 1400, upgraded_blocks: (i * 131) % 1100, wires_connected: i === 2 ? 212 : i % 4, blueprint_studied: i % 21, rocket_fired: i % 5 ? 0 : 8 + i, grenades_thrown: i % 14, kill_scientist: (i * 13) % 70, kill_bear: i % 6, kill_boar: i % 8, missions_completed: i % 4, MAP_OPENED: 200 + i * 9, bullet_hit_bear: i * 3, cold_exposure_duration: 900 + i * 4000, seconds_speaking: i * 37, ...(i === 7 ? {} : { rust_minutes: 300 + (i * 611) % 3400 }) });
     const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
+    Object.assign(players[16], { rust_hours: null, rust_hours_2w: null });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
     const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }, { id: 'c4', channel_id: '200000000000000005', name: 'Рекруты', role_ids: ['d0', 'd1'], sort: 3 }, { id: 'c5', channel_id: '200000000000000006', name: 'Резерв', role_ids: ['d7', 'd1'], sort: 4 }];
     const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
@@ -56,7 +57,7 @@ export class DemoStore extends Base {
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
-    const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
+    const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
       settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true, discord_can_ban: true, citizen_role_id: 'd1', reserve_role_id: 'd7', recruit_role_id: 'd0', senate_role_id: 'd2' },
@@ -223,6 +224,16 @@ export class DemoStore extends Base {
     this.set({ authorizations: [...s.authorizations, { building_id, player_id, created_at: now }], wipe_log: log });
   }
   async removeBuilding(id) { await this.remove('buildings', { id }); await this.remove('authorizations', { building_id: id }); }
+  async checkSteam(p) {
+    const shut = p.steam_hours == null, none = !shut && p.rust_hours == null;
+    return { name: p.nickname, open: p.is_public, playing: null, games: { state: shut ? 'hidden' : 'open', count: shut ? 0 : 42, played: shut ? 0 : 37, minutes: (p.steam_hours || 0) * 60 },
+      rust: { listed: !shut && !none, minutes: (p.rust_hours || 0) * 60, recent: null }, recent: shut ? [] : none ? [{ name: 'Crosshair X', two: 1539 }] : [{ name: 'Rust', two: (p.rust_hours_2w || 0) * 60 }],
+      stats: { state: p.stats_hidden ? 'closed' : 'open', code: p.stats_hidden ? 400 : 200 } };
+  }
+  async detachSteam(id) {
+    const p = this.state.players.find((x) => x.id === id);
+    this.set({ players: this.state.players.map((x) => (x.id === id ? { ...x, steam_free: true } : x)), profiles: this.state.profiles.map((x) => (x.steam_id === p.steam_id ? { ...x, steam_id: null } : x)) });
+  }
   async removePlayer(id) {
     await this.remove('players', { id });
     await this.remove('authorizations', { player_id: id });

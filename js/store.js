@@ -257,7 +257,15 @@ export class LiveStore extends Base {
     return this.run(this.db.from('authorizations').insert({ building_id, player_id }), 'authorizations', 'wipe_log');
   }
   removeBuilding(id) { return this.run(this.db.from('buildings').delete().eq('id', id), 'buildings', 'authorizations'); }
-  removePlayer(id) { return this.run(this.db.from('players').delete().eq('id', id), 'players', 'authorizations', 'wipe_log'); }
+  removePlayer(id) { return this.run(this.db.rpc('player_delete', { p_player: id }), 'players', 'authorizations', 'wipe_log', 'profiles'); }
+  detachSteam(id) { return this.run(this.db.rpc('steam_detach', { p_player: id }), 'players', 'profiles'); }
+  // Спрашивает Steam про одного игрока и сразу обновляет всё, что удалось получить
+  async checkSteam(p) {
+    const r = await this.steam({ action: 'check', id: p.steam_id });
+    if (r.no_key) throw new AppError('Ключ Steam ещё не подключён.');
+    await Promise.all([this.load('players'), this.loadStats(), this.loadPlayerGames(p.id)]);
+    return r;
+  }
   async startWipe() {
     // Последний раз снимаем счётчики, чтобы хвост старого вайпа не попал в новый
     await this.syncStats(true).catch(() => {});
