@@ -77,9 +77,9 @@ function Order({ o, can }) {
         ${o.server_addr && html`<p class="hq-connect"><code>client.connect ${o.server_addr}</code><button class="btn" onClick=${() => copy(`client.connect ${o.server_addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>Скопировать</button><a class="btn" href=${`steam://connect/${o.server_addr}`}>Зайти</a></p>`}
         ${start && html`<p class="hq-start"><b>${start > new Date() ? 'Начинаем' : 'Начали'} ${fmtMsk(start)}</b>${zone() && html` <span class="muted">у тебя ${start.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>`}</p>`}
         ${o.server_addr && (!d ? html`<p class="muted">Узнаю, что на сервере…</p>` : d.server ? html`<${Facts} s=${d.server} w=${d.map} />` : html`<p class="muted">Сервер сейчас не отвечает. Возможно, он вайпается.</p>`)}</section>
+      ${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый указ, исчезнут.</p></section>`}
       ${o.goal && html`<section class="panel hq-goal"><h2>Цель на вайп</h2><p>${o.goal}</p></section>`}
       ${o.body && html`<section class="panel"><h2>Игрокам</h2><p class="hq-body"><${Linkify} text=${o.body} /></p></section>`}
-      ${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый указ, исчезнут.</p></section>`}
     </div>
     <aside class="hq-side">${o.map ? html`<${MapCard} m=${o.map} />` : o.server_addr && !d ? html`<div class="panel hq-nomap"><h2>Карта</h2><p class="muted">Ищу карту сервера…</p></div>`
       : d?.map || d?.next ? html`${d.next && html`<${Next} n=${d.next} />`}${d.map && html`<h3>Сейчас на сервере</h3><${MapCard} m=${d.map} />`}<p class="muted">Когда сервер вайпнется, его новая карта появится в указе сама.</p>`
@@ -144,11 +144,6 @@ function Form({ h, order }) {
   const submit = (e) => { e.preventDefault(); if (link.trim() && !map) return toast('Нажми «Загрузить карту» или убери ссылку', { error: true }); if (fresh && toDiscord) setAsking(true); else save(); };
   return html`<form class="hq-form" onSubmit=${submit}>
     <section class="panel"><h2>Сервер</h2><${PickServer} h=${h} d=${d} value=${server} onPick=${setServer} /></section>
-    <section class="panel"><h2>Карта</h2><${PickMap} addr=${ADDR.test(server?.addr || '')} d=${d} link=${link} setLink=${setLink} map=${map} setMap=${setMap} /></section>
-    <section class="panel"><h2>Задача</h2>
-      <label class="field"><span>Цель на вайп</span><input maxlength="500" placeholder="Держать карьер и закрыть нефтевышки" value=${f.goal} onInput=${put('goal')} /></label>
-      <label class="field"><span>Когда начинаем</span><input type="datetime-local" value=${f.at} onInput=${put('at')} />${f.at && zone() && html`<small>${fmtMsk(f.at)}</small>`}</label>
-      <label class="field"><span>Игрокам</span><textarea rows="5" maxlength="1500" placeholder="Где собираемся, кто за что отвечает, что взять" value=${f.body} onInput=${put('body')}></textarea></label></section>
     <section class="panel"><h2>Пароли на вайп</h2>
       <ul class="hq-pass">${codes.map((x) => html`<li key=${x.key}><input maxlength="40" aria-label="От чего пароль" placeholder="От чего" value=${x.name} onInput=${(e) => code(x.key, 'name', e.target.value)} /><input maxlength="40" aria-label=${`Пароль: ${x.name || 'без названия'}`} placeholder="Пароль" autocomplete="off" value=${x.code} onInput=${(e) => code(x.key, 'code', e.target.value)} />
         <button type="button" class="btn" onClick=${() => code(x.key, 'code', newCode(codes.map((y) => y.code)))}>Сгенерировать</button>
@@ -156,6 +151,11 @@ function Form({ h, order }) {
       ${codes.length < 8 && html`<button type="button" class="btn" onClick=${() => setCodes([...codes, { name: '', code: '', key: Math.max(-1, ...codes.map((x) => x.key)) + 1 }])}>Добавить пароль</button>`}
       <p class="muted">«Сгенерировать» даёт случайный код из 4 цифр для кодового замка. Простые вроде 1234 и 2020 не выпадут.</p>
       <label class="check"><input type="checkbox" checked=${passDiscord} onChange=${(e) => setPassDiscord(e.target.checked)} /><span>Написать пароли и в Discord. Там они откроются по клику</span></label></section>
+    <section class="panel"><h2>Карта</h2><${PickMap} addr=${ADDR.test(server?.addr || '')} d=${d} link=${link} setLink=${setLink} map=${map} setMap=${setMap} /></section>
+    <section class="panel"><h2>Задача</h2>
+      <label class="field"><span>Цель на вайп</span><input maxlength="500" placeholder="Держать карьер и закрыть нефтевышки" value=${f.goal} onInput=${put('goal')} /></label>
+      <label class="field"><span>Когда начинаем</span><input type="datetime-local" value=${f.at} onInput=${put('at')} />${f.at && zone() && html`<small>${fmtMsk(f.at)}</small>`}</label>
+      <label class="field"><span>Игрокам</span><textarea rows="5" maxlength="1500" placeholder="Где собираемся, кто за что отвечает, что взять" value=${f.body} onInput=${put('body')}></textarea></label></section>
     <section class="panel hq-end"><h2>Публикация</h2>
       ${fresh ? html`<label class="check"><input type="checkbox" checked=${toDiscord} onChange=${(e) => setToDiscord(e.target.checked)} /><span>Отправить в Discord${h.channel ? `, канал «${h.channel}»` : ''}${h.ping?.length ? `, с тегом: ${h.ping.join(', ')}` : ''}</span></label>`
         : html`<p class="muted">${order.posted ? 'Сообщение в Discord поправится само, никого второй раз не тегнет.' : 'В Discord этот указ ещё не отправляли.'}</p>`}
