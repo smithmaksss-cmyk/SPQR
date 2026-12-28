@@ -40,7 +40,8 @@ export function useStore() {
 // Где это не поддерживается или движение отключено в системе, меняем сразу
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export function smooth(change, kind = 'part') {
-  if (!document.startViewTransition || calm.matches || document.hidden) return change();
+  // Поверх открытого окна снимок страницы не делаем: шапка сайта на миг легла бы на окно
+  if (!document.startViewTransition || calm.matches || document.hidden || document.querySelector('dialog[open]')) return change();
   document.documentElement.dataset.move = kind;
   const t = document.startViewTransition(() => new Promise((ok) => { change(); setTimeout(ok); }));
   t.ready.catch(() => {});
@@ -130,7 +131,9 @@ export function Rank({ rank }) {
   return html`<span class="rank" style=${{ '--rank': rank.color }}>${rank.name}</span>`;
 }
 
+// Что человек делает в Steam, база отдаёт только админам
 export function Status({ p }) {
+  if (!('persona_state' in p)) return null;
   const s = steamStatus(p);
   return html`<span class=${`status status-${s.kind}`}>${s.text}</span>`;
 }
@@ -187,6 +190,7 @@ export const Linkify = ({ text }) => String(text || '').split(/(https?:\/\/[^\s<
 const ICONS = {
   players: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.4a3.5 3.5 0 0 1 0 6.2M18 14.4c2.2.8 3.5 2.8 3.5 5.6',
   wipe: 'M7 4h10v5a5 5 0 0 1-10 0V4zM7 5.5H3.5V7A3.5 3.5 0 0 0 7 10.5M17 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 14v3.5M8 20.5h8M9.5 17.5h5v3h-5z',
+  chronicle: 'M7 3.5h12.5v14a3 3 0 0 1-3 3H6.5M7 3.5a2.5 2.5 0 0 0-2.5 2.5v11.5M4.5 17.5a3 3 0 0 0 3 3M4.5 17.5h9v1a2 2 0 0 0 2 2M10.5 8h5.5M10.5 12h5.5',
   hq: 'M6 21.5V2.5M6 4h13l-3.5 4.5L19 13H6',
   discord: 'M4 5h16v11.5h-8.5L7 20.5v-4H4zM8.5 10.750h.01M12 10.750h.01M15.5 10.750h.01',
   enemies: 'M4 3.5l11.5 11.5M20 3.5L8.5 15M13 17.5l4.5-4.5M11 17.5L6.5 13M15.750 15.250l4 4.250M8.250 15.250l-4 4.250',

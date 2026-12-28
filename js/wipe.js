@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, PageHead, Dialog, Busy, smooth } from './ui.js';
 import {
-  OPEN_STATS, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, nextWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
@@ -20,11 +20,10 @@ export function Countdown({ time }) {
   const s = Math.floor((next - now) / 1000);
   const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
   const parts = [d && [d, plural(d, 'день', 'дня', 'дней')], [h, plural(h, 'час', 'часа', 'часов')], [m, plural(m, 'минута', 'минуты', 'минут')], !d && [s % 60, plural(s % 60, 'секунда', 'секунды', 'секунд')]].filter(Boolean);
-  const later = nextWipes(time, 3, now).slice(1);
   return html`<div class="countdown panel"><h2>Глобальный вайп Rust</h2>
+    <p class="count-in">Через</p>
     <p class="count-parts" role="timer">${parts.map(([n, w]) => html`<span key=${w[0]}><b>${n}</b> ${w}</span>`)}</p>
-    <dl class="count-dates"><div class="count-next"><dt>Ближайший</dt><dd>${fmtMsk(next)}</dd></div>
-      ${later.map((t, i) => html`<div key=${t}><dt>${i ? 'Потом' : 'Следующий'}</dt><dd>${fmtMsk(t)}</dd></div>`)}</dl></div>`;
+    <p class="count-date">${fmtMsk(next)}</p></div>`;
 }
 
 export function StartWipe({ st, onClose }) {

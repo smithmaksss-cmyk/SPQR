@@ -1,4 +1,4 @@
-import { html } from '../vendor/preact-htm.js';
+import { html, useState } from '../vendor/preact-htm.js';
 import { Avatar, Linkify, Wordmark } from './ui.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
@@ -7,6 +7,11 @@ import { Countdown } from './wipe.js';
 export function Text({ children }) {
   return String(children || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p><${Linkify} text=${p} /></p>`);
 }
+
+const Standard = ({ url }) => {
+  const [broken, setBroken] = useState(false);
+  return html`<img class="standard" src=${url && !broken ? url : 'img/standard.webp'} alt="Штандарт клана SPQR" loading="lazy" onError=${() => setBroken(true)} />`;
+};
 
 export function Home({ st }) {
   const pub = st.pub;
@@ -33,6 +38,9 @@ export function Home({ st }) {
     </header>
     <main class="home-body">
       ${pub?.error && html`<p class="notice">Новости и видео не загрузились. ${pub.error}</p>`}
+      <section class="creed"><${Standard} url=${site.banner_url} key=${site.banner_url} />
+        ${site.manifest ? html`<div class="creed-text"><h2>Манифест</h2><${Text}>${site.manifest}</${Text}></div>`
+          : html`<div class="creed-text"><h2>Сенат и народ Рима</h2><p>SPQR, Senatus Populusque Romanus. Этими четырьмя буквами римляне подписывали монеты и общественные постройки. Теперь под ними играет наш клан.</p></div>`}</section>
       ${site.about && html`<section class="about"><h2>О клане</h2><div><${Text}>${site.about}</${Text}></div></section>`}
       ${!inside && html`<section class="join-steps"><h2>Как вступить</h2><ol>
         <li class="panel"><h3>Заполните анкету</h3><p>Вход через Discord, тринадцать вопросов и правила клана. Ответы увидит только глава.</p></li>

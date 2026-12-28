@@ -25,7 +25,7 @@ const FOOT = html`<p class="muted chat-foot">Последние 50 сообще�
 export function ChannelPage({ st, sub, isOwner }) {
   const c = st.myChats.find((x) => x.id === sub);
   if (!c) return null;
-  return html`<section><${PageHead} title=${c.name} lead="Живой канал из Discord. Видят только те, у кого есть нужная роль.">${isOwner && html`<a class="btn" href="#/settings/chats">Настроить</a>`}</${PageHead}><div class="chat"><${Feed} key=${c.id} id=${c.id} isOwner=${isOwner} />${FOOT}</div></section>`;
+  return html`<section><${PageHead} title=${c.name} lead="Живой канал из Discord. Видят только те, у кого есть нужная роль.">${st.links?.tg_clan && html`<a class="btn btn-main" href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer">Чат в Telegram</a>`}${isOwner && html`<a class="btn" href="#/settings/chats">Настроить</a>`}</${PageHead}><div class="chat"><${Feed} key=${c.id} id=${c.id} isOwner=${isOwner} />${FOOT}</div></section>`;
 }
 
 function Feed({ id, isOwner }) {

@@ -139,5 +139,5 @@ export function PlayerGames({ st, p }) {
       : stat?.status === 'ok' ? html`<${kind === 'cs' ? Cs : Dota} s=${stat.stats} min=${min} />`
       : html`<${Figures} list=${[['Часы', whole(min / 60)]]} /><p class="muted">${stat ? `Подробная статистика ${page.name} закрыта. ${page.hidden}` : 'Подробная статистика ещё загружается.'}</p>`;
   }
-  return html`<div class="player-games"><div class="segments" role="group" aria-label="Игра">${KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => smooth(() => setKind(k))}>${label}</button>`)}</div>${body}</div>`;
+  return html`<div class="player-games"><div class="segments" role="group" aria-label="Игра">${KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => smooth(() => setKind(k))}>${label}</button>`)}</div><div class="games-body" key=${kind}>${body}</div></div>`;
 }

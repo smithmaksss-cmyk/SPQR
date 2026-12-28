@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
+import { BanRights } from './status.js';
 import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPlayer, fmtFull } from './logic.js';
 
 const low = (s) => (s || '').toLowerCase();
@@ -95,7 +96,7 @@ function EnemyCard({ e, isAdmin, isOwner, onClose }) {
     ${e.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${e.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />
       ${a.steam_id && html`<button class="steamid" title="Скопировать" onClick=${() => copy(a.steam_id)}>${a.steam_id}</button>`}</li>`)}</ul></section>`}
     <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Пусто</span>`}</p></section>
-    ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Карточку игрока можно добавить заново')) onClose(); }} />`}</div>
+    ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Бан в Discord снимается отдельно: Настройки → Статусы')) onClose(); }} />`}</div>
       <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}
   </${Dialog}>`;
 }
@@ -105,6 +106,8 @@ export function BanDialog({ st, target, onClose }) {
   const [who, setWho] = useState(target.name ? target : null);
   const [q, setQ] = useState('');
   const [reason, setReason] = useState('');
+  const canBan = st.settings.discord_can_ban;
+  const [inDiscord, setInDiscord] = useState(canBan);
   const parsed = parseSteam(q);
   const direct = parsed?.id || parsed?.name;
   const t = low(q.trim());
@@ -121,7 +124,13 @@ export function BanDialog({ st, target, onClose }) {
   });
   const save = async () => {
     if (!who.name.trim()) return toast('Впиши имя', { error: true });
-    if (await attempt(() => store.ban(who, reason.trim()), `${who.name}: объявлен врагом народа`)) onClose(true);
+    if (!await attempt(() => store.ban(who, reason.trim()), `${who.name}: объявлен врагом народа`)) return;
+    // Список на сайте уже изменён. Если Discord откажет, скажем об этом отдельно
+    if (who.discord_id && inDiscord) {
+      try { await store.setStatus({ kind: 'enemy', member: who.discord_id, name: who.name, reason: reason.trim() }); toast(`${who.name}: враг народа, забанен в Discord`); }
+      catch (e) { toast(`${who.name}: в списке врагов, но бан в Discord не прошёл. ${e.message}`, { error: true }); }
+    }
+    onClose(true);
   };
   return html`<${Dialog} title="Объявить врагом народа" onClose=${() => onClose()}>
     ${!who ? html`<label class="field"><span>Кого</span><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или ссылка на Steam" autofocus /></label>
@@ -132,8 +141,9 @@ export function BanDialog({ st, target, onClose }) {
     : html`
       ${who.typed ? html`<label class="field"><span>Имя в списке</span><input maxlength="80" autofocus value=${who.name} onInput=${(e) => setWho({ ...who, name: e.target.value })} /></label>`
         : html`<div class="who who-static"><${Avatar} src=${who.avatar} name=${who.name} /><span class="who-text"><span class="who-name">${who.name}</span><span class="who-sub">${who.steam_id || who.discord_id}</span></span></div>`}
-      <label class="field"><span>За что</span><textarea rows="5" maxlength="2000" autofocus=${!who.typed} value=${reason} onInput=${(e) => setReason(e.target.value)}></textarea></label>
-      <p class="muted">Доступ к сайту закроется, карточка игрока и его авторизации удалятся. На сервере Discord ничего не изменится.</p>
+      <label class="field"><span>Причина</span><textarea rows="5" maxlength="2000" autofocus=${!who.typed} value=${reason} onInput=${(e) => setReason(e.target.value)}></textarea></label>
+      ${who.discord_id && (canBan ? html`<label class="check"><input type="checkbox" checked=${inDiscord} onChange=${(e) => setInDiscord(e.target.checked)} /><span>Забанить на сервере Discord</span></label>` : html`<${BanRights} />`)}
+      <p class="muted">Доступ к сайту закроется, карточка игрока и его авторизации удалятся. Из чата в Telegram убери человека вручную.</p>
       <div class="actions"><button class="btn" onClick=${() => onClose()}>Отмена</button><${Busy} class="btn btn-danger" onClick=${save}>Объявить врагом</${Busy}></div>`}
   </${Dialog}>`;
 }

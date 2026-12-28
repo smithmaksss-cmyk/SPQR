@@ -2,8 +2,8 @@ import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatPage } from './chat.js';
+import { BOT_INVITE, StatusPanel } from './status.js';
 
-export const BOT_INVITE = 'https://discord.com/oauth2/authorize?client_id=1586860462543470693&scope=bot&permissions=268435456';
 const page = 100;
 const low = (s) => (s || '').toLowerCase();
 
@@ -72,7 +72,7 @@ export const NeedRights = () => html`<div class="notice"><p>Бот пока то
   <ol><li><a href=${BOT_INVITE} target="_blank" rel="noopener noreferrer">Добавь бота заново</a> с правом «Управлять ролями».</li>
     <li>В настройках сервера Discord, раздел «Роли», перетащи роль бота выше тех ролей, которые он должен выдавать.</li></ol></div>`;
 
-export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan }) {
+export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, openStatus }) {
   const m = st.discord_members.find((x) => x.id === id);
   const [q, setQ] = useState('');
   if (!m) return html`<${Dialog} title="Участник не найден" onClose=${onClose}><p>Этого человека больше нет на сервере Discord.</p></${Dialog}>`;
@@ -109,6 +109,8 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan })
         <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>
           ${isAdmin && html`<${Busy} class="link muted-link" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>
+    ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
+      onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: steam[0] ? playerName(steam[0]) : m.nick, avatar: m.avatar_url })} />`}
     <p class="card-links"><a href=${`https://discord.com/users/${m.id}`} target="_blank" rel="noopener noreferrer">Профиль Discord</a></p>
     <section class="roles"><h3>Роли</h3>
       <div class="chips">${mine.length ? mine.map((r) => html`<${Chip} key=${r.id} role=${r} onRemove=${can(r) && (() => setRole(r, false))} />`) : html`<span class="muted">Ролей нет</span>`}</div>
@@ -123,8 +125,6 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan })
             <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} /><span class="who-text"><span class="who-name">${playerName(p)}</span><span class="who-sub">${p.steam_id}</span></span>
             <span class="pick-action">Привязать</span></${Busy}></li>`)}</ul>
           ${!options.length && html`<p class="muted">Свободных игроков нет. Вставь SteamID или ссылку, и человек добавится в базу.</p>`}`}
-    </section>
-    <div class="actions"><div class="actions-left">${st.blacklist.some((e) => e.discord_id === m.id) ? html`<span class="gone ban-mark">Враг народа</span>`
-      : html`<button class="btn btn-quiet" onClick=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: steam[0] ? playerName(steam[0]) : m.nick, avatar: m.avatar_url })}>Объявить врагом</button>`}</div></div>`}
+    </section>`}
   </${Dialog}>`;
 }

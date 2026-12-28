@@ -128,11 +128,6 @@ export function forceWipes(mskTime, now = Date.now()) {
   const all = [-1, 0, 1, 2].map((i) => wipeOf(d.getUTCFullYear(), d.getUTCMonth() + i, mskTime));
   return { next: all.find((t) => t > now), last: all.filter((t) => t <= now).pop() };
 }
-// Ближайшие n глобальных вайпов
-export function nextWipes(mskTime, n = 3, now = Date.now()) {
-  const d = new Date(now);
-  return Array.from({ length: n + 1 }, (_, i) => wipeOf(d.getUTCFullYear(), d.getUTCMonth() + i, mskTime)).filter((t) => t > now).slice(0, n);
-}
 export const fmtMsk = (t) => `${new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' в ', ', ')} МСК`;
 
 /* Показатели Steam. Каждый показатель: сумма счётчиков; «a|b» значит, что в разное время

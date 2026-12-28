@@ -5,8 +5,9 @@ const TABLES = {
   authorizations: ['created_at', 'player_id', 'building_id'], wipe_log: ['first_at', 'player_id', 'building_id'],
   settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
+  chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -118,18 +119,18 @@ export class LiveStore extends Base {
     if (this.cached && this.cached !== this.uid) { forget(); this.set({ ...EMPTY, phase: 'loading', me: null }); }
     this.cached = null;
     try {
-      const { me, my_chats, ...tables } = await this.run(this.db.rpc('bootstrap'));
+      const { me, my_chats, links, ...tables } = await this.run(this.db.rpc('bootstrap'));
       this.entered = Date.now();
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
         forget();
-        this.set({ ...EMPTY, phase: 'pending', me });
+        this.set({ ...EMPTY, phase: 'pending', me, links });
         this.loadMine().catch(() => {});
         // У кого есть клановая роль, тому доступ может открыться сразу
         if (me && !quiet) this.syncDiscord().catch(() => {});
         return;
       }
-      this.merge({ ...tables, myChats: my_chats, me, phase: 'ready' });
+      this.merge({ ...tables, links, myChats: my_chats, me, phase: 'ready' });
       this.remember();
       this.syncSteam();
       // Топ готовим заранее, когда страница уже показана
@@ -160,6 +161,8 @@ export class LiveStore extends Base {
   }
 
   async load(table) {
+    // Кто во что играет прямо сейчас, база отдаёт только админам, поэтому список идёт через функцию
+    if (table === 'players') { this.merge({ players: await this.run(this.db.rpc('players_list')) }); return this.remember(); }
     const rows = [];
     for (let from = 0; ; from += 1000) {
       let q = this.db.from(table).select('*').range(from, from + 999);
@@ -287,6 +290,20 @@ export class LiveStore extends Base {
     await this.discord({ action: 'sync', force });
     if (force) await Promise.all(['players', 'discord_roles', 'discord_members', 'settings', 'ranks'].map((t) => this.load(t)));
   }
+  // Статус в клане: роли, бан и сообщение делает бот
+  async setStatus(body) {
+    const r = await this.discord({ action: 'status', ...body });
+    await Promise.all(['discord_members', 'players', 'profiles'].map((t) => this.load(t)));
+    return r;
+  }
+  async unban(id) { await this.discord({ action: 'unban', id }); await this.loadActions(); }
+  async loadActions() { this.set({ actions: await this.run(this.db.from('member_actions').select('*').order('created_at', { ascending: false }).limit(200)) }); }
+  async saveLinks(patch) {
+    await this.run(this.db.from('clan_links').update(patch).eq('id', true));
+    this.set({ links: await this.run(this.db.rpc('my_links')) });
+  }
+  setStatusRoles(p_citizen, p_reserve) { return this.run(this.db.rpc('set_status_roles', { p_citizen, p_reserve }), 'settings'); }
+  comment(entry_id, body) { return this.run(this.db.from('chronicle_comments').insert({ entry_id, body }), 'chronicle_comments'); }
   ban(who, p_reason) {
     return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');

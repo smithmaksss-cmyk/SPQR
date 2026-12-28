@@ -8,6 +8,8 @@ import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
 import { WipePage } from './wipe.js';
 import { ChannelPage } from './chat.js';
+import { ChroniclePage } from './chronicle.js';
+import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 
@@ -32,7 +34,7 @@ function Pending({ st }) {
     <main class="page"><${MePage} st=${st} waiting /></main>`;
 }
 
-const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['discord', 'Discord'], ['enemies', 'Враги народа'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
+const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['enemies', 'Враги народа'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 // Телефон: четыре раздела под пальцем, остальное в «Ещё»
@@ -55,8 +57,9 @@ function App() {
   const route = useRoute();
   const [card, setCard] = useState(null);
   const [ban, setBan] = useState(null);
+  const [status, setStatus] = useState(null);
   useEffect(() => { store.start(); }, []);
-  useEffect(() => { setCard(null); setBan(null); }, [route]);
+  useEffect(() => { setCard(null); setBan(null); setStatus(null); }, [route]);
   // После входа через Discord ведём сразу в базу, а не на главную
   useEffect(() => {
     if (!['ready', 'pending'].includes(st.phase)) return;
@@ -98,9 +101,9 @@ function App() {
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
     const page = {
       st, isAdmin, isOwner, sub: route[1],
-      open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan,
+      open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChannelPage;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChannelPage;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
@@ -115,7 +118,8 @@ function App() {
       ${card && (card.member
         ? html`<${MemberCard} key=${`m${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`
         : html`<${PlayerCard} key=${`p${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`)}
-      ${ban && html`<${BanDialog} st=${st} target=${ban} onClose=${(done) => { setBan(null); if (done) setCard(null); }} />`}`;
+      ${ban && html`<${BanDialog} st=${st} target=${ban} onClose=${(done) => { setBan(null); if (done) setCard(null); }} />`}
+      ${status && html`<${StatusDialog} st=${st} target=${status} onClose=${(done) => { setStatus(null); if (done) setCard(null); }} />`}`;
   }
   return html`${body}<${Toasts} />`;
 }

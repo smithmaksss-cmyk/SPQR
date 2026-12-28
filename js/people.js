@@ -6,13 +6,15 @@ import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPlayer, plural, fmt, ago,
 } from './logic.js';
 import { PlayerGames } from './games.js';
+import { StatusPanel } from './status.js';
+import { ChronicleSide } from './chronicle.js';
 
 const nextPage = 100;
 
-function Row({ p, rank, open }) {
+function Row({ p, rank, open, isAdmin }) {
   return html`<li class="row">
     <${Who} p=${p} rank=${rank} onOpen=${() => open(p.id)} sub=${p.side === 'guest' ? html`<span class="guest">Не в клане</span><${Status} p=${p} />` : undefined} />
-    <${Where} p=${p} />
+    ${isAdmin && html`<${Where} p=${p} />`}
     <span class="cell-hours" title="Во всех играх Steam за последние 2 недели">${p.steam_hours_2w != null && html`${hours(p.steam_hours_2w)}<small> за 2 нед.</small>`}</span>
     <span class="cell-hours" title="Всего в Rust">${p.rust_hours != null && html`${hours(p.rust_hours)}<small> в Rust</small>`}</span>
     <${Bans} p=${p} />
@@ -25,17 +27,17 @@ export function PlayersPage({ st, isAdmin, open }) {
   const [rank, setRank] = useState('');
   const [adding, setAdding] = useState(false);
   const [limit, setLimit] = useState(nextPage);
-  useEffect(() => { store.syncBm().catch(() => {}); }, []);
+  useEffect(() => { if (isAdmin) store.syncBm().catch(() => {}); }, []);
   const ranks = new Map(st.ranks.map((r) => [r.id, r]));
   // Сюда входят и те, кто сам привязал Steam, но в клан ещё не принят
   const clan = st.players;
   const fits = (p) => !rank || (rank === 'guest' ? p.side === 'guest' : rank === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === rank);
   const shown = clan.filter((p) => matchPlayer(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
-    <${PageHead} title="Игроки" count=${clan.length} lead="Все, кто играет с кланом: статус, сервер и часы обновляются из Steam.">
+    <${PageHead} title="Игроки" count=${clan.length} lead=${isAdmin ? 'Все, кто играет с кланом. Статус и сервер видят только админы.' : 'Все, кто играет с кланом. Часы обновляются из Steam.'}>
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button>`}</${PageHead}>
     ${!st.steamKey && isAdmin && html`<p class="notice">Ключ Steam ещё не подключён, поэтому ники и аватары не загружаются. SteamID уже можно добавлять.</p>`}
-    ${clan.length > 0 && html`<div class="filters">
+    <div class="with-feed"><div class="feed-main">${clan.length > 0 && html`<div class="filters">
       <${Search} value=${q} onInput=${setQ} label="Ник, SteamID или ссылка на профиль" />
       <select aria-label="Ранг" value=${rank} onChange=${(e) => setRank(e.target.value)}>
         <option value="">Все ранги</option>
@@ -44,9 +46,9 @@ export function PlayersPage({ st, isAdmin, open }) {
     </div>`}
     ${!clan.length ? html`<div class="empty"><p>${isAdmin ? 'Вставь SteamID или ссылки на профили, можно сразу списком. Другой путь: открой вкладку Discord и привяжи Steam к участнику сервера.' : 'Админ ещё не добавил игроков.'}</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск или ранг.</p>`
-      : html`<div class="panel list-panel"><div class="list-head roster-head" aria-hidden="true"><span>Игрок</span><span>Сервер</span><span>За 2 недели</span><span>В Rust</span><span>Баны</span><span>SteamID</span></div>
-        <ul class="rows people roster">${shown.slice(0, limit).map((p) => html`<${Row} key=${p.id} p=${p} rank=${ranks.get(p.rank_id)} open=${open} />`)}</ul></div>`}
-    ${shown.length > limit && html`<button class="btn more" onClick=${() => setLimit(limit + nextPage)}>Показать ещё ${Math.min(nextPage, shown.length - limit)}</button>`}
+      : html`<div class=${`panel list-panel ${isAdmin ? '' : 'roster-plain'}`}><div class="list-head roster-head" aria-hidden="true"><span>Игрок</span>${isAdmin && html`<span>Сервер</span>`}<span>За 2 недели</span><span>В Rust</span><span>Баны</span><span>SteamID</span></div>
+        <ul class="rows people roster">${shown.slice(0, limit).map((p) => html`<${Row} key=${p.id} p=${p} rank=${ranks.get(p.rank_id)} open=${open} isAdmin=${isAdmin} />`)}</ul></div>`}
+    ${shown.length > limit && html`<button class="btn more" onClick=${() => setLimit(limit + nextPage)}>Показать ещё ${Math.min(nextPage, shown.length - limit)}</button>`}</div><${ChronicleSide} st=${st} isAdmin=${isAdmin} /></div>
     ${adding && html`<${AddPeople} st=${st} onClose=${() => setAdding(false)} />`}
   </section>`;
 }
@@ -100,12 +102,12 @@ function Servers({ p, st, isAdmin }) {
   </section>`;
 }
 
-export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, openBan }) {
+export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, openBan, openStatus }) {
   const p = st.players.find((x) => x.id === id);
   const [form, setForm] = useState(() => p && ({ alias: p.alias || '', rank_id: p.rank_id || '', discord: p.discord_id || '', bm: p.bm_id ? `https://www.battlemetrics.com/players/${p.bm_id}` : '', note: p.note || '' }));
   const [picking, setPicking] = useState(false);
   useEffect(() => { if (!p) onClose(); }, [!p]);
-  useEffect(() => { if (p?.bm_id) store.syncBm([p.id]).catch(() => {}); }, [p?.bm_id]);
+  useEffect(() => { if (p?.bm_id && isAdmin) store.syncBm([p.id]).catch(() => {}); }, [p?.bm_id]);
   if (!p) return null;
   const rank = st.ranks.find((r) => r.id === p.rank_id);
   const member = st.discord_members.find((m) => m.id === p.discord_id);
@@ -129,7 +131,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       <dl class="facts">
         ${p.alias && p.nickname && html`<div><dt>Ник в Steam</dt><dd>${p.nickname}</dd></div>`}
         <div><dt>Ранг</dt><dd>${rank ? html`<${Rank} rank=${rank} />` : 'Без ранга'}</dd></div>
-        <div><dt>Статус</dt><dd><${Status} p=${p} /></dd></div>
+        ${isAdmin && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
         ${p.server_addr && html`<div><dt>Сервер сейчас</dt><dd>${p.server_name || p.server_addr}</dd></div>`}
         <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? html`${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null && html`, из них ${hours(p.rust_hours_2w)} в Rust`}` : 'Скрыто настройками Steam'}</dd></div>
         <div><dt>Всего</dt><dd>${p.steam_hours != null || p.rust_hours != null ? [p.steam_hours != null && `${hours(p.steam_hours)} в Steam`, p.rust_hours != null && `${hours(p.rust_hours)} в Rust`].filter(Boolean).join(', ') : 'Скрыто настройками Steam'}</dd></div>
@@ -141,6 +143,8 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
         ${!isAdmin && p.note && html`<div><dt>Заметка</dt><dd class="note">${p.note}</dd></div>`}
       </dl>
     </div>
+    ${isAdmin && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
+      onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
     <p class="card-links">
       <a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Steam</a>
       ${p.discord_id && html`<a href=${`https://discord.com/users/${p.discord_id}`} target="_blank" rel="noopener noreferrer">Discord</a>`}
@@ -148,7 +152,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
         : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
     </p>
     <${PlayerGames} st=${st} p=${p} />
-    <${Servers} p=${p} st=${st} isAdmin=${isAdmin} />
+    ${isAdmin && html`<${Servers} p=${p} st=${st} isAdmin=${isAdmin} />`}
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>
       ${p.discord_id ? html`<div class="field"><span>Ранг</span><p class="muted">Берётся из ролей Discord. ${member && html`<button class="link" onClick=${() => openMember(member.id)}>Изменить роли</button>`}</p></div>`
@@ -161,8 +165,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, openMember, open
       <label class="field field-full"><span>Заметка</span><textarea rows="3" maxlength="2000" ...${field('note')}></textarea></label>
     </div>
     <div class="actions">
-      <div class="actions-left"><button class="btn btn-quiet" onClick=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })}>Объявить врагом</button>
-        ${isOwner && html`<${Confirm} ask="Удалить из базы" sure="Точно удалить" onYes=${() => attempt(() => store.removePlayer(p.id), 'Удалён из базы')} />`}</div>
+      <div class="actions-left">${isOwner && html`<${Confirm} ask="Удалить из базы" sure="Точно удалить" onYes=${() => attempt(() => store.removePlayer(p.id), 'Удалён из базы')} />`}</div>
       <${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div>`}
   </${Dialog}>`;
 }

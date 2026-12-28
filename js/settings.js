@@ -3,9 +3,10 @@ import { store, attempt, fail, PageHead, Dialog, Busy, Confirm, Avatar } from '.
 import { NeedRights } from './discord.js';
 import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
+import { StatusSettings } from './status.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
-const PAGES = [['settings', 'Доступ'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка']];
+const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка']];
 // Личные данные кандидатов и доступ к чатам: только владелец
 const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
 
@@ -18,6 +19,7 @@ export function SettingsPage({ st, isOwner, sub }) {
     ${current === 'settings/applications' && html`<${Applications} st=${st} />`}
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
     ${current === 'settings/ranks' && html`<${Ranks} st=${st} isOwner=${isOwner} />`}
+    ${current === 'settings/status' && html`<${StatusSettings} key=${st.links ? 'ready' : 'wait'} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/home' && st.pub?.site && html`<${HomeEditor} st=${st} />`}
     ${current === 'settings/upkeep' && html`<${Upkeep} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />`}
   </section>`;
@@ -118,9 +120,20 @@ function Ranks({ st, isOwner }) {
 }
 
 /* Главная страница */
+// Черновик на главную не попадает, пока его не сохранят
+const DRAFT = `Мы SPQR, Сенат и народ Рима на картах Rust.
+
+Мы играем вместе. База, лут и рейды общие: один рубит дерево, другой держит крышу, и оба нужны.
+
+Мы держим слово. Обещал прийти на вайп, приходи. Нет времени, скажи честно и уйди в резерв, а потом возвращайся.
+
+Мы уважаем своих. Спорим в штабе, в бою слушаем ведущего.
+
+Мы не прощаем предательства. Кто вынес лут или открыл дверь чужим, остаётся врагом народа навсегда.`;
+
 function HomeEditor({ st }) {
   const { site, news, channels } = st.pub;
-  const [form, setForm] = useState({ tagline: site.tagline, about: site.about, join_url: site.join_url || '', wipe_time: site.wipe_time || '' });
+  const [form, setForm] = useState({ tagline: site.tagline, about: site.about, manifest: site.manifest || '', banner_url: site.banner_url || '', join_url: site.join_url || '', wipe_time: site.wipe_time || '' });
   const [url, setUrl] = useState('');
   const [post, setPost] = useState(null);
   const field = (k) => ({ value: form[k], onInput: (e) => setForm({ ...form, [k]: e.target.value }) });
@@ -129,7 +142,7 @@ function HomeEditor({ st }) {
     let join = form.join_url.trim();
     if (join && !/^https?:\/\//.test(join)) join = `https://${join}`;
     join = join.replace(/^http:/, 'https:');
-    return attempt(() => store.update('site', { id: true }, { tagline: form.tagline.trim(), about: form.about.trim(), join_url: join || null, wipe_time: form.wipe_time || null }), 'Главная сохранена');
+    return attempt(() => store.update('site', { id: true }, { tagline: form.tagline.trim(), about: form.about.trim(), manifest: form.manifest.trim(), banner_url: form.banner_url.trim() || null, join_url: join || null, wipe_time: form.wipe_time || null }), 'Главная сохранена');
   };
   const addChannel = (e) => {
     e.preventDefault();
@@ -146,6 +159,9 @@ function HomeEditor({ st }) {
     <form class="block panel" onSubmit=${save}><h2>О клане</h2>
       <label class="field"><span>Строка под названием</span><input maxlength="120" required ...${field('tagline')} /></label>
       <label class="field"><span>Рассказ о клане</span><textarea rows="6" maxlength="3000" ...${field('about')}></textarea></label>
+      <label class="field"><span>Манифест</span><textarea rows="9" maxlength="6000" ...${field('manifest')}></textarea><small>Встанет рядом со штандартом. Пустая строка начинает новый абзац.</small>
+        ${!form.manifest.trim() && html`<button type="button" class="link" onClick=${() => setForm({ ...form, manifest: DRAFT })}>Вставить черновик</button>`}</label>
+      <label class="field"><span>Свой штандарт: ссылка на картинку</span><input inputmode="url" placeholder="https://…" ...${field('banner_url')} /><small>Если пусто, показываем нарисованный штандарт SPQR.</small></label>
       <label class="field"><span>Приглашение в Discord клана</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
         <small>На главной появится кнопка «Наш Discord». Если пусто, кнопки не будет.</small></label>
       <label class="field"><span>Время глобального вайпа по Москве</span><input type="time" ...${field('wipe_time')} />

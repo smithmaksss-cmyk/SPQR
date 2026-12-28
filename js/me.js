@@ -25,14 +25,15 @@ export function MePage({ st, waiting }) {
       <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
       ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>
         ${p.synced_at && html`<span class="muted">Обновлено ${ago(p.synced_at)}</span>`}</div>`}</div></header>
-    ${waiting && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
+    ${waiting && st.links?.tg_reserve && html`<p class="notice">Ты в резерве клана, поэтому база закрыта. Появится время играть, напиши в чат резерва.</p>`}
+    ${waiting && !st.links?.tg_reserve && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
     ${!waiting && p?.stats_hidden && html`<p class="notice">Статистика Rust закрыта. ${OPEN_STATS} Потом нажми «Обновить данные Steam».</p>`}
     <div class="me-cols">
       <section class="panel"><h2>Steam</h2>
         ${p ? html`<dl class="facts">
             ${p.nickname && html`<div><dt>Ник</dt><dd>${p.nickname}</dd></div>`}
             <div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button></dd></div>
-            <div><dt>Статус</dt><dd><${Status} p=${p} /></dd></div>
+            ${['admin', 'owner'].includes(me?.access) && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
             <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : 'Скрыто настройками Steam'}</dd></div>
           </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>
@@ -47,6 +48,9 @@ export function MePage({ st, waiting }) {
           : html`<p class="muted">Тебя нет на сервере клана в Discord.</p>
             ${st.pub?.site?.join_url && html`<p><a class="btn btn-main" href=${st.pub.site.join_url} target="_blank" rel="noopener noreferrer">Зайти на сервер</a></p>`}`}
       </section>
+      ${(st.links?.tg_clan || st.links?.tg_reserve) && html`<section class="panel"><h2>Telegram</h2>
+        ${st.links.tg_clan && html`<p><a class="btn btn-main" href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer">Чат клана SPQR</a></p>`}
+        ${st.links.tg_reserve && html`<p><a class="btn" href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer">Чат резерва</a></p>`}</section>`}
       ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section class="panel"><h2>Этот вайп</h2><dl class="facts">
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}

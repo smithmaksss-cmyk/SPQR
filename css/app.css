@@ -235,10 +235,8 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .count-parts { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--dim); font-size: 14px; }
 .count-parts span { display: grid; }
 .count-parts b { font: 800 56px/.92 var(--display); color: var(--gold); font-variant-numeric: tabular-nums; min-width: 1.05em; }
-.count-dates > div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
-.count-dates > div:last-child { padding-bottom: 0; }
-.count-dates dt { color: var(--dim); }
-.count-dates dd { text-align: right; }
+.count-in { font: 700 26px/1 var(--display); margin-bottom: -10px; }
+.count-date { color: var(--dim); font-size: 15px; border-top: 1px solid var(--line); padding-top: 14px; }
 .table-wrap { overflow-x: auto; }
 .stats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .stats th, .stats td { padding: 9px 12px; text-align: right; font-weight: 400; white-space: nowrap; }
@@ -294,6 +292,10 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .figures > div { display: grid; gap: 4px; }
 .figures dd { font: 800 46px/.95 var(--display); }
 .figures dt { color: var(--dim); font-size: 14px; }
+.games-body { display: grid; gap: 22px; justify-items: start; animation: soft-in .22s ease-out; }
+.games-body > * { width: 100%; }
+.games-body > .btn { width: auto; }
+@keyframes soft-in { from { opacity: 0; } }
 .games-note { font-size: 14px; max-width: 78ch; }
 .library { display: grid; }
 .library li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 190px; align-items: center; gap: 16px; padding: 9px 0; }
@@ -306,6 +308,61 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .game-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; }
 .game-hours { display: grid; text-align: right; font-variant-numeric: tabular-nums; }
 .game-hours small { color: var(--dim); font-size: 13px; }
+
+/* Статус в клане */
+.status-panel { border: 1px solid var(--line); background: var(--bar); border-radius: 6px; padding: 16px 18px; display: grid; gap: 12px; }
+.status-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.status-buttons .btn { padding-inline: 14px; }
+.btn-warn { border-color: #8d3a2c; color: var(--red-text); }
+.btn-warn:hover:not(:disabled) { background: #3a211d; color: #ffb3a2; }
+.log .row { padding-inline: 0; }
+.log .who-text { flex: 1; }
+.log-when { text-align: right; font-size: 14px; }
+
+/* Летопись */
+.with-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.with-feed:has(> .side-feed) { grid-template-columns: minmax(0, 1fr) 300px; }
+.feed-main { min-width: 0; }
+@media (min-width: 901px) {
+  .with-feed:has(> .side-feed) :is(.roster-head, .roster .row) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) 88px 88px 130px; gap: 16px; }
+  .with-feed:has(> .side-feed) .roster-plain :is(.roster-head, .roster .row) { grid-template-columns: minmax(0, 1fr) 100px 100px 150px; }
+  .with-feed:has(> .side-feed) :is(.roster-head > :last-child, .roster .steamid) { display: none; }
+  .roster-plain :is(.roster-head, .roster .row) { grid-template-columns: minmax(0, 1fr) 120px 120px 150px 150px; }
+  .roster-plain .roster-head > :nth-child(2) { text-align: right; }
+  .roster-plain .roster-head > :nth-child(4) { text-align: left; }
+}
+.chronicle { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+.chronicle > .side-feed { position: sticky; top: 92px; max-height: calc(100dvh - 116px); overflow-y: auto; }
+.side-feed.panel { padding: 20px 22px; }
+.side-feed h2 { margin-bottom: 6px; }
+.side-feed h2 a { color: inherit; text-decoration: none; }
+.side-feed h2 a:hover { color: var(--gold); }
+.feed-line { border-left: 2px solid var(--line); margin-left: 4px; }
+.feed-line a { position: relative; display: grid; gap: 3px; padding: 12px 0 12px 20px; color: var(--text); text-decoration: none; }
+.feed-line a::before { content: ''; position: absolute; left: -7px; top: 17px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--gold); }
+.feed-line a:hover strong { color: var(--gold); }
+.feed-line time, .feed-talk { color: var(--dim); font-size: 14px; }
+.feed-line strong { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.feed-cut { font-size: 14px; color: #c5c7ce; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.entries { display: grid; gap: 22px; min-width: 0; }
+.entry { padding: 26px 30px 24px; scroll-margin-top: 90px; }
+.entry > header { display: flex; align-items: center; gap: 12px; }
+.entry > header > div:not(.entry-tools) { display: grid; }
+.entry > header time { color: var(--dim); font-size: 14px; }
+.entry-tools { margin: -4px -14px 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.entry > h2 { font-size: 36px; font-weight: 800; line-height: 1.05; margin: 18px 0 12px; overflow-wrap: anywhere; }
+.entry-body { display: grid; gap: .9em; font-size: 17px; line-height: 1.65; max-width: 70ch; overflow-wrap: anywhere; }
+.talk { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; display: grid; gap: 14px; justify-items: start; }
+.talk > * { width: 100%; }
+.talk > .link { width: auto; }
+.talk ul { display: grid; gap: 14px; }
+.talk li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; }
+.talk .avatar { width: 36px; height: 36px; }
+.talk .avatar-text { font-size: 20px; }
+.talk-head time { color: var(--dim); font-size: 14px; margin-left: 6px; }
+.talk .icon-btn { width: 32px; height: 32px; }
+.talk-new { display: flex; gap: 10px; align-items: end; }
+.talk-new textarea { resize: none; }
 
 /* Профиль */
 .me-head { display: flex; align-items: center; gap: 24px; padding-bottom: 32px; }
@@ -478,6 +535,10 @@ dialog::backdrop { background: rgb(8 9 12 / .76); }
 .home-body > .notice { margin: 0; }
 .about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 48px; }
 .about > div { font-size: 19px; line-height: 1.65; max-width: 68ch; display: grid; gap: 1em; }
+.creed { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px 72px; align-items: center; }
+.standard { width: 100%; height: auto; max-height: 620px; object-fit: contain; display: block; }
+.creed-text { display: grid; gap: 1em; font-size: 19px; line-height: 1.65; max-width: 62ch; }
+.creed-text h2 { margin-bottom: 8px; }
 .join-steps ol { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 26px 0 30px; }
 .join-steps li { counter-increment: step; display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-content: start; }
 .join-steps li::before { content: counter(step); grid-row: span 2; font: 900 76px/.76 var(--display); color: var(--gold); padding-top: 4px; min-width: .5em; }
@@ -546,9 +607,17 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .with-side > .side-main, .with-side > .enemy-new { grid-area: auto; }
   .enemy-new .account { grid-template-columns: 1fr 1fr; }
   .enemy-new .actions .btn-main { flex: none; }
+  .with-feed:has(> .side-feed) { grid-template-columns: minmax(0, 1fr); }
+  .with-feed > .side-feed { display: none; }
+  .chronicle { grid-template-columns: minmax(0, 1fr) 290px; }
   .wipe-top { grid-template-columns: minmax(0, 1fr) 316px; }
   .wipe-top .panel { padding: 20px; }
-  .count-dates > div { font-size: 14px; }
+}
+/* Восемь вкладок в строку на узком планшете */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .top-in { gap: 8px; }
+  .tabs a, .tabs .tab-small { padding-inline: 6px; font-size: 14px; }
+  .tabs { gap: 0; }
 }
 @media (max-width: 900px) {
   :root { --gap: 16px; }
@@ -571,6 +640,16 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .row { padding-inline: 14px; }
 
   .list-head { display: none; }
+  .chronicle { grid-template-columns: minmax(0, 1fr); }
+  .chronicle > .side-feed { display: none; }
+  .entry.panel { padding: 18px 16px; }
+  .entry > h2 { font-size: 30px; }
+  .entry > header { flex-wrap: wrap; }
+  .entry-tools { margin: 0 0 0 -18px; width: calc(100% + 18px); justify-content: flex-start; }
+  .status-buttons .btn { flex: 1 1 44%; }
+  .log .row { flex-wrap: wrap; }
+  .creed { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .standard { max-width: 260px; }
   .people .row, .wipe .row { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px; }
   .people .row, .wipe .row { padding-left: 70px; }
   .people .who, .wipe .who { flex: none; width: calc(100% + 56px); margin-left: -56px; }
