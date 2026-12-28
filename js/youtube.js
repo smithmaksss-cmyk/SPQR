@@ -40,7 +40,9 @@ const Stats = ({ c }) => (c.subscribers || c.views || c.joined ? html`<dl class=
 
 function Overview({ st, channels, videos }) {
   const of = new Map(channels.map((c) => [c.id, c]));
-  const long = videos.filter((v) => v.kind !== 'short').slice(0, 12);
+  // Не больше трёх с канала, иначе самый частый автор вытеснит остальных
+  const got = {};
+  const long = videos.filter((v) => v.kind !== 'short' && (got[v.channel_id] = (got[v.channel_id] || 0) + 1) <= 3).slice(0, 12);
   return html`<ul class="tube-cards">${channels.map((c) => {
       const n = missed(st, c.id), last = videos.find((v) => v.channel_id === c.id);
       return html`<li key=${c.id}><a class="panel tube-card" href=${`#/youtube/${c.id}`}>

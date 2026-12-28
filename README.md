@@ -3,7 +3,7 @@
 Сайт клана в Rust. Главная страница открыта всем: рассказ о клане, новости, YouTube и вступление. Внутри база для своих: игроки, копия сервера Discord с ролями, список исключённых («враги народа») и авторизация в постройках с надбавкой к содержанию.
 
 - Сайт: статические файлы в корне, сборка не нужна. Публикуется через GitHub Pages из ветки `main`.
-- Данные и вход: Supabase. Схема и правила доступа лежат в `supabase/migrations`, функции в `supabase/functions`: `steam`, `discord` (раз в минуту), `battlemetrics`, `youtube` (раз в час), `rust-stats` (раз в полчаса, статистика и часы из Steam), `application-reply` (ответ на заявку в личку Discord), `discord-chat` (чаты Discord, сообщения не хранятся), `steam-link` (привязка своего Steam к профилю).
+- Данные и вход: Supabase. Схема и правила доступа лежат в `supabase/migrations`, функции в `supabase/functions`: `steam`, `discord` (раз в минуту), `battlemetrics`, `youtube` (раз в 15 минут), `rust-stats` (раз в полчаса, статистика и часы из Steam), `application-reply` (ответ на заявку в личку Discord), `discord-chat` (чаты Discord, сообщения не хранятся), `steam-link` (привязка своего Steam к профилю).
 - Пример с вымышленными людьми: добавь `?demo` к адресу сайта.
 
 Ключи Steam, Discord и BattleMetrics хранятся только в настройках Supabase. В репозиторий их добавлять нельзя: он публичный.
