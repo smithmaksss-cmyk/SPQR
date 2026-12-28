@@ -494,13 +494,14 @@ export class LiveStore extends Base {
   answerMeet(p_id, p_answer, p_role = null) { return this.meetDo('meet_answer', { p_id, p_answer, p_role }); }
   // Возвращает, сколько сообщений уйдёт. Не запустилось сразу: очередь подхватит расписание
   async saveMeet(p) { const n = await this.meetDo('meet_save', { p }); if (n) this.tgDo({ action: 'work' }).catch(() => {}); return n; }
-  async cancelMeet(p_id, p_targets) { if (await this.meetDo('meet_cancel', { p_id, p_targets })) this.tgDo({ action: 'work' }).catch(() => {}); }
+  async cancelMeet(p_id, p_tell) { if (await this.meetDo('meet_cancel', { p_id, p_tell })) this.tgDo({ action: 'work' }).catch(() => {}); }
   meetSeen(p_id) { return this.run(this.db.rpc('meet_seen', { p_id })); }
   markMeet(p_id, p_ids) { return this.meetDo('meet_mark', { p_id, p_ids }); }
   async postRooms(p_id, p_body, p_pictures, p_rooms) { await this.run(this.db.rpc('rooms_post', { p_id, p_body, p_pictures, p_rooms })); this.tgDo({ action: 'work' }).catch(() => {}); }
   recapDone(p_id) { return this.run(this.db.rpc('wipe_recapped', { p_id }), 'wipes'); }
   async loadStock() { this.merge({ stock: await this.run(this.db.rpc('stock_board')) }); }
-  async setStock(p) { await this.run(this.db.rpc('stock_set', { p })); await this.loadStock(); }
+  async changeStock(p_item, p_delta) { await this.run(this.db.rpc('stock_change', { p_item, p_delta })); await this.loadStock(); }
+  async setGoal(p_title, p_plan, p_kit) { await this.run(this.db.rpc('goal_set', { p_title, p_plan, p_kit })); await this.loadStock(); }
   voiceNow() { return this.run(this.db.rpc('voice_now')); }
   async voiceWake() {
     const { error } = await this.db.functions.invoke('voice', { body: {} });

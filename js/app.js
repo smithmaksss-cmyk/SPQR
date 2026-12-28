@@ -17,6 +17,7 @@ import { RaidPage } from './raid.js';
 import { GenesPage } from './genes.js';
 import { RecyclePage, CamsPage } from './tools.js';
 import { MeetsPage, meetNews } from './meets.js';
+import { NotifyPage } from './notify.js';
 import { TicketsPage, ticketNews } from './tickets.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
 
@@ -42,9 +43,9 @@ function Pending({ st, route }) {
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['chronicle', 'Летопись'], ['meets', 'Сборы'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
+const TABS = [['chronicle', 'Летопись'], ['meets', 'Сборы'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['notify', 'Рассылка'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
 // На компьютере эти разделы убраны в «Ещё»
-const HIDDEN = new Set(['raid', 'genes', 'recycle', 'cams', 'enemies', 'auth']);
+const HIDDEN = new Set(['raid', 'genes', 'recycle', 'cams', 'notify', 'enemies', 'auth']);
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -90,8 +91,6 @@ function App() {
   const [status, setStatus] = useState(null);
   useEffect(() => { store.start(); }, []);
   useEffect(() => { setCard(null); setBan(null); setStatus(null); }, [route]);
-  // Рассылка переехала в «Сборы»: старые закладки ведут туда же
-  useEffect(() => { if (route[0] === 'notify') location.replace(`#/meets/${route[1] || 'send'}`); }, [route]);
   // После входа через Discord ведём сразу в базу, а не на главную
   useEffect(() => {
     if (!['ready', 'pending'].includes(st.phase)) return;
@@ -133,24 +132,24 @@ function App() {
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [...chatTabs, ...TABS].filter(([k]) => k !== 'settings' || isAdmin);
+      : [...chatTabs, ...TABS].filter(([k]) => !['settings', 'notify'].includes(k) || isAdmin);
     const hidden = tabs.filter(([k]) => HIDDEN.has(k));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
     const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'players' : tabs[0][0];
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
-    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), meets: tab === 'meets' ? 0 : meetNews(st) + (isAdmin ? st.tgTodo || 0 : 0) };
+    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), meets: tab === 'meets' ? 0 : meetNews(st), notify: isAdmin ? st.tgTodo || 0 : 0 };
     const page = {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, notify: NotifyPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа или решения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
