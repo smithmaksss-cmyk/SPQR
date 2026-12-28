@@ -35,17 +35,127 @@ alter table public.play_sessions enable row level security;
 revoke all on public.play_sessions from anon, authenticated;
 grant all on public.play_sessions to service_role;
 
-create function public.withdraw_terms() returns void
+-- Обращения к администрации. Пишут и читают только через функции ниже
+create table public.tickets (
+  id uuid primary key default gen_random_uuid(),
+  number bigint generated always as identity,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('bug', 'question', 'idea', 'complaint', 'data', 'withdraw', 'other')),
+  subject text not null check (length(btrim(subject)) between 1 and 120),
+  status text not null default 'new' check (status in ('new', 'work', 'closed')),
+  user_unread boolean not null default false, staff_unread boolean not null default true,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table public.ticket_messages (
+  id bigint generated always as identity primary key,
+  ticket_id uuid not null references public.tickets (id) on delete cascade,
+  author_id uuid references public.profiles (id) on delete set null,
+  author_name text not null default '', author_avatar text, staff boolean not null,
+  body text not null check (length(btrim(body)) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index on public.tickets (profile_id);
+create index on public.ticket_messages (ticket_id, id);
+create index on public.ticket_messages (author_id);
+alter table public.tickets enable row level security;
+alter table public.ticket_messages enable row level security;
+revoke all on public.tickets, public.ticket_messages from anon, authenticated;
+grant select on public.tickets to authenticated;
+grant all on public.tickets, public.ticket_messages to service_role;
+create policy "свои или админ" on public.tickets for select to authenticated using (profile_id = (select auth.uid()) or (select private.is_admin()));
+alter publication supabase_realtime add table public.tickets;
+
+create function private.ticket_say(p_ticket uuid, p_body text, p_staff boolean) returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare me public.profiles;
 begin
-  select * into me from public.profiles where id = (select auth.uid()) for update;
-  if not found then raise exception 'Профиль не найден'; end if;
+  select * into me from public.profiles where id = (select auth.uid());
+  if (select count(*) from public.ticket_messages where author_id = me.id and created_at > now() - interval '1 minute') >= 10 then
+    raise exception 'Слишком много сообщений подряд. Подожди минуту';
+  end if;
+  insert into public.ticket_messages (ticket_id, author_id, author_name, author_avatar, staff, body)
+  values (p_ticket, me.id, coalesce((select nick from public.discord_members where id = me.discord_id), me.display_name, ''),
+    coalesce((select avatar_url from public.discord_members where id = me.discord_id), me.avatar_url), p_staff, btrim(p_body));
+end $$;
+
+create function public.ticket_open(p_kind text, p_subject text, p_body text) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare made uuid;
+begin
+  if not exists (select 1 from public.profiles where id = (select auth.uid())) then raise exception 'Профиль не найден'; end if;
+  if (select count(*) from public.tickets where profile_id = (select auth.uid()) and status <> 'closed') >= 5 then
+    raise exception 'У тебя уже пять открытых тикетов. Дождись ответа или закрой лишние';
+  end if;
+  insert into public.tickets (profile_id, kind, subject) values ((select auth.uid()), p_kind, btrim(p_subject)) returning id into made;
+  perform private.ticket_say(made, p_body, false);
+  return made;
+end $$;
+
+-- Ответ автора открывает закрытый тикет снова, ответ админа берёт новый в работу
+create function public.ticket_reply(p_ticket uuid, p_body text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare t public.tickets; own boolean;
+begin
+  select * into t from public.tickets where id = p_ticket for update;
+  own := t.profile_id = (select auth.uid());
+  if t.id is null or not (own or private.is_admin()) then raise exception 'Тикет не найден'; end if;
+  perform private.ticket_say(t.id, p_body, not own);
+  update public.tickets set updated_at = now(), user_unread = not own, staff_unread = own,
+    status = case when own and status = 'closed' then 'new' when not own and status = 'new' then 'work' else status end where id = t.id;
+end $$;
+
+-- Автор может только закрыть свой тикет, админ ставит любой статус
+create function public.ticket_status(p_ticket uuid, p_status text) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare t public.tickets;
+begin
+  select * into t from public.tickets where id = p_ticket for update;
+  if t.id is null or not (private.is_admin() or (t.profile_id = (select auth.uid()) and p_status = 'closed')) then raise exception 'Тикет не найден'; end if;
+  if t.kind = 'withdraw' and p_status = 'closed' and t.profile_id <> (select auth.uid()) then
+    raise exception 'Сначала отзови согласие по этому тикету. Сам человек может закрыть его, если передумал';
+  end if;
+  update public.tickets set status = p_status, updated_at = now(), staff_unread = false,
+    user_unread = user_unread or (t.profile_id <> (select auth.uid()) and p_status is distinct from t.status) where id = t.id;
+end $$;
+
+create function public.ticket_seen(p_ticket uuid) returns void
+language sql security definer set search_path = ''
+as $$
+  update public.tickets set user_unread = user_unread and profile_id <> (select auth.uid()), staff_unread = staff_unread and not (private.is_admin() and profile_id <> (select auth.uid()))
+  where id = p_ticket and (profile_id = (select auth.uid()) or private.is_admin()) and (user_unread or staff_unread)
+$$;
+
+create function public.tickets_list() returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object('mine', t.profile_id = (select auth.uid()),
+      'unread', case when t.profile_id = (select auth.uid()) then t.user_unread else t.staff_unread end,
+      'messages', (select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.author_name, 'avatar', m.author_avatar, 'staff', m.staff, 'body', m.body, 'at', m.created_at) order by m.id)
+        from public.ticket_messages m where m.ticket_id = t.id)) order by t.updated_at desc), '[]')
+  from (select * from public.tickets where profile_id = (select auth.uid()) or private.is_admin() order by (status = 'closed'), updated_at desc limit 200) t
+$$;
+
+-- Выполняет просьбу из тикета: стирает историю игры и снимает согласие
+create function public.withdraw_terms(p_ticket uuid) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare t public.tickets; pr public.profiles;
+begin
+  if not private.is_admin() then raise exception 'Недостаточно прав' using errcode = '42501'; end if;
+  select * into t from public.tickets where id = p_ticket and kind = 'withdraw' for update;
+  if not found then raise exception 'Тикет не найден'; end if;
+  if t.status = 'closed' then raise exception 'Тикет уже закрыт'; end if;
+  select * into pr from public.profiles where id = t.profile_id for update;
   delete from public.play_sessions s using public.players p, public.players m
-  where s.player_id = p.id and m.steam_id = me.steam_id and (p.id = m.id or p.main_id = m.id);
-  update public.profiles set agreed_at = null, agreed_version = null where id = me.id;
-  update private.consents set withdrawn_at = now() where profile_id = me.id and withdrawn_at is null;
+  where s.player_id = p.id and m.steam_id = pr.steam_id and (p.id = m.id or p.main_id = m.id);
+  update public.profiles set agreed_at = null, agreed_version = null where id = pr.id;
+  update private.consents set withdrawn_at = now() where profile_id = pr.id and withdrawn_at is null;
+  perform private.ticket_say(t.id, 'Согласие отозвано, история игры на серверах удалена.', true);
+  update public.tickets set status = 'closed', updated_at = now(), user_unread = true, staff_unread = false where id = t.id;
 end $$;
 
 -- Кого записываем: сам привязал Steam, дал согласие и состоит в клане. Дополнительные аккаунты идут вместе с основным
@@ -56,6 +166,8 @@ as $$
   join public.players m on m.id = coalesce(p.main_id, p.id)
   join public.profiles pr on pr.steam_id = m.steam_id
   where pr.agreed_at is not null and p.side = 'clan'
+    -- Попросил отозвать согласие: запись останавливаем сразу, не дожидаясь админа
+    and not exists (select 1 from public.tickets t where t.profile_id = pr.id and t.kind = 'withdraw' and t.status <> 'closed')
 $$;
 create function public.play_due() returns table (steam_id text)
 language sql stable security definer set search_path = ''
@@ -110,8 +222,10 @@ begin
       from public.play_sessions s where s.player_id = any (ids) and s.seen_at - s.started_at >= interval '1 minute' group by s.addr) t));
 end $$;
 
-revoke execute on function public.accept_terms(text), public.withdraw_terms(), public.play_due(), public.play_apply(jsonb), public.play_history(uuid), private.play_watched() from public, anon, authenticated;
-grant execute on function public.accept_terms(text), public.withdraw_terms(), public.play_history(uuid) to authenticated;
+revoke execute on function public.ticket_open(text, text, text), public.ticket_reply(uuid, text), public.ticket_status(uuid, text), public.ticket_seen(uuid), public.tickets_list(), private.ticket_say(uuid, text, boolean),
+  public.accept_terms(text), public.withdraw_terms(uuid), public.play_due(), public.play_apply(jsonb), public.play_history(uuid), private.play_watched() from public, anon, authenticated;
+grant execute on function public.ticket_open(text, text, text), public.ticket_reply(uuid, text), public.ticket_status(uuid, text), public.ticket_seen(uuid), public.tickets_list(),
+  public.accept_terms(text), public.withdraw_terms(uuid), public.play_history(uuid) to authenticated;
 grant execute on function public.play_due(), public.play_apply(jsonb) to service_role;
 
 select cron.schedule('spqr-sessions', '* * * * *', $cron$

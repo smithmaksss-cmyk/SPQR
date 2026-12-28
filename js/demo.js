@@ -75,6 +75,7 @@ export class DemoStore extends Base {
       },
     });
     this.recompute();
+    this.loadTickets();
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
     if (['recruit', 'reserve'].includes(this.access)) {
       const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
@@ -233,7 +234,18 @@ export class DemoStore extends Base {
       stats: { state: p.stats_hidden ? 'closed' : 'open', code: p.stats_hidden ? 400 : 200 } };
   }
   async acceptTerms(v) { this.set({ me: { ...this.state.me, agreed_at: new Date().toISOString(), agreed_version: v } }); }
-  async withdrawTerms() { location.href = './'; }
+  async loadTickets() {
+    if (this.state.tickets) return;
+    const at = (h) => new Date(Date.now() - h * 36e5).toISOString(), staff = ['admin', 'owner'].includes(this.state.me.access), msg = (id, name, body, h, by) => ({ id, name, body, at: at(h), staff: !!by, avatar: null });
+    const all = [['bug', 'Не грузится картинка в летописи', 'new', 'Флавия', 2, ['Открываю запись про карьер, вместо второй картинки пустое место.']], ['withdraw', 'Отзываю согласие на обработку данных', 'new', 'Секст', 5, ['Прошу отозвать согласие.']], ['idea', 'Добавить календарь рейдов', 'work', 'Ты', 30, ['Было бы удобно видеть сборы на неделю.', '+Хорошая идея, думаем.']], ['question', 'Как добавить второй Steam?', 'closed', 'Децим', 90, ['Не нашёл кнопку.', '+Мой профиль, блок Steam.']]];
+    this.set({ tickets: all.map(([kind, subject, status, who, h, talk], i) => ({ id: `t${i}`, number: 14 - i, kind, subject, status, mine: who === 'Ты', unread: status === 'new' || who === 'Ты', created_at: at(h), updated_at: at(h - 1), messages: talk.map((b, n) => msg(n, b[0] === '+' ? 'Маркус' : who, b.replace(/^\+/, ''), h - n, b[0] === '+')) })).filter((t) => staff || t.mine) });
+  }
+  async openTicket(kind, subject, body) { const id = crypto.randomUUID(), now = new Date().toISOString(); this.set({ tickets: [{ id, number: 15, kind, subject, status: 'new', mine: true, unread: false, created_at: now, updated_at: now, messages: [{ id: 1, name: 'Ты', body, at: now, staff: false, avatar: null }] }, ...this.state.tickets] }); return id; }
+  editTicket(id, f) { this.set({ tickets: this.state.tickets.map((t) => (t.id === id ? { ...t, ...f(t) } : t)) }); return true; }
+  async replyTicket(id, body) { return this.editTicket(id, (t) => ({ status: t.mine ? (t.status === 'closed' ? 'new' : t.status) : 'work', messages: [...t.messages, { id: t.messages.length + 9, name: 'Ты', body, at: new Date().toISOString(), staff: !t.mine, avatar: null }] })); }
+  async setTicket(id, status) { return this.editTicket(id, () => ({ status })); }
+  async seeTicket(id) { return this.editTicket(id, () => ({ unread: false })); }
+  async withdrawTerms(id) { return this.editTicket(id, () => ({ status: 'closed' })); }
   async loadPlay(id) {
     const i = this.state.players.findIndex((x) => x.id === id), p = this.state.players[i];
     if (!this.state.profiles.some((x) => x.steam_id === p.steam_id)) return { linked: false, since: null, sessions: [], servers: [] };

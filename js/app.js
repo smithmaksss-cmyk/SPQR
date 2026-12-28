@@ -13,6 +13,7 @@ import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 import { YoutubePage, tubeNews } from './youtube.js';
+import { TicketsPage, ticketNews } from './tickets.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
 
 function Gate({ children }) {
@@ -30,13 +31,14 @@ function SignIn({ st }) {
   </${Gate}>`;
 }
 
-function Pending({ st }) {
+function Pending({ st, route }) {
+  const n = ticketNews(st);
   return html`<header class="top"><div class="top-in"><${Wordmark} />
-      <div class="me me-right"><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
-    <main class="page"><${MePage} st=${st} waiting /></main>`;
+      <div class="me me-right"><a href="#/me">Мой профиль</a><a href="#/tickets">Тикеты${n > 0 && html`<span class="badge">${n}</span>`}</a><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
+    <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['settings', 'Настройки'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
+const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
 // На компьютере эти разделы убраны в «Ещё»
 const HIDDEN = new Set(['enemies', 'auth']);
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
@@ -113,7 +115,7 @@ function App() {
   else if (route[0] === 'youtube' && st.phase !== 'ready' && !st.tier) body = html`${demoBar}<header class="top"><div class="top-in"><${Wordmark} /><div class="me me-right"><a class="btn" href="#/players">Вход для своих</a></div></div></header><main class="page"><${YoutubePage} st=${st} sub=${route[1]} third=${route[2]} /></main>`;
   else if (st.phase === 'loading') body = html`<${Gate}><p>Загрузка…</p></${Gate}>`;
   else if (st.phase === 'signin') body = html`<${SignIn} st=${st} />`;
-  else if (st.phase === 'pending' && !st.tier) body = html`<${Pending} st=${st} />`;
+  else if (st.phase === 'pending' && !st.tier) body = html`<${Pending} st=${st} route=${route} />`;
   else if (st.phase === 'error') body = html`<${Gate}><h1>Не удалось загрузить данные</h1><p>${st.error}</p>
     <button class="btn btn-main" onClick=${() => location.reload()}>Повторить</button></${Gate}>`;
   else {
@@ -123,7 +125,7 @@ function App() {
     const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
-      ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube']]
+      ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
       : [...chatTabs, ...TABS].filter(([k]) => k !== 'settings' || isAdmin);
     const hidden = tabs.filter(([k]) => HIDDEN.has(k));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
@@ -131,17 +133,17 @@ function App() {
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
-    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st) };
+    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st) };
     const page = {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${k === 'settings' ? 'Ждут ответа' : 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} />`}</nav>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', tickets: 'Новые сообщения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>

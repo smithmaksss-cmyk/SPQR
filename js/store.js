@@ -7,7 +7,7 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -165,6 +165,7 @@ export class LiveStore extends Base {
         try { me.agreed_at = await this.run(this.db.rpc('accept_terms', { p_version: terms })); me.agreed_version = terms; } catch { /* спросим после входа */ }
       }
       if (!this.channel) this.listen();
+      if (me) this.loadTickets().catch(() => {});
       if (!me || me.access === 'pending') {
         forget();
         this.set({ ...EMPTY, phase: 'pending', me, links, tier: tables.tier || null, guild: tables.guild || null, myChats: my_chats || [], chronicle: tables.chronicle || [], chronicle_comments: tables.chronicle_comments || [] });
@@ -201,6 +202,10 @@ export class LiveStore extends Base {
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'wipe_stats' }, () => {
       clearTimeout(this.timers.stats);
       this.timers.stats = setTimeout(() => { const id = this.state.wipes.find((w) => !w.ended_at)?.id; if (this.state.stats[id]) this.loadStats().catch(() => {}); }, 1000);
+    });
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, () => {
+      clearTimeout(this.timers.tickets);
+      this.timers.tickets = setTimeout(() => this.loadTickets().catch(() => {}), 300);
     });
     this.channel = ch.subscribe();
   }
@@ -253,7 +258,13 @@ export class LiveStore extends Base {
     this.set({ me: { ...this.state.me, agreed_at: at, agreed_version: version } });
     this.remember();
   }
-  async withdrawTerms() { await this.run(this.db.rpc('withdraw_terms')); await this.signOut(); }
+  async loadTickets() { this.set({ tickets: await this.run(this.db.rpc('tickets_list')) }); }
+  async ticketDo(fn, args) { const r = await this.run(this.db.rpc(fn, args)); await this.loadTickets(); return r ?? true; }
+  openTicket(p_kind, p_subject, p_body) { return this.ticketDo('ticket_open', { p_kind, p_subject, p_body }); }
+  replyTicket(p_ticket, p_body) { return this.ticketDo('ticket_reply', { p_ticket, p_body }); }
+  setTicket(p_ticket, p_status) { return this.ticketDo('ticket_status', { p_ticket, p_status }); }
+  seeTicket(p_ticket) { return this.ticketDo('ticket_seen', { p_ticket }); }
+  withdrawTerms(p_ticket) { return this.ticketDo('withdraw_terms', { p_ticket }); }
   loadPlay(id) { return this.run(this.db.rpc('play_history', { p_player: id })); }
 
   insert(table, rows) { return this.run(this.db.from(table).insert(rows).select(), table); }
