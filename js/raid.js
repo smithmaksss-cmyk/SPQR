@@ -1,10 +1,11 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { PageHead, Cross } from './ui.js';
 import { plural } from './logic.js';
+import { StockPage, MakeGoal } from './stock.js';
 import { CHECKED, TARGETS, targetOf, BOOMS, boomCount, cheapest, planCost, planWith, melee, ECO_IMG, RES } from './raid-data.js';
 
 const n = (x) => x.toLocaleString('ru-RU');
-const NAV = [['raid', 'Взрывчатка'], ['raid/eco', 'Экорейд']];
+export const NAV = [['raid', 'Взрывчатка'], ['raid/eco', 'Экорейд'], ['raid/stock', 'Склад и цель']];
 const GROUPS = [...new Set(TARGETS.map((t) => t.group))];
 const load = () => {
   try {
@@ -30,11 +31,11 @@ export function Step({ value, onChange, min = 0, max = 99, label }) {
 
 const Foot = () => html`<p class="muted raid-foot">Цифры для обычного сервера, цель целая, все попадания точные. Проверено ${CHECKED}. Картинки предметов принадлежат Facepunch Studios, сайт неофициальный.</p>`;
 
-export function RaidPage({ sub }) {
-  return sub === 'eco' ? html`<${Eco} />` : html`<${Boom} />`;
+export function RaidPage({ st, sub, isAdmin }) {
+  return sub === 'eco' ? html`<${Eco} />` : sub === 'stock' ? html`<${StockPage} st=${st} isAdmin=${isAdmin} />` : html`<${Boom} isAdmin=${isAdmin} />`;
 }
 
-function Boom() {
+function Boom({ isAdmin }) {
   const [plan, setPlan] = useState(load);
   const save = (p) => { setPlan(p); try { localStorage.setItem('spqr-raid', JSON.stringify(p)); } catch { /* без сохранения */ } };
   const count = (id) => plan.find(([x]) => x === id)?.[1] || 0;
@@ -49,7 +50,7 @@ function Boom() {
         ${plan.length ? html`<ul class="plan-list">${plan.map(([id, k]) => html`<li key=${id}><${Pic} src=${targetOf(id).img} name=${targetOf(id).name} /><span>${targetOf(id).name}</span>
               <${Step} value=${k} label=${targetOf(id).name} onChange=${(v) => put(id, v)} />
               <button class="icon-btn" aria-label=${`Убрать: ${targetOf(id).name}`} onClick=${() => put(id, 0)}><${Cross} /></button></li>`)}</ul>
-            <${Result} plan=${plan} />`
+            <${Result} plan=${plan} />${isAdmin && html`<${MakeGoal} plan=${plan} />`}`
           : html`<p class="muted">Нажми на стену, дверь или шкаф. Каждое нажатие добавляет одну штуку.</p>`}
       </aside>
     </div>

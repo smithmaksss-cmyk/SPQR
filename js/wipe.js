@@ -5,6 +5,7 @@ import {
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
+import { RecapPage, recapDue } from './recap.js';
 
 export const currentWipe = (st) => st.wipes.find((w) => !w.ended_at);
 const whole = (n) => Math.round(n).toLocaleString('ru-RU');
@@ -28,7 +29,7 @@ export function Countdown({ time }) {
 
 export function StartWipe({ st, onClose }) {
   return html`<${Dialog} title="Начать новый вайп?" onClose=${onClose}>
-    <p>Удалятся без возможности вернуть: постройки (${st.buildings.length}), авторизации (${st.authorizations.length}) и список авторизованных за вайп.</p>
+    <p>Удалятся без возможности вернуть: постройки (${st.buildings.length}), авторизации (${st.authorizations.length}) и список авторизованных за вайп. Склад клана обнулится, цель рейда снимется.</p>
     <p class="muted">Игроки, враги, ранги и доступы останутся. Топ этого вайпа сохранится в истории, новый начнётся с нуля.</p>
     <div class="actions"><button class="btn" onClick=${onClose}>Отмена</button>
       <${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.startWipe(), 'Новый вайп начат')) onClose(); }}>Начать вайп</${Busy}></div>
@@ -47,6 +48,7 @@ function DeleteWipe({ wipe, onClose, onDone }) {
 }
 
 export function WipePage(props) {
+  if (props.sub === 'recap') return html`<${RecapPage} ...${props} />`;
   return ['cs', 'dota', 'all'].includes(props.sub) ? html`<${GamesTop} key=${props.sub} ...${props} kind=${props.sub} />` : html`<${RustTop} ...${props} />`;
 }
 
@@ -76,10 +78,12 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   const absent = roster(st.players).filter((p) => p.stats_hidden && !have.has(p.id) && noRust(p));
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
+  const due = isAdmin && recapDue(st);
   return html`<section>
     <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
+    ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a href=${`#/wipe/recap/${due.id}`}>Посмотреть и опубликовать</a></p>`}
     <div class="wipe-line"><div>
         <h2>Топ игроков</h2>
         <p class="muted">${ever ? 'За всё время в Rust' : isNow ? `Вайп идёт с ${fmtDate(wipe.started_at)}` : `Вайп ${fmtDay(wipe.started_at)} – ${fmtDay(wipe.ended_at)}`}</p></div>

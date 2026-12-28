@@ -4,7 +4,7 @@ import { fmt, plural, playerName, people, OPEN_STATS, roster, sumStats, accounts
 import { Board } from './board.js';
 import { PlayerStats } from './wipe.js';
 
-export const TOPS = [['wipe', 'Rust'], ['wipe/cs', 'CS2'], ['wipe/dota', 'Dota 2'], ['wipe/all', 'Все игры']];
+export const TOPS = [['wipe', 'Rust'], ['wipe/cs', 'CS2'], ['wipe/dota', 'Dota 2'], ['wipe/all', 'Все игры'], ['wipe/recap', 'Итоги вайпа']];
 
 const whole = (n) => Math.round(n).toLocaleString('ru-RU');
 const pct = (a, b) => (b ? (100 * a) / b : null);

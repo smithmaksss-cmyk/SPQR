@@ -76,6 +76,7 @@ export class DemoStore extends Base {
     });
     this.recompute();
     this.loadTickets();
+    this.loadMeets();
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
     if (['recruit', 'reserve'].includes(this.access)) {
       const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
@@ -222,6 +223,40 @@ export class DemoStore extends Base {
   }
   loadTodo() {}
   async tgMatch(tg, d) { if (!d) { const i = Number(tg) - 500, k = Object.keys(this.tgHand || {}).find((x) => this.tgHand[x]?.id === tg) || this.state.discord_members[i]?.id; this.tgHand = { ...this.tgHand, [k]: null }; } this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
+  async loadMeets() {
+    const m = this.state.discord_members, at = (h) => { const d = new Date(Date.now() + h * 36e5); d.setMinutes(0, 0, 0); return d.toISOString(); }, a = (i, answer, role = null) => ({ id: m[i].id, answer, role }), adm = ['admin', 'owner'].includes(this.access);
+    this.meetList ||= [
+      { id: 'm1', title: 'Рейд на карьер', body: 'Сервер прежний. Берите ракеты и сатчели, сбор в голосовом «Сенат».', starts_at: at(5), roles: [{ name: 'Рейд', need: 4 }, { name: 'Пилот', need: 1 }, { name: 'Электрика', need: 1 }], remind: 60, by_name: 'Децим', canceled_at: null, answers: [a(1, 'yes', 'Рейд'), a(2, 'yes', 'Пилот'), a(3, 'yes'), a(5, 'maybe'), a(6, 'no')], came: [], came_n: 0, i_came: false, sent: { tiers: ['citizen'], rooms: 1 } },
+      { id: 'm2', title: 'Старт нового вайпа', body: '', starts_at: at(70), roles: [], remind: 1440, by_name: 'Тит', canceled_at: null, answers: [a(0, 'yes'), a(4, 'yes')], came: [], came_n: 0, i_came: false, sent: { tiers: [], rooms: 0 } },
+      { id: 'm0', title: 'Оборона крыши', body: 'Ждали гостей с востока.', starts_at: at(-50), roles: [], remind: null, by_name: 'Децим', canceled_at: null, answers: [a(0, 'yes'), a(1, 'yes'), a(2, 'yes'), a(4, 'maybe'), a(7, 'no')], came: [0, 1, 4].map((i) => m[i].id), came_n: 3, i_came: true, sent: { tiers: [], rooms: 1 } },
+      { id: 'm9', title: 'Вылазка к маяку', body: '', starts_at: at(-30), roles: [], remind: null, by_name: 'Тит', canceled_at: at(-32), answers: [a(1, 'yes')], came: [], came_n: 0, i_came: false, sent: { tiers: [], rooms: 0 } }];
+    this.set({ meets: { me: m[0]?.id, list: [...this.meetList].sort((x, y) => x.starts_at.localeCompare(y.starts_at)).map((x) => (adm ? x : { ...x, came: null, sent: null })), rooms: adm ? [{ via: 'chat_tg', id: '-100', title: 'Граждане SPQR' }, { via: 'chat_dc', id: 'c1', title: 'Гражданский чат' }] : null, reach: adm ? [0, 1, 2, 3, 5].map((i) => m[i].id) : null } });
+  }
+  meetEdit(id, f) { this.meetList = this.meetList.map((m) => (m.id === id ? { ...m, ...f(m) } : m)); return this.loadMeets(); }
+  answerMeet(id, answer, role) { const me = this.state.meets.me; return this.meetEdit(id, (m) => ({ answers: [...m.answers.filter((x) => x.id !== me), { id: me, answer, role: answer === 'yes' ? role || null : null }] })); }
+  async saveMeet(p) {
+    const row = { title: p.title.trim(), body: p.body.trim(), starts_at: p.starts_at, roles: p.roles, remind: p.remind };
+    if (p.fresh) this.meetList.push({ ...row, id: p.id, by_name: 'Ты', canceled_at: null, answers: [], came: [], came_n: 0, i_came: false, sent: { tiers: p.tiers, rooms: p.rooms.length } });
+    await this.meetEdit(p.id, () => row);
+    return p.fresh ? p.rooms.length + p.vias.length * 5 : p.tell ? 3 : 0;
+  }
+  cancelMeet(id) { return this.meetEdit(id, () => ({ canceled_at: new Date().toISOString() })); }
+  async meetSeen() { return [0, 1, 2, 4].map((i) => this.state.discord_members[i].id); }
+  markMeet(id, ids) { return this.meetEdit(id, () => ({ came: ids, came_n: ids.length, i_came: ids.includes(this.state.meets.me) })); }
+  async postRooms() {}
+  async recapDone(id) { this.set({ wipes: this.state.wipes.map((w) => (w.id === id ? { ...w, recap_at: new Date().toISOString() } : w)) }); }
+  async loadStock() {
+    const back = (h) => new Date(Date.now() - h * 36e5).toISOString();
+    this.depot ||= { stock: { sulfur: 9400, powder: 3200, coal: 14000, rocket: 3, satchel: 6, pipe: 5, metal: 8200, fuel: 240, scrap: 1750 }, goal: { title: 'База у купола', plan: [['door-garage', 2], ['wall-metal', 1], ['wall-stone', 2]], kit: 'cheap', by_name: 'Децим', at: back(7) },
+      log: [['sulfur', 2400, 9400, 'Кассия', 1], ['rocket', 3, 3, 'Децим', 3], ['scrap', -250, 1750, 'Тит', 6], ['powder', 1200, 3200, 'Флавия', 9]].map(([item, delta, qty, by_name, h], i) => ({ id: 100 - i, item, delta, qty, by_name, at: back(h) })) };
+    this.set({ stock: { ...this.depot } });
+  }
+  async changeStock(item, delta) {
+    const qty = (this.depot.stock[item] || 0) + delta;
+    this.depot = { ...this.depot, stock: { ...this.depot.stock, [item]: qty }, log: [{ id: Date.now(), item, delta, qty, by_name: 'Ты', at: new Date().toISOString() }, ...this.depot.log] };
+    return this.loadStock();
+  }
+  async setGoal(title, plan, kit) { await this.loadStock(); this.depot = { ...this.depot, goal: { title, plan, kit, by_name: 'Ты', at: new Date().toISOString() } }; return this.loadStock(); }
   async tgPerson(d) { await this.loadBoard(); const i = this.state.discord_members.findIndex((m) => m.id === d), l = this.tgHand?.[d]; const on = l !== null && (l || this.board.reach.includes(d));
     return { bot: 'spqr_example_bot', tg_id: on ? l?.id || String(500 + i) : null, name: on ? l?.name ?? this.state.discord_members[i].nick : null, username: null, how: l ? 'admin' : 'self', started: on ? !l : false, quiet: false }; }
   async tgPass() { return 'a'.repeat(32); }

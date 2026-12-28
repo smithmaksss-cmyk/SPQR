@@ -6,6 +6,8 @@ import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
 
 const TIERS = [['Гражданин', 'Граждане'], ['Резерв', 'Резерв'], ['Рекрут', 'Рекруты']];
 const VIA = { discord: 'Discord', telegram: 'Telegram' };
+// В истории есть и письма в чаты: о сборах и итогах вайпа
+const WHERE = { ...VIA, chat_dc: 'чат Discord', chat_tg: 'чат Telegram' };
 const MAX = 1800;
 const msgs = (n) => `${n} ${plural(n, 'сообщение', 'сообщения', 'сообщений')}`;
 const at = (u) => (u ? `@${u}` : '');
@@ -20,7 +22,7 @@ export function NotifyPage({ st, sub, isOwner, openMember }) {
   const todo = st.tgTodo || 0;
   const nav = [['notify', 'Уведомление'], ['notify/chat', todo ? `Чат Telegram (${todo})` : 'Чат Telegram'], ['notify/log', 'История'], ...(isOwner ? [['notify/bot', 'Бот']] : [])];
   const page = ['chat', 'log', ...(isOwner ? ['bot'] : [])].includes(sub) ? sub : '';
-  const lead = { '': 'Личное сообщение от бота клана каждому, кого отметишь.', chat: 'Кого убрать из основного чата и кого позвать. Без твоего решения бот ничего не делает.', log: 'Последние 20 рассылок и что дошло.', bot: 'Подключение бота Telegram.' }[page];
+  const lead = { '': 'Личное сообщение от бота клана каждому, кого отметишь.', chat: 'Кого убрать из основного чата и кого позвать. Без твоего решения бот ничего не делает.', log: 'Последние 20 рассылок и что дошло. Здесь же сообщения о сборах.', bot: 'Подключение бота Telegram.' }[page];
   return html`<section class="notify"><${PageHead} title="Рассылка" lead=${lead} nav=${nav} current=${page ? `notify/${page}` : 'notify'} />
     ${page === 'log' ? html`<${Log} st=${st} />` : !board ? html`<p class="muted">Загрузка…</p>`
       : page === 'chat' ? html`<${Chat} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`
@@ -112,7 +114,7 @@ function Log() {
       <p class="note-sum"><b>${left ? `Отправлено ${n.targets.length - left} из ${n.targets.length}` : `Дошло ${count('sent')} из ${n.targets.length}`}</b>
         ${left > 0 && html`<${Confirm} ask="Остановить" sure="Точно остановить" onYes=${() => attempt(async () => { await store.stopNotice(n.id); await load(); }, 'Остальным не уйдёт')} />`}</p>
       ${left > 0 && html`<progress value=${n.targets.length - left} max=${n.targets.length}></progress>`}
-      ${bad.length > 0 && html`<p class="muted">${['closed', 'error', 'stop'].map((s) => { const x = bad.filter((t) => t.state === s); return x.length > 0 && html`<span key=${s}>${STATE[s]}: ${x.map((t) => `${t.name} (${VIA[t.via]})`).join(', ')}. </span>`; })}</p>`}</li>`;
+      ${bad.length > 0 && html`<p class="muted">${['closed', 'error', 'stop'].map((s) => { const x = bad.filter((t) => t.state === s); return x.length > 0 && html`<span key=${s}>${STATE[s]}: ${x.map((t) => `${t.name} (${WHERE[t.via]})`).join(', ')}. </span>`; })}</p>`}</li>`;
   })}</ul>`;
 }
 

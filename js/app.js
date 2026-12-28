@@ -15,6 +15,8 @@ import { SettingsPage, isWaiting } from './settings.js';
 import { YoutubePage, tubeNews } from './youtube.js';
 import { RaidPage } from './raid.js';
 import { GenesPage } from './genes.js';
+import { RecyclePage, CamsPage } from './tools.js';
+import { MeetsPage, meetNews } from './meets.js';
 import { NotifyPage } from './notify.js';
 import { TicketsPage, ticketNews } from './tickets.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
@@ -41,9 +43,9 @@ function Pending({ st, route }) {
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['notify', 'Рассылка'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
+const TABS = [['chronicle', 'Летопись'], ['meets', 'Сборы'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['notify', 'Рассылка'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
 // На компьютере эти разделы убраны в «Ещё»
-const HIDDEN = new Set(['raid', 'genes', 'notify', 'enemies', 'auth']);
+const HIDDEN = new Set(['raid', 'genes', 'recycle', 'cams', 'notify', 'enemies', 'auth']);
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -137,17 +139,17 @@ function App() {
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
-    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), notify: isAdmin ? st.tgTodo || 0 : 0 };
+    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), meets: tab === 'meets' ? 0 : meetNews(st), notify: isAdmin ? st.tgTodo || 0 : 0 };
     const page = {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, notify: NotifyPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, notify: NotifyPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', tickets: 'Новые сообщения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>

@@ -1,5 +1,5 @@
 // Бот Telegram: привязка людей, учёт основного чата, удаление и приглашения по решению админа,
-// рассылка уведомлений в личку Telegram и Discord. Тексты сообщений из чата не читает и не хранит.
+// рассылка уведомлений в личку и чаты Telegram и Discord, ответы на сборы кнопками. Тексты сообщений из чата не читает и не хранит.
 // Ключи лежат в секретах TELEGRAM_BOT_TOKEN и DISCORD_BOT_TOKEN и в браузер не попадают.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -63,9 +63,14 @@ async function tg(method: string, body: Record<string, unknown> | FormData = {})
 type Sent = "sent" | "closed" | "error" | "wait";
 type Pic = { bytes: Uint8Array; file?: string };
 
+// Ответы на сбор. Кто нажал, Telegram и Discord сообщают сами, поэтому кнопки у всех одинаковые
+const ANSWERS = [["yes", "Буду", 3], ["maybe", "Может быть", 2], ["no", "Не буду", 4]] as const;
+const tgMeet = (id: string) => [ANSWERS.map(([k, text]) => ({ text, callback_data: `m:${id}:${k}` }))];
+const dcMeet = (id: string) => [{ type: 1, components: ANSWERS.map(([k, label, style]) => ({ type: 2, style, label, custom_id: `m:${id}:${k}` })) }];
+
 /* ---------- Отправка в личку ---------- */
-async function toTelegram(chat: string, text: string, pics: Pic[], button?: { text: string; url: string }): Promise<Sent> {
-  const keys = button ? { reply_markup: { inline_keyboard: [[button]] } } : {};
+async function toTelegram(chat: string, text: string, pics: Pic[], buttons?: unknown[][]): Promise<Sent> {
+  const keys = buttons ? { reply_markup: { inline_keyboard: buttons } } : {};
   try {
     // Подпись к картинке у Telegram до 1024 знаков, длинный текст идёт следом отдельно
     const caption = pics.length && text.length <= 1000 ? text : "";
@@ -99,7 +104,36 @@ async function toTelegram(chat: string, text: string, pics: Pic[], button?: { te
   }
 }
 
-async function toDiscord(user: string, text: string, pics: Pic[]): Promise<Sent> {
+// Discord присылает нажатия кнопок на отдельный адрес. Прописываем его один раз, чужой адрес не трогаем
+let dcReady: boolean | null = null;
+async function discordButtons(s: any): Promise<boolean> {
+  if (s.dc_buttons) return true;
+  if (dcReady !== null) return dcReady;
+  dcReady = false;
+  const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/discord-buttons`;
+  const app = async (method: string, body?: unknown) => {
+    const res = await fetch(`${DISCORD}/applications/@me`, {
+      method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bot ${Deno.env.get("DISCORD_BOT_TOKEN")?.trim()}`, "User-Agent": `DiscordBot (${SITE}, 1.0)`, "Content-Type": "application/json" },
+    });
+    if (!res.ok) throw new Error(`discord app ${res.status}`);
+    return await res.json();
+  };
+  try {
+    const now = await app("GET");
+    if (now.interactions_endpoint_url && now.interactions_endpoint_url !== url) { console.error("discord buttons: another endpoint is set"); return false; }
+    // Сначала ключ: Discord тут же проверит адрес подписанным запросом
+    await sql("discord_app_set", { p_key: now.verify_key, p_on: false });
+    await app("PATCH", { interactions_endpoint_url: url });
+    await sql("discord_app_set", { p_key: now.verify_key, p_on: true });
+    dcReady = true;
+    known = null;
+  } catch (e) { console.error("discord buttons failed", (e as Error)?.message ?? "unknown"); }
+  return dcReady;
+}
+
+// room: писать в чат, а не в личку
+async function toDiscord(user: string, text: string, pics: Pic[], components?: unknown[], room = false): Promise<Sent> {
   const key = Deno.env.get("DISCORD_BOT_TOKEN")?.trim();
   if (!key) return "error";
   const post = async (path: string, make: () => BodyInit, json: boolean) => {
@@ -114,15 +148,15 @@ async function toDiscord(user: string, text: string, pics: Pic[]): Promise<Sent>
     }
   };
   try {
-    const ch = await post("/users/@me/channels", () => JSON.stringify({ recipient_id: user }), true);
-    if (!ch.ok) {
+    const ch = room ? null : await post("/users/@me/channels", () => JSON.stringify({ recipient_id: user }), true);
+    if (ch && !ch.ok) {
       const why = (await ch.json().catch(() => null))?.code;
       // 40003: слишком быстро открываем личные чаты. Возвращаем в очередь и делаем паузу
       if (ch.status === 429 || why === 40003) return "wait";
       return ch.status === 400 || ch.status === 403 ? "closed" : "error";
     }
-    const id = (await ch.json()).id;
-    const payload = { content: text, allowed_mentions: { parse: [] }, ...(pics.length ? { attachments: pics.map((_, i) => ({ id: i, filename: `spqr-${i + 1}.jpg` })) } : {}) };
+    const id = ch ? (await ch.json()).id : user;
+    const payload = { content: text, allowed_mentions: { parse: [] }, ...(components ? { components } : {}), ...(pics.length ? { attachments: pics.map((_, i) => ({ id: i, filename: `spqr-${i + 1}.jpg` })) } : {}) };
     const res = await post(`/channels/${id}/messages`, () => {
       if (!pics.length) return JSON.stringify(payload);
       const form = new FormData();
@@ -159,13 +193,18 @@ async function work() {
   while (Date.now() < until) {
     const list: any[] = await sql("notice_take", { p_limit: 5 });
     if (!list.length) return;
+    const s = await state();
+    if (list.some((t) => t.meet && t.via.endsWith("tg") || t.meet && t.via === "telegram") && (s.hook_version ?? 1) < HOOK) await hook(s).catch(() => {});
+    const dc = list.some((t) => t.meet && (t.via === "discord" || t.via === "chat_dc")) && await discordButtons(s);
     for (const t of list) {
       let state: Sent = "wait";
       if (Date.now() < until + 20_000 && !rest) {
         try {
           const pics = t.pictures.length ? await load(t.pictures) : [];
-          if (t.via === "telegram") { state = t.tg_id && t.started ? await toTelegram(t.tg_id, t.body, pics) : "closed"; await sleep(TELEGRAM_PAUSE); }
-          else { state = await toDiscord(t.to, t.body, pics); if (state === "wait") rest = 1; await sleep(DISCORD_PAUSE); }
+          const keys = t.meet ? tgMeet(t.meet) : undefined;
+          if (t.via === "chat_tg") { state = await toTelegram(t.to, t.body, pics, keys); await sleep(TELEGRAM_PAUSE); }
+          else if (t.via === "telegram") { state = t.tg_id && t.started ? await toTelegram(t.tg_id, t.body, pics, keys) : "closed"; await sleep(TELEGRAM_PAUSE); }
+          else { state = await toDiscord(t.to, t.body, pics, t.meet && dc ? dcMeet(t.meet) : undefined, t.via === "chat_dc"); if (state === "wait") rest = 1; await sleep(DISCORD_PAUSE); }
         } catch { state = "error"; }
       }
       await sql("notice_done", { p_notice: t.notice, p_to: t.to, p_via: t.via, p_state: state });
@@ -204,7 +243,15 @@ async function seatNow(s: any, user: any) {
   if (now) await sql("tg_seen", { p_chat: s.main_chat, p_rows: [seat(now.user ?? user, isIn(now), { boss: isBoss(now) })] });
 }
 
+// Нажали кнопку под сообщением о сборе
+async function onButton(c: any) {
+  const m = String(c.data ?? "").match(/^m:([0-9a-f-]{36}):(yes|maybe|no)$/);
+  const r = m ? await sql("meet_reply", { p_via: "telegram", p_who: String(c.from.id), p_id: m[1], p_answer: m[2] }).catch(() => null) : null;
+  await tg("answerCallbackQuery", { callback_query_id: c.id, text: (r?.text ?? "Не получилось записать ответ. Попробуй ещё раз").slice(0, 190), show_alert: !r?.ok });
+}
+
 async function onUpdate(u: any) {
+  if (u.callback_query) return await onButton(u.callback_query);
   if (u.my_chat_member) {
     const { chat, from, new_chat_member: me } = u.my_chat_member;
     if (chat.type === "private") { if (me.status === "kicked") await sql("tg_silent", { p_tg: from.id }); return; }
@@ -254,13 +301,19 @@ async function onUpdate(u: any) {
 }
 
 /* ---------- Действия с сайта ---------- */
-async function setup() {
-  const me = await tg("getMe");
-  const s = await state(true);
+// Список событий, которые присылает Telegram. Добавил новое, подними версию: бот подпишется сам
+const HOOK = 2;
+async function hook(s: any) {
   await tg("setWebhook", {
     url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram`, secret_token: s.secret, max_connections: 10,
-    allowed_updates: ["message", "my_chat_member", "chat_member"], drop_pending_updates: !s.connected_at,
+    allowed_updates: ["message", "my_chat_member", "chat_member", "callback_query"], drop_pending_updates: !s.connected_at,
   });
+  await sql("tg_hooked", { p_version: HOOK });
+  known = null;
+}
+async function setup() {
+  const me = await tg("getMe");
+  await hook(await state(true));
   await tg("setMyCommands", { commands: [{ command: "start", description: "Включить уведомления" }, { command: "stop", description: "Отключить уведомления" }, { command: "id", description: "Узнать свой Telegram ID" }], scope: { type: "all_private_chats" } }).catch(() => {});
   await sql("tg_connected", { p_bot: me.id, p_username: me.username });
   known = null;
@@ -328,7 +381,7 @@ async function invite(user: string, id: string) {
   } catch (e) { return reply({ error: rightsOr(e, "Telegram не дал создать ссылку в чат") }, 502); }
   const text = "Привет! Ты теперь гражданин клана SPQR. Заходи в наш чат в Telegram. Ссылка личная, сработает один раз и действует 7 дней.";
   let via = "";
-  if (c.tg_id && c.started && await toTelegram(c.tg_id, text, [], { text: "Войти в чат", url: link.invite_link }) === "sent") via = "telegram";
+  if (c.tg_id && c.started && await toTelegram(c.tg_id, text, [], [[{ text: "Войти в чат", url: link.invite_link }]]) === "sent") via = "telegram";
   else if (await toDiscord(c.discord_id, `${text}\n${link.invite_link}`, []) === "sent") via = "discord";
   await sql("tg_invited", { p_id: id, p_via: via || "manual", p_link: name, p_by: c.by });
   // Обе лички закрыты: ссылку передаст сам админ
