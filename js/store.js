@@ -182,7 +182,8 @@ export class LiveStore extends Base {
       this.warmChats();
       setTimeout(() => { if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
       clearInterval(this.steamTimer);
-      this.steamTimer = setInterval(() => { if (!document.hidden) this.syncSteam(); }, 120_000);
+      this.loadTodo();
+      this.steamTimer = setInterval(() => { if (!document.hidden) { this.syncSteam(); this.loadTodo(); } }, 120_000);
     } catch (e) {
       if (this.state.phase === 'loading') this.set({ phase: 'error', error: e.message });
     }
@@ -452,6 +453,34 @@ export class LiveStore extends Base {
       try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
       throw new AppError(text || 'Чат Discord сейчас недоступен.');
     }
+    return data;
+  }
+  /* Рассылка и бот Telegram */
+  async loadBoard() { const tg = await this.run(this.db.rpc('tg_board')); this.set({ tg }); this.loadTodo(); }
+  loadTodo() { if (['admin', 'owner'].includes(this.state.me?.access)) this.db.rpc('tg_todo').then(({ data }) => { if (typeof data === 'number') this.set({ tgTodo: data }); }, () => {}); }
+  tgMatch(p_tg, p_discord) { return this.run(this.db.rpc('tg_match', { p_tg, p_discord })); }
+  tgSkip(p_id) { return this.run(this.db.rpc('tg_invite_skip', { p_id })); }
+  tgMain(p_chat) { return this.run(this.db.rpc('tg_main', { p_chat })); }
+  tgMe() { return this.run(this.db.rpc('tg_me')); }
+  tgCode() { return this.run(this.db.rpc('tg_code')); }
+  tgUnlink() { return this.run(this.db.rpc('tg_unlink')); }
+  notices() { return this.run(this.db.rpc('notices_list')); }
+  stopNotice(p_id) { return this.run(this.db.rpc('notice_stop', { p_id })); }
+  async sendNotice(p_id, p_body, pics, p_targets) {
+    const p_pictures = pics.length ? await this.uploadPictures(pics) : [];
+    try { await this.run(this.db.rpc('notice_create', { p_id, p_body, p_pictures, p_targets })); } catch (e) { this.dropPictures(p_pictures); throw e; }
+    // Не запустилось сразу: очередь подхватит расписание в течение минуты
+    this.tgDo({ action: 'work' }).catch(() => {});
+    return true;
+  }
+  async tgDo(body) {
+    const { data, error } = await this.db.functions.invoke('telegram', { body });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Бот Telegram сейчас не отвечает.');
+    }
+    if (data.no_token) throw new AppError('Ключ бота ещё не сохранён. Добавь секрет TELEGRAM_BOT_TOKEN в Supabase.');
     return data;
   }
   voiceNow() { return this.run(this.db.rpc('voice_now')); }

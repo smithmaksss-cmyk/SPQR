@@ -8,14 +8,15 @@ const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'im
 const toBlob = (canvas, type, q) => new Promise((ok) => { canvas.toBlob(ok, type, q); });
 
 // Сжимаем прямо в браузере. Заодно из фото пропадают координаты и прочие скрытые данные
-export async function shrink(file) {
-  if (file.type === 'image/gif') {
+// jpeg: для писем в Telegram и Discord, его понимают все
+export async function shrink(file, jpeg) {
+  if (file.type === 'image/gif' && !jpeg) {
     if (file.size > 8 * 1024 * 1024) throw new Error('GIF тяжелее 8 МБ не загрузить');
     return { blob: file, ext: 'gif' };
   }
   let bmp;
   try { bmp = await createImageBitmap(file); } catch { throw new Error(`Браузер не смог открыть «${file.name}»`); }
-  const k = Math.min(1, SIDE / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, (jpeg ? 1600 : SIDE) / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bmp.width * k));
   canvas.height = Math.max(1, Math.round(bmp.height * k));
@@ -23,20 +24,20 @@ export async function shrink(file) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  let blob = await toBlob(canvas, 'image/webp', 0.84);
+  let blob = jpeg ? null : await toBlob(canvas, 'image/webp', 0.84);
   // Safari не умеет сохранять WebP и молча отдаёт PNG
   if (blob?.type !== 'image/webp') {
     g.globalCompositeOperation = 'destination-over';
     g.fillStyle = '#1d2027';
     g.fillRect(0, 0, canvas.width, canvas.height);
-    blob = await toBlob(canvas, 'image/jpeg', 0.86);
+    blob = await toBlob(canvas, 'image/jpeg', jpeg ? 0.82 : 0.86);
   }
   if (!blob) throw new Error(`Не удалось сжать «${file.name}»`);
   return { blob, ext: EXT[blob.type] || 'jpg' };
 }
 
 /* Набор картинок до отправки: выбор файла, вставка из буфера, перетаскивание */
-export function usePictures(max) {
+export function usePictures(max, jpeg) {
   const [list, setList] = useState([]);
   const now = useRef(list);
   now.current = list;
@@ -48,7 +49,7 @@ export function usePictures(max) {
     if (good.length > room) toast(`Не больше ${max} картинок`, { error: true });
     for (const f of good.slice(0, Math.max(0, room))) {
       try {
-        const { blob, ext } = await shrink(f);
+        const { blob, ext } = await shrink(f, jpeg);
         setList((l) => (l.length >= max ? l : [...l, { id: crypto.randomUUID(), blob, ext, url: URL.createObjectURL(blob) }]));
       } catch (e) { toast(e.message, { error: true }); }
     }

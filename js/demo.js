@@ -58,7 +58,7 @@ export class DemoStore extends Base {
       { id: 'h2', title: 'Пример: короткий вайп перед праздниками', body: 'Играли вчетвером, без спешки. Поставили маленькую базу у маяка, выбили чертежи и проверили новую схему ловушек.\n\nСхема сработала дважды.', author_id: 'u1', author_name: 'Ты', author_avatar: null, created_at: back(780), edited_at: null }].reverse();
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-28', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
+    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-29', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
@@ -211,6 +211,38 @@ export class DemoStore extends Base {
     this.fed = { ...this.fed, [chat]: (this.fed?.[chat] || 0) + 1 };
     if (chat === 'c2' && this.fed.c2 === 4) this.talk[chat] = [...this.talk[chat], { ...base, id: '20000000000000001', at: at(0), author: { id: people[1].id, name: people[1].nick, avatar: null, bot: false }, text: 'Я в голосовом, заходите.' }];
     return { messages: this.talk[chat], more: false, no_content: false, can: { state: chat === 'c3' ? 'channel' : 'ok', files: true, bot: 'SPQR', channel: 'сенат' }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: (this.hidden || this.state).chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
+  }
+  async loadBoard() {
+    const m = this.state.discord_members, row = (i, more) => ({ tg_id: String(500 + i), name: m[i].nick, username: i % 2 ? `user_${i}` : null, discord_id: m[i].id, how: 'self', boss: false, tier: 'citizen', on_server: true, leave: false, ...more });
+    const out = m.filter((x) => !x.roles.some((r) => ['d1', 'd2', 'd3'].includes(r)));
+    this.board ||= { bot: 'spqr_example_bot', main: '-100', chats: [{ id: '-100', title: 'Граждане SPQR', can_ban: true, can_invite: true }],
+      room: [row(0, { boss: true }), row(1), row(2, { how: 'invite' }), row(3), ...out.slice(0, 2).map((x, n) => ({ ...row(m.indexOf(x)), tier: n ? null : 'reserve', leave: true })), { tg_id: '900', name: 'Виктор П.', username: 'vik_rust', discord_id: null, how: null, boss: false, tier: null, on_server: false, leave: false }],
+      invites: [{ id: 'i1', discord_id: m[5].id, was_reserve: true, at: new Date(Date.now() - 36e5).toISOString(), told: null }, { id: 'i2', discord_id: m[6].id, was_reserve: false, at: new Date(Date.now() - 9e7).toISOString(), told: new Date().toISOString() }], waiting: [{ discord_id: m[7].id, via: 'discord', at: new Date().toISOString() }], reach: [0, 1, 2, 3, 5].map((i) => m[i].id) };
+    this.set({ tg: { ...this.board }, tgTodo: this.board.room.filter((r) => r.leave).length + this.board.invites.length });
+  }
+  loadTodo() {}
+  async tgMatch(tg, d) { this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
+  async tgSkip(id) { this.board.invites = this.board.invites.filter((i) => i.id !== id); }
+  async tgMain() {}
+  async tgMe() { return { bot: 'spqr_example_bot', name: 'Маркус', username: 'markus', linked: !this.noTg, started: !this.noTg }; }
+  async tgCode() { throw new AppError('В примере Telegram не привязывается.'); }
+  async tgUnlink() { this.noTg = true; }
+  async tgDo(b) {
+    if (b.action === 'kick') this.board.room = this.board.room.filter((r) => r.tg_id !== b.tg_id);
+    if (b.action === 'invite') { await this.tgSkip(b.id); return b.id === 'i2' ? { ok: true, via: 'manual', link: 'https://t.me/+example' } : { ok: true, via: 'telegram' }; }
+    return { ok: true, total: 58 };
+  }
+  async notices() {
+    this.sentNotes ||= [{ id: 'n0', by_name: 'Децим', body: 'Сбор сегодня в 21:30, сбор у карьера.', pictures: [], at: new Date(Date.now() - 2e8).toISOString(), targets: [['Маркус', 'discord', 'sent'], ['Флавия', 'telegram', 'sent'], ['Секст', 'discord', 'closed']].map(([name, via, state], i) => ({ id: String(i), name, via, state })) }];
+    // В примере письма «доходят» по одному
+    this.sentNotes = this.sentNotes.map((n) => { let k = 2; return { ...n, targets: n.targets.map((t) => (t.state === 'wait' && k-- > 0 ? { ...t, state: 'sent' } : t)) }; });
+    return this.sentNotes;
+  }
+  async stopNotice(id) { this.sentNotes = this.sentNotes.map((n) => (n.id === id ? { ...n, targets: n.targets.map((t) => (t.state === 'wait' ? { ...t, state: 'stop' } : t)) } : n)); }
+  async sendNotice(id, body, pics, targets) {
+    await this.notices();
+    this.sentNotes = [{ id, by_name: 'Ты', body, pictures: await this.uploadPictures(pics), at: new Date().toISOString(), targets: targets.map((t) => ({ ...t, name: this.state.discord_members.find((m) => m.id === t.id).nick, state: 'wait' })) }, ...this.sentNotes];
+    return true;
   }
   async voiceNow() {
     const ids = this.state.discord_members.map((m) => m.id), man = (i, more) => ({ id: ids[i], mute: false, deaf: false, live: false, cam: false, bot: false, name: null, ...more });
