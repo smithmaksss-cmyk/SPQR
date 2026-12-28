@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
+import { html, render, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy, Avatar, Icon, Wordmark } from './ui.js';
 import { Home } from './home.js';
 import { PlayersPage, PlayerCard } from './people.js';
@@ -35,8 +35,27 @@ function Pending({ st }) {
     <main class="page"><${MePage} st=${st} waiting /></main>`;
 }
 
-const TABS = [['players', 'Игроки'], ['wipe', 'Вайп'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['youtube', 'YouTube'], ['enemies', 'Враги народа'], ['settings', 'Настройки'], ['auth', 'Авторизация']];
+const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['settings', 'Настройки'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
+// На компьютере эти разделы убраны в «Ещё»
+const HIDDEN = new Set(['enemies', 'auth']);
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
+
+function More({ items, tab }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef();
+  useEffect(() => { setOpen(false); }, [tab]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button').focus(); } };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const here = items.some(([k]) => k === tab);
+  return html`<div class="tab-more" ref=${box}><button type="button" class=${here ? 'on' : ''} aria-expanded=${open} onClick=${() => setOpen(!open)}>Ещё<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>${here && html`<i class="line"></i>`}</button>
+    ${open && html`<div class="tab-menu">${items.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}>${label}</a>`)}</div>`}</div>`;
+}
 
 // Телефон: четыре раздела под пальцем, остальное в «Ещё»
 function Dock({ tabs, tab, badge }) {
@@ -95,14 +114,15 @@ function App() {
   else {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
-    // Чаты с отметкой «отдельная вкладка» встают в меню сразу после вайпа
+    // Чаты с отметкой «отдельная вкладка», например «Штаб», стоят в меню первыми
     const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube']]
-      : TABS.flatMap((t) => (t[0] === 'wipe' ? [t, ...chatTabs] : [t])).filter(([k]) => k !== 'settings' || isAdmin);
+      : [...chatTabs, ...TABS].filter(([k]) => k !== 'settings' || isAdmin);
+    const hidden = tabs.filter(([k]) => HIDDEN.has(k));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
-    const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : tabs[0][0];
+    const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'players' : tabs[0][0];
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
@@ -114,8 +134,8 @@ function App() {
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
-        <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}</nav>
+        <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
+          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
