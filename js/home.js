@@ -46,7 +46,7 @@ export function Home({ st }) {
         ${channels.map((c) => {
           const videos = (pub.videos || []).filter((v) => v.channel_id === c.id).slice(0, 3);
           return html`<div class="channel" key=${c.id}>
-            <a class="channel-head" href=${c.url} target="_blank" rel="noopener noreferrer"><${Avatar} src=${c.avatar_url} name=${c.title || 'Y'} /><span>${c.title || c.url.split('/').pop()}</span></a>
+            <a class="channel-head" href=${c.url} target="_blank" rel="noopener noreferrer"><${Avatar} src=${c.avatar_url?.replace(/=s\d+-/, '=s88-')} name=${c.title || 'Y'} /><span>${c.title || c.url.split('/').pop()}</span></a>
             ${videos.length > 0 && html`<ul>${videos.map((v) => html`<li key=${v.id}><a href=${`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
               <span class="thumb">${!v.id.startsWith('demo') && html`<img src=${`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" />`}</span>
               <span class="video-title">${v.title}</span><time datetime=${v.published_at}>${fmtDay(v.published_at)}</time></a></li>`)}</ul>`}
