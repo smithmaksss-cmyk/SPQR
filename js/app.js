@@ -7,6 +7,7 @@ import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
 import { WipePage } from './wipe.js';
+import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 
 function Gate({ children }) {
@@ -20,6 +21,7 @@ function SignIn({ st }) {
     ${st.discordReady === false ? html`<p>Вход через Discord ещё не подключён.</p>`
       : html`<p>Войди через Discord. Если у тебя есть роль клана, база откроется сразу. Иначе заявку одобрит админ.</p>
         <${Busy} class="btn btn-main" onClick=${() => attempt(() => store.signIn())}>Войти через Discord</${Busy}>`}
+    <p>Ещё не в клане? <a href="#/apply">Подай заявку</a></p>
   </${Gate}>`;
 }
 
@@ -57,6 +59,7 @@ function App() {
   const demoBar = demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы. <a href="./">Открыть настоящий сайт</a></p>`;
   let body;
   if (!route[0]) body = html`${demoBar}<${Home} st=${st} />`;
+  else if (route[0] === 'apply') body = html`${demoBar}<${ApplyPage} st=${st} />`;
   else if (st.phase === 'loading') body = html`<${Gate}><p>Загрузка…</p></${Gate}>`;
   else if (st.phase === 'signin') body = html`<${SignIn} st=${st} />`;
   else if (st.phase === 'pending') body = html`<${Pending} st=${st} />`;
@@ -67,7 +70,7 @@ function App() {
     const isAdmin = isOwner || st.me.access === 'admin';
     const tabs = TABS.filter(([k]) => k !== 'settings' || isAdmin);
     const tab = route[0] === 'me' || tabs.some(([k]) => k === route[0]) ? route[0] : 'players';
-    const waiting = isAdmin ? st.profiles.filter(isWaiting).length : 0;
+    const waiting = isAdmin ? st.profiles.filter(isWaiting).length + st.applications.filter((a) => a.status === 'new').length : 0;
     const page = {
       st, isAdmin, isOwner, sub: route[1],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan,
@@ -77,7 +80,7 @@ function App() {
       <header class="top"><div class="top-in">
         <a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
         <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label, short]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${short ? html`<span class="long">${label}</span><span class="short">${short}</span>` : label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут одобрения">${waiting}</span>`}</a>`)}</nav>
+          ${short ? html`<span class="long">${label}</span><span class="short">${short}</span>` : label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}</a>`)}</nav>
         <div class="me"><a href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}>${st.me.display_name}</a><button class="link" onClick=${() => store.signOut()}>${demo ? 'Закрыть пример' : 'Выйти'}</button></div>
       </div></header>
       ${demoBar}

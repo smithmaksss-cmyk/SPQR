@@ -31,8 +31,8 @@ export class DemoStore extends Base {
       ...(i % 2 ? {} : { discord_id: id(i), discord_nick: n, in_discord: i !== 10 }),
     }));
     const blacklist = [
-      { id: 'e1', steam_id: '76561190000060007', discord_id: null, name: 'Брут', steam_name: 'Brutus', discord_name: 'Брут', avatar_url: null, reason: 'Пример: открыл дверь чужому клану и унёс лут.', banned_at: back(900), banned_by: 'Маркус' },
-      { id: 'e2', steam_id: '76561190000060738', discord_id: id(40), name: 'Катилина', steam_name: 'catilina', discord_name: null, avatar_url: null, reason: 'Пример: подговаривал уйти и забрать базу.', banned_at: back(4200), banned_by: 'Децим' }];
+      { id: 'e1', steam_id: '76561190000060007', discord_id: null, name: 'Брут', steam_name: 'Brutus', discord_name: 'Брут', avatar_url: null, bm_id: '1000001', accounts: [{ steam_id: '76561190000070001', bm_id: '1000002' }, { bm_id: '1000003' }], reason: 'Пример: открыл дверь чужому клану и унёс лут. Видео: https://www.youtube.com/watch?v=example', banned_at: back(900), banned_by: 'Маркус' },
+      { id: 'e2', steam_id: '76561190000060738', discord_id: id(40), name: 'Катилина', steam_name: 'catilina', discord_name: null, avatar_url: null, bm_id: null, accounts: [], reason: 'Пример: подговаривал уйти и забрать базу.', banned_at: back(4200), banned_by: 'Децим' }];
     Object.assign(players[1], { bm_id: '101', bm_name: 'Децим', bm_servers: servers(1), bm_synced_at: back(0.1) });
     const buildings = [{ id: 'b1', name: 'Главный дом', created_at: back(70) }, { id: 'b2', name: 'Ферма', created_at: back(50) }, { id: 'b3', name: 'Передовая база', created_at: back(9) }];
     const authorizations = [];
@@ -48,10 +48,12 @@ export class DemoStore extends Base {
     const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
+    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1 }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }];
+    const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
-      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats,
+      phase: 'ready', me, players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
       settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true },
       pub: {
         site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', join_url: null, wipe_time: null },
@@ -108,7 +110,7 @@ export class DemoStore extends Base {
   async ban(who, reason) {
     const s = this.state, p = s.players.find((x) => x.steam_id === who.steam_id), m = s.discord_members.find((x) => x.id === who.discord_id);
     if (s.blacklist.some((e) => (who.steam_id && e.steam_id === who.steam_id) || (who.discord_id && e.discord_id === who.discord_id))) throw new AppError('Этот человек уже в списке врагов народа');
-    this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
+    this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, bm_id: null, accounts: [], reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
     if (p) await this.removePlayer(p.id);
   }
   async refreshMe() {
@@ -116,13 +118,52 @@ export class DemoStore extends Base {
     this.set({ mine: { ...this.state.mine, player: { ...this.state.mine.player, synced_at: now, stats_at: now } } });
     return 'open';
   }
+  async saveEnemy(e) {
+    const s = this.state, ids = [e.steam_id, ...e.accounts.map((a) => a.steam_id)].filter(Boolean);
+    const other = s.blacklist.find((b) => b.id !== e.id && [b.steam_id, ...b.accounts.map((a) => a.steam_id)].some((x) => x && ids.includes(x)));
+    if (other) throw new AppError(`Этот Steam уже записан у врага «${other.name}»`);
+    const row = { name: e.name, steam_id: e.steam_id, bm_id: e.bm_id, accounts: e.accounts, reason: e.reason };
+    this.set({ blacklist: e.id ? s.blacklist.map((b) => (b.id === e.id ? { ...b, ...row } : b))
+      : [...s.blacklist, { id: crypto.randomUUID(), discord_id: null, steam_name: null, discord_name: null, avatar_url: null, banned_at: new Date().toISOString(), banned_by: 'Ты', ...row }] });
+    for (const p of s.players.filter((x) => ids.includes(x.steam_id))) await this.removePlayer(p.id);
+  }
+  async deleteWipe(id) {
+    const s = this.state, cur = !s.wipes.find((w) => w.id === id).ended_at;
+    const wipes = s.wipes.filter((w) => w.id !== id);
+    if (!wipes.length) throw new AppError('Единственный вайп удалить нельзя');
+    const { [id]: gone, ...stats } = s.stats;
+    if (!cur) return this.set({ wipes, stats });
+    const prev = wipes[wipes.length - 1];
+    const now = new Map(gone.map((r) => [r.player_id, r.last]));
+    stats[prev.id] = stats[prev.id].map((r) => ({ ...r, last: now.get(r.player_id) || r.last }));
+    this.set({ stats, wipes: wipes.map((w) => (w === prev ? { ...w, ended_at: null } : w)), settings: { ...s.settings, wipe_started_at: prev.started_at } });
+  }
+  async sendApplication(p) {
+    const { steam_id, agree, ...answers } = p;
+    this.set({ applications: [...this.state.applications, { id: crypto.randomUUID(), created_at: new Date().toISOString(), status: 'new', steam_id, answers }] });
+  }
+  async decide(id, status) {
+    const a = this.state.applications.find((x) => x.id === id);
+    await this.update('applications', { id }, { status });
+    if (status === 'accepted') await this.addPlayers([a.steam_id]);
+  }
+  async chat({ action, chat }) {
+    const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
+    const line = (i, min, name, text, more) => ({ id: `m${chat}${i}`, at: at(min), name, avatar: null, text, images: 0, files: 0, extra: false, edited: false, reply: null, ...more });
+    if (action === 'list') return { chats: this.state.chats.filter((c) => c.role_ids.some((r) => ['d1', 'd2'].includes(r))).map(({ id, name }) => ({ id, name })) };
+    if (action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true })) };
+    return { no_content: false, messages: [
+      line(1, 1500, 'Маркус', 'Сбор сегодня в 21:30, карту скину позже.'), line(2, 1499, 'Маркус', 'Карта: https://rustmaps.com/', { images: 1 }),
+      line(3, 95, 'Корнелия', 'Электрику возьму на себя.', { reply: { name: 'Маркус', text: 'Сбор сегодня в 21:30, карту скину позже.' } }), line(4, 90, 'Тит', '@Корнелия нужны ещё провода?', { edited: true }),
+      line(5, 12, 'Децим', '', { files: 1 }), line(6, 3, 'Флавия', chat === 'c3' ? 'Это пример сенатского чата.' : 'Буду к началу.')] };
+  }
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];
     this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });
   }
   async addPlayers(ids) {
-    const fresh = ids.filter((x) => !this.state.blacklist.some((e) => e.steam_id === x) && !this.state.players.some((p) => p.steam_id === x));
+    const fresh = ids.filter((x) => !this.state.blacklist.some((e) => e.steam_id === x || e.accounts.some((a) => a.steam_id === x)) && !this.state.players.some((p) => p.steam_id === x));
     const guests = this.state.players.filter((p) => p.side === 'guest' && ids.includes(p.steam_id));
     this.set({ players: [...this.state.players.map((p) => (guests.includes(p) ? { ...p, side: 'clan' } : p)), ...fresh.map((steam_id) => ({ id: crypto.randomUUID(), steam_id, side: 'clan', created_at: new Date().toISOString() }))] });
     return [...guests.map((p) => p.steam_id), ...fresh].map((steam_id) => ({ steam_id }));

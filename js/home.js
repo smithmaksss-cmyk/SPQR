@@ -1,12 +1,11 @@
 import { html } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Avatar } from './ui.js';
+import { Avatar, Linkify } from './ui.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
 
 // Абзацы и ссылки из обычного текста
 export function Text({ children }) {
-  return String(children || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p>${p.split(/(https:\/\/[^\s<>"]+)/).map((bit, i) => (i % 2
-    ? html`<a href=${bit} target="_blank" rel="noopener noreferrer">${bit.replace('https://', '')}</a>` : bit))}</p>`);
+  return String(children || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p><${Linkify} text=${p} /></p>`);
 }
 
 export function Home({ st }) {
@@ -16,18 +15,15 @@ export function Home({ st }) {
   const site = pub?.site || { tagline: 'Клан в Rust', about: '' };
   const news = pub?.news || [];
   const channels = pub?.channels || [];
-  const join = site.join_url
-    ? html`<a class="btn btn-main btn-big" href=${site.join_url} target="_blank" rel="noopener noreferrer">Вступить в клан</a>`
-    : html`<${Busy} class="btn btn-main btn-big" onClick=${() => attempt(() => store.signIn())}>Вступить в клан</${Busy}>`;
   return html`<div class="home">
     <header class="hero">
       <div class="hero-in">
         <h1>SPQR</h1>
         <p class="hero-line">${site.tagline}</p>
         <div class="hero-actions">
-          ${!inside && join}
+          ${!inside && html`<a class="btn btn-main btn-big" href="#/apply">Подать заявку на вступление</a>`}
           <a class=${`btn btn-big ${inside ? 'btn-main' : 'btn-onred'}`} href="#/players">${inside ? 'Открыть базу клана' : 'Вход для своих'}</a>
-          ${inside && site.join_url && html`<a class="btn btn-big btn-onred" href=${site.join_url} target="_blank" rel="noopener noreferrer">Вступить в клан</a>`}
+          ${site.join_url && html`<a class="btn btn-big btn-onred" href=${site.join_url} target="_blank" rel="noopener noreferrer">Наш Discord</a>`}
         </div>
       </div>
       <div class="meander" aria-hidden="true"></div>

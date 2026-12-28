@@ -1,16 +1,23 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { store, attempt, fail, Dialog, Busy, Confirm, Avatar, SubNav } from './ui.js';
 import { NeedRights } from './discord.js';
+import { Applications } from './apply.js';
+import { ChatSettings } from './chat.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
 const PAGES = [['settings', 'Доступ'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка']];
+// Личные данные кандидатов и доступ к чатам: только владелец
+const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
 
 export function SettingsPage({ st, isOwner, sub }) {
-  const current = PAGES.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
+  const pages = isOwner ? [PAGES[0], ...OWNER, ...PAGES.slice(1)] : PAGES;
+  const current = pages.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
   return html`<section class="settings">
     <header class="page-head"><h1>Настройки</h1></header>
-    <${SubNav} items=${PAGES} current=${current} />
+    <${SubNav} items=${pages} current=${current} />
     ${current === 'settings' && html`<${AccessList} st=${st} isOwner=${isOwner} />`}
+    ${current === 'settings/applications' && html`<${Applications} st=${st} />`}
+    ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
     ${current === 'settings/ranks' && html`<${Ranks} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/home' && st.pub?.site && html`<${HomeEditor} st=${st} />`}
     ${current === 'settings/upkeep' && html`<${Upkeep} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />`}
@@ -140,8 +147,8 @@ function HomeEditor({ st }) {
     <form class="block" onSubmit=${save}><h2>О клане</h2>
       <label class="field"><span>Строка под названием</span><input maxlength="120" required ...${field('tagline')} /></label>
       <label class="field"><span>Рассказ о клане</span><textarea rows="6" maxlength="3000" ...${field('about')}></textarea></label>
-      <label class="field"><span>Куда ведёт «Вступить в клан»</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
-        <small>Если пусто, кнопка отправляет человека войти через Discord, и он появляется в заявках.</small></label>
+      <label class="field"><span>Приглашение в Discord клана</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
+        <small>На главной появится кнопка «Наш Discord». Если пусто, кнопки не будет.</small></label>
       <label class="field"><span>Время глобального вайпа по Москве</span><input type="time" ...${field('wipe_time')} />
         <small>Если пусто, берётся расписание Facepunch: 19:00 по Лондону. Это 22:00 МСК зимой и 21:00 МСК летом.</small></label>
       <button class="btn btn-main">Сохранить</button></form>

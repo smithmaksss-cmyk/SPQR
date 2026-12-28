@@ -1,48 +1,87 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
-import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
+import { store, attempt, toast, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
+import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPlayer, fmtFull } from './logic.js';
 
 const low = (s) => (s || '').toLowerCase();
 const steamUrl = (id) => `https://steamcommunity.com/profiles/${id}`;
 const discordUrl = (id) => `https://discord.com/users/${id}`;
+const bmUrl = (id) => `https://www.battlemetrics.com/players/${id}`;
+const Out = ({ href, children }) => html`<a href=${href} target="_blank" rel="noopener noreferrer">${children}</a>`;
 
 const Links = ({ e }) => html`<span class="enemy-links">
-  ${e.steam_id && html`<a href=${steamUrl(e.steam_id)} target="_blank" rel="noopener noreferrer">Steam</a>`}
-  ${e.discord_id && html`<a href=${discordUrl(e.discord_id)} target="_blank" rel="noopener noreferrer">Discord</a>`}</span>`;
+  ${e.steam_id && html`<${Out} href=${steamUrl(e.steam_id)}>Steam</${Out}>`}
+  ${e.bm_id && html`<${Out} href=${bmUrl(e.bm_id)}>BattleMetrics</${Out}>`}
+  ${e.discord_id && html`<${Out} href=${discordUrl(e.discord_id)}>Discord</${Out}>`}</span>`;
 
 const nicks = (e) => [...new Set([e.steam_name, e.discord_name].filter((n) => n && n !== e.name))].join(', ');
+const steams = (e) => [e.steam_id, ...e.accounts.map((a) => a.steam_id)].filter(Boolean);
 
 export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const [q, setQ] = useState('');
   const [card, setCard] = useState(null);
+  const [fresh, setFresh] = useState(0);
   const t = low(q.trim());
   const id = parseSteam(q)?.id;
   const shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at))
-    .filter((e) => !t || (id ? e.steam_id === id : [e.name, e.steam_name, e.discord_name, e.reason, e.steam_id, e.discord_id].some((x) => low(x).includes(t))));
+    .filter((e) => !t || (id ? steams(e).includes(id) : [e.name, e.steam_name, e.discord_name, e.reason, e.discord_id, e.bm_id, ...steams(e)].some((x) => low(x).includes(t))));
   const current = st.blacklist.find((e) => e.id === card);
   return html`<section>
-    <header class="page-head"><h1>Враги народа</h1><span class="head-count">${st.blacklist.length}</span>
-      ${isAdmin && html`<div class="head-actions"><button class="btn btn-main" onClick=${() => openBan({})}>Объявить врагом</button></div>`}</header>
+    <header class="page-head"><h1>Враги народа</h1><span class="head-count">${st.blacklist.length}</span></header>
     <p class="lead">Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа.</p>
-    ${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или причина" /></div>`}
-    ${!st.blacklist.length ? html`<div class="empty"><p>${isAdmin ? 'Список пуст. Врагом можно объявить игрока, участника Discord или любой профиль Steam.' : 'Список пуст.'}</p></div>`
+    ${isAdmin && html`<div class="enemy-new"><h2>Новая карточка</h2>
+      <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
+        aside=${html`<button type="button" class="link" onClick=${() => openBan({})}>Выбрать из игроков или Discord</button>`} /></div>`}
+    ${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
+    ${!st.blacklist.length ? html`<div class="empty"><p>Список пуст.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
       : html`<ul class="rows people">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
-          <button class="who" title="Открыть запись" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
-            <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${nicks(e)}</span></span></button>
-          <span class="enemy-reason">${e.reason || html`<span class="muted">Причина не указана</span>`}</span>
-          <${Links} e=${e} /><span class="muted enemy-date">${fmtDay(e.banned_at)}</span></li>`)}</ul>`}
+          <button class="who" title="Открыть карточку" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
+            <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${[nicks(e), e.accounts.length && `ещё аккаунтов: ${e.accounts.length}`].filter(Boolean).join(', ')}</span></span></button>
+          <span class="enemy-reason">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Без заметок</span>`}</span>
+          <${Links} e=${e} /><span class="muted enemy-date">${fmtFull(e.banned_at)}</span></li>`)}</ul>`}
     ${current && html`<${EnemyCard} key=${current.id} e=${current} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
   </section>`;
 }
 
+const blank = () => ({ key: crypto.randomUUID(), steam: '', bm: '' });
+
+// Одна форма для новой карточки и для правки. Обязателен только ник
+function EnemyForm({ e, label, onSave, onCancel, aside }) {
+  const [name, setName] = useState(e?.name || '');
+  const [notes, setNotes] = useState(e?.reason || '');
+  const [list, setList] = useState(() => [e, ...(e?.accounts || [])].map((a) => ({ ...blank(), steam: a?.steam_id ? steamUrl(a.steam_id) : '', bm: a?.bm_id ? bmUrl(a.bm_id) : '' })));
+  const edit = (key, patch) => setList(list.map((a) => (a.key === key ? { ...a, ...patch } : a)));
+  const save = () => attempt(async () => {
+    if (!name.trim()) throw new Error('Впиши ник');
+    const parsed = list.map((a) => ({ s: parseSteam(a.steam), b: parseBattlemetrics(a.bm) }));
+    if (parsed.some((a) => a.s?.bad)) throw new Error('Ссылка на Steam: steamcommunity.com/id/… или steamcommunity.com/profiles/…');
+    if (parsed.some((a) => a.b.bad)) throw new Error('Ссылка на BattleMetrics: battlemetrics.com/players/123456');
+    // Короткие ссылки Steam превращаем в постоянный номер: имя в ссылке человек может сменить
+    const short = [...new Set(parsed.map((a) => a.s?.name).filter(Boolean))];
+    const found = short.length ? await store.resolveNames(short) : {};
+    const lost = short.find((n) => !found[n]);
+    if (lost) throw new Error(`Steam не знает профиля ${lost}`);
+    const [main, ...rest] = parsed.map((a) => ({ steam_id: a.s?.id || found[a.s?.name] || null, bm_id: a.b.id }));
+    const accounts = rest.filter((a) => a.steam_id || a.bm_id).map((a) => Object.fromEntries(Object.entries(a).filter(([, v]) => v)));
+    await onSave({ id: e?.id, name: name.trim(), reason: notes.trim(), ...main, accounts });
+  });
+  return html`<div class="enemy-form">
+    <label class="field field-full"><span>Ник</span><input maxlength="80" value=${name} onInput=${(x) => setName(x.target.value)} /></label>
+    ${list.map((a, i) => html`<fieldset class="account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
+      <label class="field"><span>Ссылка на Steam</span><input inputmode="url" placeholder="https://steamcommunity.com/id/…" value=${a.steam} onInput=${(x) => edit(a.key, { steam: x.target.value })} /></label>
+      <label class="field"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/…" value=${a.bm} onInput=${(x) => edit(a.key, { bm: x.target.value })} /></label>
+      ${i > 0 && html`<button type="button" class="link muted-link" onClick=${() => setList(list.filter((y) => y.key !== a.key))}>Убрать аккаунт</button>`}</fieldset>`)}
+    ${list.length <= 20 && html`<button type="button" class="btn" onClick=${() => setList([...list, blank()])}>Добавить ещё аккаунт</button>`}
+    <label class="field field-full"><span>Заметки</span><textarea rows="4" maxlength="10000" value=${notes} onInput=${(x) => setNotes(x.target.value)}></textarea>
+      <small>Ссылки в заметках будут нажиматься.</small></label>
+    <div class="actions field-full">${aside || html`<button type="button" class="btn" onClick=${onCancel}>Отмена</button>`}<${Busy} class="btn btn-main" onClick=${save}>${label}</${Busy}></div>
+  </div>`;
+}
+
 function EnemyCard({ e, isAdmin, isOwner, onClose }) {
-  const [name, setName] = useState(e.name);
-  const [reason, setReason] = useState(e.reason);
-  const save = async () => {
-    if (!name.trim()) return toast('Впиши имя', { error: true });
-    if (await attempt(() => store.update('blacklist', { id: e.id }, { name: name.trim(), reason: reason.trim() }), 'Запись сохранена')) onClose();
-  };
+  const [editing, setEditing] = useState(false);
+  if (editing) return html`<${Dialog} title=${`Изменить: ${e.name}`} onClose=${() => setEditing(false)} wide>
+    <${EnemyForm} e=${e} label="Сохранить" onCancel=${() => setEditing(false)} onSave=${async (x) => { await store.saveEnemy(x); toast('Карточка сохранена'); setEditing(false); }} /></${Dialog}>`;
   return html`<${Dialog} title=${e.name} onClose=${onClose} wide>
     <div class="card-top"><${Avatar} src=${e.avatar_url} name=${e.name} />
       <dl class="facts">
@@ -50,15 +89,14 @@ function EnemyCard({ e, isAdmin, isOwner, onClose }) {
         ${e.discord_name && html`<div><dt>Ник в Discord</dt><dd>${e.discord_name}</dd></div>`}
         ${e.steam_id && html`<div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать" onClick=${() => copy(e.steam_id)}>${e.steam_id}</button></dd></div>`}
         ${e.discord_id && html`<div><dt>ID в Discord</dt><dd><button class="steamid" title="Скопировать" onClick=${() => copy(e.discord_id, 'ID скопирован')}>${e.discord_id}</button></dd></div>`}
-        <div><dt>Исключён</dt><dd>${fmtDay(e.banned_at)}${e.banned_by ? `, внёс ${e.banned_by}` : ''}</dd></div>
-        ${!isAdmin && html`<div><dt>Причина</dt><dd class="note">${e.reason || 'Не указана'}</dd></div>`}
+        <div><dt>Добавлен</dt><dd>${fmtFull(e.banned_at)}${e.banned_by ? `, внёс ${e.banned_by}` : ''}</dd></div>
       </dl></div>
-    <p class="card-links"><${Links} e=${e} /></p>
-    ${isAdmin && html`<div class="card-form">
-      <label class="field field-full"><span>Имя в списке</span><input maxlength="80" value=${name} onInput=${(x) => setName(x.target.value)} /></label>
-      <label class="field field-full"><span>За что исключён</span><textarea rows="5" maxlength="2000" value=${reason} onInput=${(x) => setReason(x.target.value)}></textarea></label></div>
-      <div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Карточку игрока можно добавить заново')) onClose(); }} />`}</div>
-        <${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div>`}
+    ${(e.steam_id || e.bm_id || e.discord_id) && html`<p class="card-links"><${Links} e=${e} /></p>`}
+    ${e.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${e.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />
+      ${a.steam_id && html`<button class="steamid" title="Скопировать" onClick=${() => copy(a.steam_id)}>${a.steam_id}</button>`}</li>`)}</ul></section>`}
+    <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Пусто</span>`}</p></section>
+    ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Карточку игрока можно добавить заново')) onClose(); }} />`}</div>
+      <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}
   </${Dialog}>`;
 }
 

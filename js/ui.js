@@ -156,3 +156,7 @@ export const copy = (text, ok = 'SteamID скопирован') => navigator.cli
 export function SubNav({ items, current }) {
   return html`<nav class="subnav" aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`;
 }
+
+// Текст, в котором ссылки можно нажать
+export const Linkify = ({ text }) => String(text || '').split(/(https?:\/\/[^\s<>"]+[^\s<>"'.,;:!?)\]])/).map((bit, i) => (i % 2
+  ? html`<a href=${bit} target="_blank" rel="noopener noreferrer">${bit.replace(/^https?:\/\/(www\.)?/, '')}</a>` : bit));

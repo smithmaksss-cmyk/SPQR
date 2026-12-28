@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, Dialog, Busy, Avatar, Search } from './ui.js';
 import {
-  STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, playerAvatar, matchPlayer, plural, people, fmt, fmtDate, fmtDay,
+  STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, playerAvatar, matchPlayer, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 
 export const currentWipe = (st) => st.wipes.find((w) => !w.ended_at);
@@ -31,13 +31,25 @@ export function StartWipe({ st, onClose }) {
   </${Dialog}>`;
 }
 
-export function WipePage({ st, isAdmin, open }) {
+function DeleteWipe({ wipe, onClose, onDone }) {
+  const cur = !wipe.ended_at;
+  return html`<${Dialog} title="Удалить вайп?" onClose=${onClose}>
+    <p>${cur ? `Текущий вайп, начат ${fmtFull(wipe.started_at)}` : `${fmtFull(wipe.started_at)} – ${fmtFull(wipe.ended_at)}`}</p>
+    ${cur ? html`<p>Прошлый вайп снова станет текущим, и счёт в нём продолжится. Постройки и авторизации, удалённые при старте, не вернутся.</p>`
+      : html`<p>Вайп и его топ исчезнут из истории без возможности вернуть. Остальные вайпы не изменятся.</p>`}
+    <div class="actions"><button class="btn" onClick=${onClose}>Отмена</button>
+      <${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.deleteWipe(wipe.id), 'Вайп удалён')) onDone(); }}>Удалить вайп</${Busy}></div>
+  </${Dialog}>`;
+}
+
+export function WipePage({ st, isAdmin, isOwner, open }) {
   const cur = currentWipe(st);
   const [id, setId] = useState(null);
   const [ever, setEver] = useState(false);
   const [sort, setSort] = useState({ key: 'kill_player', up: false });
   const [q, setQ] = useState('');
   const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(null);
   const wipe = (!ever && st.wipes.find((w) => w.id === id)) || cur;
   useEffect(() => { store.syncStats().catch(() => {}); }, []);
   useEffect(() => { if (wipe && !st.stats[wipe.id]) store.loadStats(wipe.id).catch(fail); }, [wipe?.id]);
@@ -67,7 +79,8 @@ export function WipePage({ st, isAdmin, open }) {
         <h2>Топ игроков</h2>
         <p class="muted">${ever ? 'За всё время в Rust' : isNow ? `Вайп идёт с ${fmtDate(wipe.started_at)}` : `Вайп ${fmtDay(wipe.started_at)} – ${fmtDay(wipe.ended_at)}`}</p></div>
       ${!ever && st.wipes.length > 1 && html`<select aria-label="Какой вайп показать" value=${wipe.id} onChange=${(e) => setId(e.target.value === cur?.id ? null : e.target.value)}>
-        ${[...st.wipes].reverse().map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? `${fmtDay(w.started_at)} – ${fmtDay(w.ended_at)}` : 'Текущий вайп'}</option>`)}</select>`}
+        ${[...st.wipes].reverse().map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? `${fmtDay(w.started_at)} – ${fmtDay(w.ended_at)}` : 'Текущий вайп'}</option>`)}</select>
+        ${isOwner && html`<button class="btn btn-quiet" onClick=${() => setRemoving(wipe)}>Удалить этот вайп</button>`}`}
       <${Period} ever=${ever} onPick=${setEver} /></div>
     ${!all.length ? html`<div class="empty"><p>${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'}</p></div>` : html`
       <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /></div>
@@ -83,6 +96,7 @@ export function WipePage({ st, isAdmin, open }) {
       ${isNow && hidden.length > 0 && html`<p><strong>Нет в топе, статистика скрыта: ${people(hidden.length)}.</strong> ${hidden.slice(0, 30).map(playerName).join(', ')}${hidden.length > 30 ? ' и другие' : ''}. ${OPEN_STATS}</p>`}
     </div>
     ${asking && html`<${StartWipe} st=${st} onClose=${() => { setAsking(false); setId(null); }} />`}
+    ${removing && html`<${DeleteWipe} wipe=${removing} onClose=${() => setRemoving(null)} onDone=${() => { setRemoving(null); setId(null); }} />`}
   </section>`;
 }
 

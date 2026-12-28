@@ -65,7 +65,7 @@ function AddPeople({ st, onClose }) {
       for (const n of parsed.names) found[n] ? ids.add(found[n]) : lost.push(`steamcommunity.com/id/${n}`);
     }
     if (ids.size) {
-      const other = st.blacklist.filter((e) => ids.has(e.steam_id)).length;
+      const other = [...ids].filter((x) => st.blacklist.some((e) => e.steam_id === x || e.accounts.some((a) => a.steam_id === x))).length;
       const added = await attempt(() => store.addPlayers([...ids]));
       if (!added) return;
       const same = ids.size - added.length - other;

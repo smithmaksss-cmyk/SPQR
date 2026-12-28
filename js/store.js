@@ -4,9 +4,9 @@ const TABLES = {
   players: ['created_at', 'id'], ranks: ['sort', 'id'], buildings: ['created_at', 'id'],
   authorizations: ['created_at', 'player_id', 'building_id'], wipe_log: ['first_at', 'player_id', 'building_id'],
   settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
-  wipes: ['started_at', 'id'],
+  wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], stats: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], stats: {}, mine: null };
 const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
 
 export class AppError extends Error {}
@@ -227,6 +227,27 @@ export class LiveStore extends Base {
   ban(who, p_reason) {
     return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
+  }
+  // Карточка врага: новая или исправленная
+  saveEnemy(e) {
+    return this.run(this.db.rpc('enemy_save', { p_id: e.id || null, p_name: e.name, p_steam: e.steam_id || '', p_bm: e.bm_id || '', p_accounts: e.accounts, p_notes: e.reason }),
+      'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
+  }
+  async deleteWipe(id) {
+    await this.run(this.db.rpc('delete_wipe', { p_id: id }), 'wipes', 'settings');
+    await this.loadStats();
+  }
+  sendApplication(p) { return this.run(this.db.rpc('send_application', { p })); }
+  decide(p_id, p_status) { return this.run(this.db.rpc('decide_application', { p_id, p_status }), 'applications', 'players'); }
+  // Сообщения Discord нигде не сохраняем: они живут только в открытой странице
+  async chat(body) {
+    const { data, error } = await this.db.functions.invoke('discord-chat', { body });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Чат Discord сейчас недоступен.');
+    }
+    return data;
   }
   linkSteam() {
     const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');

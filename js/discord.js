@@ -1,6 +1,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, byName, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
+import { store, attempt, byName, Dialog, Busy, Avatar, Search, SubNav, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
+import { ChatPage } from './chat.js';
 
 export const BOT_INVITE = 'https://discord.com/oauth2/authorize?client_id=1586860462543470693&scope=bot&permissions=268435456';
 const page = 100;
@@ -9,7 +10,15 @@ const low = (s) => (s || '').toLowerCase();
 const Chip = ({ role, onRemove }) => html`<span class="chip" style=${{ '--rank': role.color || '#ab9c8b' }}>${role.name}
   ${onRemove && html`<${Busy} class="chip-x" title="Снять роль" aria-label=${`Снять роль: ${role.name}`} onClick=${onRemove}><${Cross} /></${Busy}>`}</span>`;
 
-export function DiscordPage({ st, isAdmin, open, openMember }) {
+export function DiscordPage(props) {
+  const chat = props.sub === 'chat';
+  return html`<section><header class="page-head"><h1>Discord</h1>${!chat && html`<span class="head-count">${props.st.discord_members.length}</span>`}
+      ${!chat && props.isAdmin && html`<div class="head-actions"><${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}></div>`}</header>
+    <${SubNav} items=${[['discord', 'Участники'], ['discord/chat', 'Чаты']]} current=${chat ? 'discord/chat' : 'discord'} />
+    ${chat ? html`<${ChatPage} ...${props} />` : html`<${Members} ...${props} />`}</section>`;
+}
+
+function Members({ st, isAdmin, open, openMember }) {
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const [link, setLink] = useState('');
@@ -31,9 +40,7 @@ export function DiscordPage({ st, isAdmin, open, openMember }) {
     && (!link || (link === 'yes') === linked.has(m.id)))
     .sort((a, b) => top(b) - top(a) || a.nick.localeCompare(b.nick, 'ru'));
   const s = st.settings;
-  return html`<section>
-    <header class="page-head"><h1>Discord</h1><span class="head-count">${st.discord_members.length}</span>
-      ${isAdmin && html`<div class="head-actions"><${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}></div>`}</header>
+  return html`<div>
     <p class="lead">Копия сервера ${s.discord_guild_name || 'Discord'}. Обновляется каждую минуту.</p>
     ${s.discord_error && html`<p class="notice">${s.discord_error}.</p>`}
     ${isAdmin && !s.discord_can_edit && !s.discord_error && html`<${NeedRights} />`}
@@ -59,7 +66,7 @@ export function DiscordPage({ st, isAdmin, open, openMember }) {
         </li>`;
       })}</ul>`}
     ${shown.length > limit && html`<button class="btn more" onClick=${() => setLimit(limit + page)}>Показать ещё ${Math.min(page, shown.length - limit)}</button>`}
-  </section>`;
+  </div>`;
 }
 
 export const NeedRights = () => html`<div class="notice"><p>Бот пока только читает роли. Чтобы менять их с сайта:</p>
