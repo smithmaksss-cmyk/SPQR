@@ -1,10 +1,10 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, fail, PageHead } from './ui.js';
+import { store, fail, PageHead, smooth } from './ui.js';
 import { fmt, plural, playerName, people, OPEN_STATS } from './logic.js';
 import { Board } from './board.js';
 import { PlayerStats } from './wipe.js';
 
-export const TOPS = [['wipe', 'Rust за вайп'], ['wipe/cs', 'CS2'], ['wipe/dota', 'Dota 2'], ['wipe/all', 'Все игры']];
+export const TOPS = [['wipe', 'Rust'], ['wipe/cs', 'CS2'], ['wipe/dota', 'Dota 2'], ['wipe/all', 'Все игры']];
 
 const whole = (n) => Math.round(n).toLocaleString('ru-RU');
 const pct = (a, b) => (b ? (100 * a) / b : null);
@@ -139,5 +139,5 @@ export function PlayerGames({ st, p }) {
       : stat?.status === 'ok' ? html`<${kind === 'cs' ? Cs : Dota} s=${stat.stats} min=${min} />`
       : html`<${Figures} list=${[['Часы', whole(min / 60)]]} /><p class="muted">${stat ? `Подробная статистика ${page.name} закрыта. ${page.hidden}` : 'Подробная статистика ещё загружается.'}</p>`;
   }
-  return html`<div class="player-games"><div class="segments" role="group" aria-label="Игра">${KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => setKind(k)}>${label}</button>`)}</div>${body}</div>`;
+  return html`<div class="player-games"><div class="segments" role="group" aria-label="Игра">${KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => smooth(() => setKind(k))}>${label}</button>`)}</div>${body}</div>`;
 }

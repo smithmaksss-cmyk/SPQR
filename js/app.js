@@ -105,7 +105,7 @@ function App() {
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${tabs.map(([k, label]) => html`<a key=${k} class=${k === 'auth' ? 'tab-small' : ''} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}</a>`)}</nav>
+          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>

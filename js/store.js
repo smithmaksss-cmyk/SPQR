@@ -7,7 +7,11 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
 };
 const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
-const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
+const PUBLIC = ['site', 'news', 'channels', 'videos'];
+
+const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* места нет, обойдёмся */ } };
+const forget = () => { try { localStorage.removeItem('spqr-base'); } catch { /* хранилище закрыто */ } };
 
 export class AppError extends Error {}
 
@@ -38,16 +42,43 @@ export class LiveStore extends Base {
 
   async loadPublic() {
     try {
-      const rows = await Promise.all(Object.entries(PUBLIC).map(async ([t, order]) => {
-        const { data, error } = await this.db.from(t).select('*').order(order, { ascending: t === 'channels' }).limit(100);
-        if (error) throw explain(error);
-        return [t, t === 'site' ? data[0] : data];
-      }));
-      this.set({ pub: Object.fromEntries(rows) });
+      const pub = await this.run(this.db.rpc('home_page'));
+      this.merge({ pub });
+      keep('spqr-pub', pub);
     } catch (e) { this.set({ pub: this.state.pub || { error: e.message } }); }
   }
 
+  // Меняем только то, что действительно изменилось, иначе страница перерисовывается зря
+  merge(patch) {
+    const fresh = Object.entries(patch).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(this.state[k]));
+    if (fresh.length) this.set(Object.fromEntries(fresh));
+  }
+
+  // Прошлый вид базы показываем сразу, свежие данные приходят следом.
+  // Заявки с личными данными в память браузера не попадают
+  recall() {
+    const pub = recall('spqr-pub');
+    if (pub) this.set({ pub });
+    const old = recall('spqr-base');
+    let signed = false;
+    try { signed = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch { /* хранилище закрыто */ }
+    if (!signed || !old || Date.now() - old.at > 7 * 864e5 || new URLSearchParams(location.search).has('code')) return;
+    this.cached = old.data.me.id;
+    this.set({ ...old.data, phase: 'ready' });
+  }
+  remember() {
+    clearTimeout(this.timers.keep);
+    this.timers.keep = setTimeout(() => {
+      const { phase, me } = this.state;
+      if (phase !== 'ready') return;
+      const data = { me };
+      for (const t of [...Object.keys(TABLES), 'myChats']) if (t !== 'applications') data[t] = this.state[t];
+      keep('spqr-base', { at: Date.now(), data });
+    }, 1500);
+  }
+
   async start() {
+    this.recall();
     this.loadPublic();
     this.db.auth.onAuthStateChange((event, session) => {
       // Внутри этого обработчика нельзя ждать другие вызовы клиента
@@ -56,8 +87,9 @@ export class LiveStore extends Base {
     });
     const { data } = await this.db.auth.getSession();
     if (!data.session) this.showSignIn();
+    // Изменения приходят сами, поэтому полную сверку делаем только после долгого отсутствия
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.uid) this.enter(true);
+      if (!document.hidden && this.uid && Date.now() - (this.entered || 0) > 120_000) this.enter(true);
     });
   }
 
@@ -75,6 +107,7 @@ export class LiveStore extends Base {
 
   leave() {
     this.uid = null;
+    forget();
     if (this.channel) this.db.removeChannel(this.channel);
     this.channel = null;
     clearInterval(this.steamTimer);
@@ -82,26 +115,29 @@ export class LiveStore extends Base {
   }
 
   async enter(quiet) {
+    if (this.cached && this.cached !== this.uid) { forget(); this.set({ ...EMPTY, phase: 'loading', me: null }); }
+    this.cached = null;
     try {
-      const { data: me, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
-      if (error) throw explain(error);
+      const { me, my_chats, ...tables } = await this.run(this.db.rpc('bootstrap'));
+      this.entered = Date.now();
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
+        forget();
         this.set({ ...EMPTY, phase: 'pending', me });
         this.loadMine().catch(() => {});
         // У кого есть клановая роль, тому доступ может открыться сразу
         if (me && !quiet) this.syncDiscord().catch(() => {});
         return;
       }
-      await Promise.all(Object.keys(TABLES).map((t) => this.load(t)));
-      this.set({ phase: 'ready', me });
-      this.loadStats().catch(() => {});
+      this.merge({ ...tables, myChats: my_chats, me, phase: 'ready' });
+      this.remember();
       this.syncSteam();
-      if (!quiet) this.syncDiscord().catch(() => {});
+      // Топ готовим заранее, когда страница уже показана
+      setTimeout(() => { if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
       clearInterval(this.steamTimer);
       this.steamTimer = setInterval(() => { if (!document.hidden) this.syncSteam(); }, 120_000);
     } catch (e) {
-      if (!quiet || this.state.phase === 'loading') this.set({ phase: 'error', error: e.message });
+      if (this.state.phase === 'loading') this.set({ phase: 'error', error: e.message });
     }
   }
 
@@ -118,7 +154,7 @@ export class LiveStore extends Base {
     }
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'wipe_stats' }, () => {
       clearTimeout(this.timers.stats);
-      this.timers.stats = setTimeout(() => { if (this.state.phase === 'ready') this.loadStats().catch(() => {}); }, 1000);
+      this.timers.stats = setTimeout(() => { const id = this.state.wipes.find((w) => !w.ended_at)?.id; if (this.state.stats[id]) this.loadStats().catch(() => {}); }, 1000);
     });
     this.channel = ch.subscribe();
   }
@@ -133,7 +169,8 @@ export class LiveStore extends Base {
       rows.push(...data);
       if (data.length < 1000) break;
     }
-    this.set({ [table]: table === 'settings' ? rows[0] : rows });
+    this.merge({ [table]: table === 'settings' ? rows[0] : rows });
+    this.remember();
     if (table === 'chats') await this.loadChats();
   }
   // Чаты, открытые мне по ролям в Discord. Полный список с ролями видит только владелец
@@ -150,7 +187,7 @@ export class LiveStore extends Base {
   async run(query, ...reload) {
     const { data, error } = await query;
     if (error) throw explain(error);
-    await Promise.all(reload.map((t) => (t in PUBLIC ? this.loadPublic() : this.load(t))));
+    await Promise.all(reload.map((t) => (PUBLIC.includes(t) ? this.loadPublic() : this.load(t))));
     return data;
   }
 
@@ -351,7 +388,7 @@ export class LiveStore extends Base {
   async syncSteam(ids) {
     try {
       const data = await this.steam({ action: 'sync', ids });
-      if (!data.skipped && !data.no_key) await this.load('players');
+      if (ids || data.changed) await this.load('players');
       return data;
     } catch (e) { if (ids) throw e; }
   }

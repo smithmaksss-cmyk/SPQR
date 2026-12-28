@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, smooth } from './ui.js';
 import {
   OPEN_STATS, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, nextWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
@@ -54,7 +54,7 @@ export function WipePage(props) {
 function RustTop({ st, isAdmin, isOwner, open }) {
   const cur = currentWipe(st);
   const [id, setId] = useState(null);
-  const [ever, setEver] = useState(false);
+  const [ever, setEver] = useState(true);
   const [asking, setAsking] = useState(false);
   const [removing, setRemoving] = useState(null);
   const wipe = (!ever && st.wipes.find((w) => w.id === id)) || cur;
@@ -72,7 +72,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
   return html`<section>
-    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл с начала вайпа." nav=${TOPS} current="wipe">
+    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
     <div class="wipe-line"><div>
@@ -94,15 +94,18 @@ function RustTop({ st, isAdmin, isOwner, open }) {
 }
 
 function Period({ ever, onPick }) {
-  return html`<div class="segments" role="group" aria-label="Период"><button type="button" aria-pressed=${!ever} onClick=${() => onPick(false)}>За вайп</button><button type="button" aria-pressed=${ever} onClick=${() => onPick(true)}>За всё время</button></div>`;
+  return html`<div class="segments" role="group" aria-label="Период"><button type="button" aria-pressed=${ever} onClick=${() => smooth(() => onPick(true))}>За всё время</button><button type="button" aria-pressed=${!ever} onClick=${() => smooth(() => onPick(false))}>За вайп</button></div>`;
 }
 
 
 /* Полная статистика одного игрока: за вайп и за всё время */
 export function PlayerStats({ st, p }) {
-  const [ever, setEver] = useState(false);
+  const [ever, setEver] = useState(true);
   const cur = currentWipe(st);
+  const loaded = cur && st.stats[cur.id];
+  useEffect(() => { if (cur && !loaded) store.loadStats(cur.id).catch(fail); }, [cur?.id]);
   const row = cur && (st.stats[cur.id] || []).find((r) => r.player_id === p.id);
+  if (cur && !loaded) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">Загрузка…</p></div>`;
   if (!row) return html`<div class="player-stats"><h3>Статистика Rust</h3><p class="muted">${p.stats_hidden ? `Steam не отдаёт статистику. ${OPEN_STATS}` : 'Статистика ещё не загружена. Обычно это занимает до получаса.'}</p></div>`;
   const g = ever ? row.last : gain(row);
   const groups = STAT_GROUPS.map(([k, label, list]) => [k, label, list.filter(([, key]) => statOf(g, key) > 0)]).filter(([, , l]) => l.length);

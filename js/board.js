@@ -1,10 +1,10 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { Avatar, Search } from './ui.js';
+import { Avatar, Search, smooth } from './ui.js';
 import { playerName, playerAvatar, matchPlayer } from './logic.js';
 
 /* Пьедестал: первые трое по выбранному столбцу */
 function Podium({ top, label, text, open }) {
-  return html`<ol class="podium">${top.map((x) => html`<li key=${x.p.id} class=${`podium-${x.place}`}><button onClick=${() => open(x.p.id)} title="Открыть карточку">
+  return html`<ol class="podium">${top.map((x) => html`<li key=${x.p.id} class=${`podium-${x.place}`} style=${{ viewTransitionName: `man-${x.p.id}` }}><button onClick=${() => open(x.p.id)} title="Открыть карточку">
     <span class="podium-place">${x.place}</span><${Avatar} src=${playerAvatar(x.p)} name=${playerName(x.p)} key=${playerAvatar(x.p)} />
     <span class="podium-text"><span class="podium-name">${playerName(x.p)}</span><span class="podium-value"><b>${text(x)}</b> ${label}</span></span></button></li>`)}</ol>`;
 }
@@ -21,7 +21,7 @@ export function Board({ all, cols, valueOf, show, start, open, side, empty, unkn
   places.forEach((x, i) => { x.place = i && value(places[i - 1]) === value(x) ? places[i - 1].place : i + 1; });
   const rows = places.filter(({ p }) => matchPlayer(p, q));
   if (sort.up) rows.reverse();
-  const pick = (k) => setSort({ key: k, up: k === by && !sort.up });
+  const pick = (k) => smooth(() => setSort({ key: k, up: k === by && !sort.up }));
   const top = places.slice(0, 3).filter((x) => valueOf(x.g, by) != null);
   return html`
     <div class=${side ? 'wipe-top' : 'wipe-top wipe-top-solo'}><${Podium} top=${top} label=${cols.find(([, k]) => k === by)[0]} text=${(x) => show(by, valueOf(x.g, by))} open=${open} />${side}</div>

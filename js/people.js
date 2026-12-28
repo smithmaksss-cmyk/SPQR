@@ -71,7 +71,7 @@ function AddPeople({ st, onClose }) {
       if (!added) return;
       const same = ids.size - added.length - other;
       toast([`Добавлено: ${added.length}`, same && `уже были в списке: ${same}`, other && `не добавлены, это враги народа: ${other}`].filter(Boolean).join(', '));
-      if (added.length) attempt(() => store.syncSteam(added.map((a) => a.steam_id)));
+      if (added.length) attempt(() => store.syncSteam(added.map((a) => a.steam_id))).then(() => Promise.allSettled([store.syncStats(true), store.syncGames()]));
     }
     if (lost.length) { setProblem(lost); setText(lost.join('\n')); } else onClose();
   };

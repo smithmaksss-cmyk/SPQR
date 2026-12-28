@@ -1,6 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { LiveStore } from './store.js';
-import { DemoStore } from './demo.js';
 import { playerName, playerAvatar, steamStatus, whereabouts, fmt } from './logic.js';
 
 const params = new URLSearchParams(location.search);
@@ -11,7 +10,7 @@ export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
 if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
-  ? new DemoStore(['viewer', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'owner')
+  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'owner')
   : new LiveStore();
 
 export const byName = (a, b) => playerName(a).localeCompare(playerName(b), 'ru');
@@ -37,11 +36,22 @@ export function useStore() {
   return store.state;
 }
 
+// Плавная смена вида: браузер сам перетекает из старого кадра в новый.
+// Где это не поддерживается или движение отключено в системе, меняем сразу
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export function smooth(change, kind = 'part') {
+  if (!document.startViewTransition || calm.matches || document.hidden) return change();
+  document.documentElement.dataset.move = kind;
+  const t = document.startViewTransition(() => new Promise((ok) => { change(); setTimeout(ok); }));
+  t.ready.catch(() => {});
+  t.finished.catch(() => {});
+}
+
 export function useRoute() {
   const read = () => (/^#\/?/.test(location.hash) ? location.hash.replace(/^#\/?/, '').split('/') : ['']);
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => { setRoute(read()); scrollTo(0, 0); };
+    const on = () => smooth(() => { setRoute(read()); scrollTo(0, 0); }, 'page');
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
@@ -72,13 +82,19 @@ export function Toasts() {
 
 export function Dialog({ title, onClose, children, wide }) {
   const ref = useRef();
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => { ref.current.showModal(); }, []);
-  return html`<dialog ref=${ref} class=${wide ? 'wide' : ''} aria-label=${title}
-      onCancel=${(e) => { e.preventDefault(); onClose(); }}
-      onMouseDown=${(e) => { if (e.target === ref.current) onClose(); }}>
+  const close = () => {
+    if (calm.matches) return onClose();
+    setLeaving(true);
+    setTimeout(onClose, 120);
+  };
+  return html`<dialog ref=${ref} class=${`${wide ? 'wide' : ''} ${leaving ? 'leaving' : ''}`} aria-label=${title}
+      onCancel=${(e) => { e.preventDefault(); close(); }}
+      onMouseDown=${(e) => { if (e.target === ref.current) close(); }}>
     <div class="dialog-body">
       <header class="dialog-head"><h2>${title}</h2>
-        <button class="icon-btn" aria-label="Закрыть" onClick=${onClose}><${Cross} /></button></header>
+        <button class="icon-btn" aria-label="Закрыть" onClick=${close}><${Cross} /></button></header>
       ${children}
     </div>
   </dialog>`;
@@ -160,7 +176,7 @@ export function SubNav({ items, current }) {
     const el = nav.current.querySelector('[aria-current]');
     if (el) nav.current.scrollLeft = el.offsetLeft - nav.current.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
   }, [current]);
-  return html`<nav class="subnav" ref=${nav} aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`;
+  return html`<nav class="subnav" ref=${nav} aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}${href === current && html`<i class="line subline"></i>`}</a>`)}</nav>`;
 }
 
 // Текст, в котором ссылки можно нажать
