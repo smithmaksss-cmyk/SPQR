@@ -7,20 +7,25 @@ const dayOf = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', m
 const INTENT = html`Discord отдаёт боту сообщения без текста. Открой <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">настройки приложения Discord</a>, раздел Bot, и включи Message Content Intent.`;
 
 export function ChatPage({ st, isOwner }) {
-  const [chats, setChats] = useState(null);
   const [id, setId] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { store.chat({ action: 'list' }).then((r) => setChats(r.chats), (e) => { setChats([]); setError(e.message); }); }, [st.chats]);
-  const current = chats?.find((c) => c.id === id) || chats?.[0];
-  if (!chats) return html`<p class="muted">Загрузка…</p>`;
-  if (error) return html`<p class="notice">${error}</p>`;
+  // Чаты с отдельной вкладкой живут в главном меню
+  const chats = st.myChats.filter((c) => !c.tab);
+  const current = chats.find((c) => c.id === id) || chats[0];
   if (!current) return html`<div class="empty"><p>${isOwner ? 'Чаты ещё не выбраны, или у тебя нет ни одной из ролей, которым они открыты.' : 'Для твоих ролей в Discord открытых чатов нет.'}</p>
     ${isOwner && html`<a class="btn btn-main" href="#/settings/chats">Настроить чаты</a>`}</div>`;
   return html`<div class="chat">
     ${chats.length > 1 && html`<div class="segments" role="group" aria-label="Чат">${chats.map((c) => html`<button key=${c.id} aria-pressed=${c.id === current.id} onClick=${() => setId(c.id)}>${c.name}</button>`)}</div>`}
     <${Feed} key=${current.id} id=${current.id} isOwner=${isOwner} />
-    <p class="muted chat-foot">Последние 50 сообщений прямо из Discord. На сайте они не сохраняются, отвечать нужно в Discord.</p>
+    ${FOOT}
   </div>`;
+}
+const FOOT = html`<p class="muted chat-foot">Последние 50 сообщений прямо из Discord. На сайте они не сохраняются, отвечать нужно в Discord.</p>`;
+
+/* Канал отдельной вкладкой, например «Штаб» */
+export function ChannelPage({ st, sub, isOwner }) {
+  const c = st.myChats.find((x) => x.id === sub);
+  if (!c) return null;
+  return html`<section class="chat"><header class="page-head"><h1>${c.name}</h1></header><${Feed} key=${c.id} id=${c.id} isOwner=${isOwner} />${FOOT}</section>`;
 }
 
 function Feed({ id, isOwner }) {
@@ -90,6 +95,7 @@ export function ChatSettings({ st }) {
           ${!c.role_ids.length && html`<span class="gone">Пока никто не видит</span>`}
           <select aria-label="Открыть для роли" value="" onChange=${(e) => { const v = e.target.value; e.target.value = ''; if (v) save(c, { role_ids: [...c.role_ids, v] }); }}>
             <option value="">Открыть для роли</option>${roles.filter((r) => !c.role_ids.includes(r.id)).map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></div>
+        <label class="check"><input type="checkbox" checked=${c.tab} onChange=${(e) => save(c, { tab: e.target.checked })} /><span>Отдельная вкладка в меню</span></label>
         <${Confirm} ask="Убрать чат с сайта" sure="Точно убрать" onYes=${() => attempt(() => store.remove('chats', { id: c.id }), 'Чат убран с сайта')} />
       </li>`;
     })}</ul>

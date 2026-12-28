@@ -48,8 +48,8 @@ export class DemoStore extends Base {
     const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
-    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1 }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }];
-    const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
+    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }];
+    const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
     const me = { id: 'u1', display_name: 'Ты', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
@@ -63,6 +63,7 @@ export class DemoStore extends Base {
         videos: ['Рейд на рассвете', 'Как мы держали крышу', 'Первый день вайпа'].map((title, i) => ({ id: `demo${i}`, channel_id: 'c1', title, published_at: back(50 + i * 90) })),
       },
     });
+    this.recompute();
   }
 
   hit(row, match) { return Object.entries(match).every(([k, v]) => row[k] === v); }
@@ -74,6 +75,7 @@ export class DemoStore extends Base {
   // То, что на настоящем сайте делает база: ранги и доступ по ролям
   recompute() {
     const s = this.state, members = new Map(s.discord_members.map((m) => [m.id, m]));
+    this.set({ myChats: s.chats.filter((c) => c.role_ids.some((r) => ['d1', 'd2'].includes(r))).map(({ id, name, tab }) => ({ id, name, tab: !!tab })) });
     const mapped = new Set(s.ranks.filter((r) => r.discord_role_id).map((r) => r.id));
     this.set({
       players: s.players.map((p) => {
@@ -140,17 +142,21 @@ export class DemoStore extends Base {
   }
   async sendApplication(p) {
     const { steam_id, agree, ...answers } = p;
-    this.set({ applications: [...this.state.applications, { id: crypto.randomUUID(), created_at: new Date().toISOString(), status: 'new', steam_id, answers }] });
+    this.set({ applications: [...this.state.applications, { id: crypto.randomUUID(), created_at: new Date().toISOString(), status: 'new', steam_id, answers, profile_id: 'u1' }] });
   }
-  async decide(id, status) {
+  async myApplication() { return this.state.applications.filter((a) => a.profile_id === 'u1').pop() || null; }
+  async sendReply(id) {
+    await this.update('applications', { id }, { delivery: 'sent' });
+    return 'sent';
+  }
+  async decide(id, status, reply) {
     const a = this.state.applications.find((x) => x.id === id);
-    await this.update('applications', { id }, { status });
+    await this.update('applications', { id }, { status, reply, replied_at: new Date().toISOString(), delivery: null });
     if (status === 'accepted') await this.addPlayers([a.steam_id]);
   }
   async chat({ action, chat }) {
     const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
     const line = (i, min, name, text, more) => ({ id: `m${chat}${i}`, at: at(min), name, avatar: null, text, images: 0, files: 0, extra: false, edited: false, reply: null, ...more });
-    if (action === 'list') return { chats: this.state.chats.filter((c) => c.role_ids.some((r) => ['d1', 'd2'].includes(r))).map(({ id, name }) => ({ id, name })) };
     if (action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true })) };
     return { no_content: false, messages: [
       line(1, 1500, 'Маркус', 'Сбор сегодня в 21:30, карту скину позже.'), line(2, 1499, 'Маркус', 'Карта: https://rustmaps.com/', { images: 1 }),

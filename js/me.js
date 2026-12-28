@@ -21,7 +21,7 @@ export function MePage({ st, waiting }) {
   const p = mine.player, m = mine.member;
   const name = p ? playerName(p) : m?.nick || me?.display_name || 'Профиль';
   return html`<section class="me-page">
-    ${waiting && html`<p class="notice">Заявка в клан отправлена. База откроется сама, когда админ её одобрит или ты получишь роль клана в Discord.</p>`}
+    ${waiting && html`<p class="notice">База пока закрыта. Она откроется сама, когда ты получишь роль клана в Discord или админ даст доступ. Ещё не в клане? <a href="#/apply">Заявка на вступление</a></p>`}
     <header class="me-head"><${Avatar} src=${(p && playerAvatar(p)) || m?.avatar_url || me?.avatar_url} name=${name} />
       <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
       ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>

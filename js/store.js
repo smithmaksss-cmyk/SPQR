@@ -6,7 +6,7 @@ const TABLES = {
   settings: ['id'], profiles: ['created_at', 'id'], discord_roles: ['position', 'id'], discord_members: ['nick', 'id'], blacklist: ['banned_at', 'id'],
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], stats: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], myChats: [], stats: {}, mine: null };
 const PUBLIC = { site: 'id', news: 'published_at', channels: 'sort', videos: 'published_at' };
 
 export class AppError extends Error {}
@@ -134,7 +134,10 @@ export class LiveStore extends Base {
       if (data.length < 1000) break;
     }
     this.set({ [table]: table === 'settings' ? rows[0] : rows });
+    if (table === 'chats') await this.loadChats();
   }
+  // Чаты, открытые мне по ролям в Discord. Полный список с ролями видит только владелец
+  async loadChats() { this.set({ myChats: await this.run(this.db.rpc('my_chats')) }); }
 
   // Счётчики большие, поэтому держим в памяти только те вайпы, которые открывали
   async loadStats(wipeId = this.state.wipes.find((w) => !w.ended_at)?.id) {
@@ -151,8 +154,9 @@ export class LiveStore extends Base {
     return data;
   }
 
-  signIn() {
-    try { sessionStorage.setItem('spqr-enter', '1'); } catch { /* хранилище закрыто */ }
+  // back: куда вернуть человека после Discord
+  signIn(back) {
+    try { sessionStorage.setItem('spqr-enter', back || '1'); } catch { /* хранилище закрыто */ }
     return this.run(this.db.auth.signInWithOAuth({
       provider: 'discord', options: { redirectTo: location.origin + location.pathname, scopes: 'identify' },
     }));
@@ -238,7 +242,19 @@ export class LiveStore extends Base {
     await this.loadStats();
   }
   sendApplication(p) { return this.run(this.db.rpc('send_application', { p })); }
-  decide(p_id, p_status) { return this.run(this.db.rpc('decide_application', { p_id, p_status }), 'applications', 'players'); }
+  async myApplication() { return (await this.run(this.db.rpc('my_application')))[0] || null; }
+  decide(p_id, p_status, p_reply) { return this.run(this.db.rpc('decide_application', { p_id, p_status, p_reply }), 'applications', 'players'); }
+  // Бот пишет кандидату в личку. Возвращает, дошло ли сообщение
+  async sendReply(id) {
+    const { data, error } = await this.db.functions.invoke('application-reply', { body: { id } });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Решение сохранено, но сообщение в Discord не ушло.');
+    }
+    await this.load('applications');
+    return data.delivery;
+  }
   // Сообщения Discord нигде не сохраняем: они живут только в открытой странице
   async chat(body) {
     const { data, error } = await this.db.functions.invoke('discord-chat', { body });

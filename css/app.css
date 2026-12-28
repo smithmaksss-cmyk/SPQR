@@ -275,6 +275,10 @@ button.seat:hover { border-color: var(--bone); }
 .apply section { width: 100%; border-top: 3px solid var(--ochre); padding-top: 16px; }
 .check { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: start; padding: 4px 0; cursor: pointer; }
 .check input:not([type=radio], [type=color]) { width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; accent-color: var(--ochre); }
+.apply-reply { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--ochre); padding: 2px 0 2px 14px; margin: 14px 0; }
+.sent-reply { margin: 18px 0; }
+.join { display: grid; gap: 12px; margin-top: 18px; }
+.apply > p { margin-top: 12px; }
 .application { border-top: 1px solid var(--line); padding: 12px 0; }
 .application summary { cursor: pointer; padding: 6px 0; }
 .application summary > * { margin-right: 10px; }
@@ -423,7 +427,9 @@ a.btn { text-decoration: none; }
   .top { position: static; }
   .top-in { padding: 0 16px; justify-content: space-between; min-height: 56px; }
   .tabs { position: fixed; inset: auto 0 0; background: var(--red); border-top: 2px solid var(--ochre); z-index: 6; gap: 0; padding-bottom: env(safe-area-inset-bottom); }
-  .tabs a { flex: 1; justify-content: center; padding: 0 4px; min-height: 54px; font-size: 14px; gap: 5px; }
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs a { position: relative; flex: 1 0 auto; justify-content: center; padding: 0 4px; min-height: 54px; font-size: 13px; white-space: nowrap; }
+  .tabs .badge { position: absolute; top: 3px; right: 2px; }
   .page { padding: 20px 16px 110px; }
   .toast-area { bottom: 76px; }
   .buildings { grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -443,7 +449,7 @@ a.btn { text-decoration: none; }
   .tube ul { grid-template-columns: 1fr; }
   .tabs .long { display: none; }
   .tabs .short { display: inline; }
-  .tabs .tab-small { font-size: 13px; margin: 0; padding: 0 4px; }
+  .tabs .tab-small { font-size: 12px; margin: 0; padding: 0 4px; }
   .where, .member-steam { width: auto; max-width: 100%; }
   .where:empty { display: none; }
   .people .steamid { display: none; }

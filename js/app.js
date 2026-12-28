@@ -7,6 +7,7 @@ import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
 import { WipePage } from './wipe.js';
+import { ChannelPage } from './chat.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 
@@ -43,11 +44,14 @@ function App() {
   // После входа через Discord ведём сразу в базу, а не на главную
   useEffect(() => {
     if (!['ready', 'pending'].includes(st.phase)) return;
+    let back;
     try {
-      if (!sessionStorage.getItem('spqr-enter')) return;
+      back = sessionStorage.getItem('spqr-enter');
+      if (!back) return;
       sessionStorage.removeItem('spqr-enter');
     } catch { return; }
-    if (!route[0]) location.hash = st.me?.steam_id ? '#/players' : '#/me';
+    if (back.startsWith('#/')) location.hash = back;
+    else if (!route[0]) location.hash = st.me?.steam_id ? '#/players' : '#/me';
   }, [st.phase]);
   const [steamDone, setSteamDone] = useState(!steamBack);
   useEffect(() => {
@@ -68,14 +72,19 @@ function App() {
   else {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
-    const tabs = TABS.filter(([k]) => k !== 'settings' || isAdmin);
-    const tab = route[0] === 'me' || tabs.some(([k]) => k === route[0]) ? route[0] : 'players';
-    const waiting = isAdmin ? st.profiles.filter(isWaiting).length + st.applications.filter((a) => a.status === 'new').length : 0;
+    // Чаты с отметкой «отдельная вкладка» встают в меню сразу после вайпа
+    const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
+    const tabs = TABS.flatMap((t) => (t[0] === 'wipe' ? [t, ...chatTabs] : [t])).filter(([k]) => k !== 'settings' || isAdmin);
+    const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
+    const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : 'players';
+    // Кандидата с новой заявкой не считаем дважды
+    const fresh = st.applications.filter((a) => a.status === 'new');
+    const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
     const page = {
       st, isAdmin, isOwner, sub: route[1],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab];
+    const Page = { players: PlayersPage, wipe: WipePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChannelPage;
     body = html`
       <header class="top"><div class="top-in">
         <a class="wordmark" href="#/" aria-label="SPQR, на главную">SPQR</a>
