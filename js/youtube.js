@@ -19,11 +19,14 @@ export const Dot = ({ n }) => (n > 0 ? html`<span class="badge" title=${`${plura
 
 export function Video({ v, by, fresh }) {
   const short = v.kind === 'short';
-  // У Shorts берём вертикальную обложку. Если её нет, вырезаем середину обычной
-  const [flat, setFlat] = useState(false);
-  const src = short && !flat ? `https://i.ytimg.com/vi/${v.id}/oardefault.jpg` : `https://i.ytimg.com/vi/${v.id}/${short ? 'hq720' : 'mqdefault'}.jpg`;
+  // У Shorts берём вертикальную обложку, если её нет, вырезаем середину обычной.
+  // Вместо ненайденной обложки YouTube присылает серую картинку шириной 120, это не ошибка загрузки
+  const [step, setStep] = useState(0);
+  const files = short ? ['oardefault', 'hq720', 'mqdefault'] : ['mqdefault'];
+  const src = `https://i.ytimg.com/vi/${v.id}/${files[step]}.jpg`;
+  const next = () => { if (step < files.length - 1) setStep(step + 1); };
   return html`<li><a href=${short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`} ...${out}>
-    <span class=${`thumb ${short ? 'thumb-short' : ''}`}>${!v.id.startsWith('demo') && html`<img key=${src} src=${src} alt="" loading="lazy" onError=${() => { if (short) setFlat(true); }} />`}
+    <span class=${`thumb ${short ? 'thumb-short' : ''}`}>${!v.id.startsWith('demo') && html`<img key=${src} src=${src} alt="" loading="lazy" onError=${next} onLoad=${(e) => { if (e.currentTarget.naturalWidth <= 120) next(); }} />`}
       ${fresh && html`<b class="thumb-new">Новое</b>`}${v.kind === 'live' && html`<b class="thumb-live">Стрим</b>`}</span>
     <span class="video-title">${v.title}</span>${by && html`<span class="video-by">${channelName(by)}</span>`}
     <span class="video-meta"><time datetime=${v.published_at}>${fmtDay(v.published_at)}</time>${v.views > 0 && html`<span>${fmt(v.views)} ${plural(v.views, 'просмотр', 'просмотра', 'просмотров')}</span>`}</span></a></li>`;
