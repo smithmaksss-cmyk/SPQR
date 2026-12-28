@@ -29,7 +29,7 @@ export function Countdown({ time }) {
 
 export function StartWipe({ st, onClose }) {
   return html`<${Dialog} title="Начать новый вайп?" onClose=${onClose}>
-    <p>Удалятся без возможности вернуть: постройки (${st.buildings.length}), авторизации (${st.authorizations.length}) и список авторизованных за вайп. Склад клана обнулится, цель рейда снимется.</p>
+    <p>Удалятся без возможности вернуть: постройки (${st.buildings.length}), авторизации (${st.authorizations.length}) и список авторизованных за вайп. Склад клана обнулится.</p>
     <p class="muted">Игроки, враги, ранги и доступы останутся. Топ этого вайпа сохранится в истории, новый начнётся с нуля.</p>
     <div class="actions"><button class="btn" onClick=${onClose}>Отмена</button>
       <${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.startWipe(), 'Новый вайп начат')) onClose(); }}>Начать вайп</${Busy}></div>
