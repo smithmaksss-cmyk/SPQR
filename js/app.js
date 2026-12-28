@@ -13,6 +13,8 @@ import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
 import { YoutubePage, tubeNews } from './youtube.js';
+import { RaidPage } from './raid.js';
+import { GenesPage } from './genes.js';
 import { TicketsPage, ticketNews } from './tickets.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
 
@@ -38,9 +40,9 @@ function Pending({ st, route }) {
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
+const TABS = [['chronicle', 'Летопись'], ['players', 'Игроки'], ['discord', 'Discord'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
 // На компьютере эти разделы убраны в «Ещё»
-const HIDDEN = new Set(['enemies', 'auth']);
+const HIDDEN = new Set(['raid', 'genes', 'enemies', 'auth']);
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab }) {
@@ -138,7 +140,7 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
