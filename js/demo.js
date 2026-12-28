@@ -65,8 +65,10 @@ export class DemoStore extends Base {
         site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', manifest: '', banner_url: null, join_url: null, wipe_time: null },
         news: [{ id: 'n1', title: 'Пример новости: новый вайп в четверг', body: 'Сбор за час до старта. Роли и задачи раздаём в голосовом канале.', published_at: back(20) },
           { id: 'n2', title: 'Пример новости: набор строителей', body: 'Нужны двое, кто умеет быстро поднимать базу.', published_at: back(190) }],
-        channels: [{ id: 'c1', url: 'https://www.youtube.com/@example', title: 'Пример канала', avatar_url: null, sort: 0 }, { id: 'c2', url: 'https://www.youtube.com/@example2', title: 'Второй канал', avatar_url: null, sort: 1 }],
-        videos: ['Рейд на рассвете', 'Как мы держали крышу', 'Первый день вайпа', 'Ферма за один вечер', 'Стрим: ищем карьер'].map((title, i) => ({ id: `demo${i}`, channel_id: i < 3 ? 'c1' : 'c2', title, published_at: back(50 + i * 90) })),
+        channels: [{ id: 'c1', url: 'https://www.youtube.com/@example', title: 'Пример канала', avatar_url: null, sort: 0, subscribers: '1,24 тыс.', views: 356530, joined: '15 окт. 2025', description: 'Здесь будет описание канала с YouTube.\nРейды, стройка и жизнь клана.\n\nСсылки: https://example.com\nНовые ролики по выходным.\nСтримы вечером.' },
+          { id: 'c2', url: 'https://www.youtube.com/@example2', title: 'Второй канал', avatar_url: null, sort: 1, subscribers: '28', views: 11300, joined: '26 янв. 2023', description: null }],
+        videos: [['Рейд на рассвете', 'c1', 'long', 5], ['Как мы держали крышу', 'c1', 'long', 140], ['Первый день вайпа', 'c1', 'live', 230], ['Крыша за 30 секунд', 'c1', 'short', 9], ['Дверь не закрыл', 'c1', 'short', 30], ['Печь у двери', 'c1', 'short', 200], ['Ферма за один вечер', 'c2', 'long', 400], ['Лук против калаша', 'c2', 'short', 20]]
+          .map(([title, channel_id, kind, h], n) => ({ id: `demo${n}`, channel_id, kind, title, views: 40 + n * 317, published_at: back(h), added_at: back(h) })),
       },
     });
     this.recompute();

@@ -53,11 +53,12 @@ export function useRoute() {
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const chat = (h) => /^#\/(chat\/|discord\/chat|discord$)/.test(h);
+    const tube = (h) => /^#\/youtube/.test(h);
     let last = location.hash;
     const on = () => {
       const go = () => { setRoute(read()); scrollTo(0, 0); };
       // Внутри чата меняется только лента, вся страница стоит на месте
-      if (chat(last) && chat(location.hash)) go(); else smooth(go, 'page');
+      if ((chat(last) && chat(location.hash)) || (tube(last) && tube(location.hash))) go(); else smooth(go, 'page');
       last = location.hash;
     };
     addEventListener('hashchange', on);

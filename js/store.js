@@ -27,11 +27,32 @@ function explain(error) {
   return new AppError(`Не получилось: ${msg || 'неизвестная ошибка'}`);
 }
 
+// Что уже открывали на YouTube. При первом заходе новым считаем вышедшее за три дня
+function tubeMarks() {
+  const old = recall('spqr-tube');
+  if (old?.base) return old;
+  const fresh = { base: new Date(Date.now() - 3 * 864e5).toISOString() };
+  keep('spqr-tube', fresh);
+  return fresh;
+}
+
 export class Base {
-  state = { phase: 'loading', me: null, steamKey: true, discordBot: true, bmToken: true, pub: null, ...EMPTY };
+  state = { phase: 'loading', me: null, steamKey: true, discordBot: true, bmToken: true, pub: null, seen: tubeMarks(), ...EMPTY };
   listeners = new Set();
   rooms = new Map();
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  markSeen(keys) {
+    const now = new Date().toISOString();
+    this.keepSeen(Object.fromEntries(keys.map((k) => [k, now])));
+    this.pushSeen?.();
+  }
+  keepSeen(marks) {
+    const seen = { ...this.state.seen };
+    for (const [k, v] of Object.entries(marks || {})) if (!seen[k] || seen[k] < v) seen[k] = v;
+    if (JSON.stringify(seen) === JSON.stringify(this.state.seen)) return;
+    keep('spqr-tube', seen);
+    this.set({ seen });
+  }
   set(patch) { this.state = { ...this.state, ...patch }; this.listeners.forEach((f) => f()); }
 }
 
@@ -45,6 +66,7 @@ export class LiveStore extends Base {
   async loadPublic() {
     try {
       const pub = await this.run(this.db.rpc('home_page'));
+      this.pubAt = Date.now();
       this.merge({ pub });
       keep('spqr-pub', pub);
     } catch (e) { this.set({ pub: this.state.pub || { error: e.message } }); }
@@ -87,12 +109,24 @@ export class LiveStore extends Base {
       if (event === 'SIGNED_OUT') setTimeout(() => this.leave());
       else if (session && session.user.id !== this.uid) { this.uid = session.user.id; setTimeout(() => this.enter()); }
     });
+    setInterval(() => { if (!document.hidden) this.loadPublic(); }, 600_000);
     const { data } = await this.db.auth.getSession();
     if (!data.session) this.showSignIn();
     // Изменения приходят сами, поэтому полную сверку делаем только после долгого отсутствия
     document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - (this.pubAt || 0) > 600_000) this.loadPublic();
       if (!document.hidden && this.uid && Date.now() - (this.entered || 0) > 120_000) this.enter(true);
     });
+  }
+
+  // Вошедшему человеку отметки храним в базе: открыл на телефоне, погасло и на компьютере
+  pushSeen(wait = 800) {
+    if (!this.uid) return;
+    clearTimeout(this.timers.seen);
+    this.timers.seen = setTimeout(async () => {
+      const { base, ...p } = this.state.seen;
+      try { this.keepSeen(await this.run(this.db.rpc('seen_videos', { p }))); } catch { /* останется в этом браузере */ }
+    }, wait);
   }
 
   async showSignIn() {
@@ -124,6 +158,7 @@ export class LiveStore extends Base {
     try {
       const { me, my_chats, links, ...tables } = await this.run(this.db.rpc('bootstrap'));
       this.entered = Date.now();
+      this.pushSeen(0);
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
         forget();

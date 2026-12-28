@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { Linkify, Wordmark } from './ui.js';
-import { Video, ChannelHead } from './youtube.js';
+import { Video, ChannelHead, Dot, tubeNews, forHome } from './youtube.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
 
@@ -26,7 +26,7 @@ export function Home({ st }) {
     <header class="hero">
       <picture class="hero-art"><source media="(max-width: 820px)" srcset="img/testudo-m.webp" /><img src="img/testudo.webp" alt="" width="2400" height="1060" fetchpriority="high" /></picture>
       <div class="home-top"><${Wordmark} />
-        <nav aria-label="Вход">${channels.length > 0 && html`<a class="home-tube" href="#/youtube">YouTube</a>`}${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
+        <nav aria-label="Вход">${channels.length > 0 && html`<a class="home-tube" href="#/youtube">YouTube<${Dot} n=${tubeNews(st)} /></a>`}${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
           <a class="btn" href="#/players">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>
       <div class="hero-in">
         <div class="hero-text"><h1>SPQR</h1>
@@ -53,7 +53,7 @@ export function Home({ st }) {
           <div><h3>${n.title}</h3><${Text}>${n.body}</${Text}></div></article>`)}</section>`}
       ${channels.length > 0 && html`<section class="tube"><h2>Наш YouTube</h2>
         ${channels.map((c) => {
-          const videos = (pub.videos || []).filter((v) => v.channel_id === c.id).slice(0, 3);
+          const videos = forHome(pub.videos || [], c);
           return html`<div class="channel" key=${c.id}>
             <${ChannelHead} c=${c} />
             ${videos.length > 0 && html`<ul>${videos.map((v) => html`<${Video} key=${v.id} v=${v} />`)}</ul>`}

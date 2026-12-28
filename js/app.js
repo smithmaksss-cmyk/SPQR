@@ -12,7 +12,7 @@ import { ChroniclePage } from './chronicle.js';
 import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage, isWaiting } from './settings.js';
-import { YoutubePage } from './youtube.js';
+import { YoutubePage, tubeNews } from './youtube.js';
 
 function Gate({ children }) {
   return html`<main class="gate"><div class="gate-panel panel"><${Wordmark} />${children}</div></main>`;
@@ -58,13 +58,14 @@ function More({ items, tab }) {
 }
 
 // Телефон: четыре раздела под пальцем, остальное в «Ещё»
-function Dock({ tabs, tab, badge }) {
+function Dock({ tabs, tab, badges }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [tab]);
   const few = tabs.length < 4;
   const main = few ? [...tabs, ['me', 'Профиль']] : tabs.slice(0, 4), rest = few ? [] : [...tabs.slice(4), ['me', 'Мой профиль']];
+  const badge = rest.reduce((n, [k]) => n + (badges[k] || 0), 0);
   const inRest = rest.some(([k]) => k === tab);
-  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${k === 'settings' && badge > 0 && html`<span class="badge">${badge}</span>`}</a>`;
+  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
   return html`<div class="dock-wrap">
     ${open && html`<button class="dock-shade" aria-label="Закрыть меню" onClick=${() => setOpen(false)}></button>
       <nav class="dock-more" aria-label="Остальные разделы">${rest.map((t) => link(t))}
@@ -105,7 +106,7 @@ function App() {
   if (!route[0]) body = html`${demoBar}<${Home} st=${st} />`;
   else if (route[0] === 'apply') body = html`${demoBar}<${ApplyPage} st=${st} />`;
   // Каналы клана открыты всем, вход для них не нужен
-  else if (route[0] === 'youtube' && st.phase !== 'ready' && !st.tier) body = html`${demoBar}<header class="top"><div class="top-in"><${Wordmark} /><div class="me me-right"><a class="btn" href="#/players">Вход для своих</a></div></div></header><main class="page"><${YoutubePage} st=${st} /></main>`;
+  else if (route[0] === 'youtube' && st.phase !== 'ready' && !st.tier) body = html`${demoBar}<header class="top"><div class="top-in"><${Wordmark} /><div class="me me-right"><a class="btn" href="#/players">Вход для своих</a></div></div></header><main class="page"><${YoutubePage} st=${st} sub=${route[1]} third=${route[2]} /></main>`;
   else if (st.phase === 'loading') body = html`<${Gate}><p>Загрузка…</p></${Gate}>`;
   else if (st.phase === 'signin') body = html`<${SignIn} st=${st} />`;
   else if (st.phase === 'pending' && !st.tier) body = html`<${Pending} st=${st} />`;
@@ -126,6 +127,7 @@ function App() {
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
+    const badges = { settings: waiting, youtube: tab === 'youtube' ? 0 : tubeNews(st) };
     const page = {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
@@ -135,11 +137,11 @@ function App() {
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${k === 'settings' && waiting > 0 && html`<span class="badge" title="Ждут ответа">${waiting}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} />`}</nav>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${k === 'settings' ? 'Ждут ответа' : 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
-      <${Dock} tabs=${tabs} tab=${tab} badge=${waiting} />
+      <${Dock} tabs=${tabs} tab=${tab} badges=${badges} />
       ${demoBar}
       <main class="page"><${Page} key=${tab} ...${page} id=${tab.startsWith('chat/') ? tab.slice(5) : route[1]} waiting=${tab === 'me' && st.phase === 'pending'} /></main>
       ${card && (card.member
