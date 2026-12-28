@@ -1,5 +1,5 @@
 // Штаб: поиск серверов Rust, сведения о сервере и карте, публикация указа в Discord.
-// Серверы ищем в Steam, размер карты и seed даёт GameMonitoring, картинку карты RustMaps.
+// Серверы ищем в Steam. Каждый сервер Rust сам объявляет файл своей карты, этот ответ показывает lagnetic.net. Картинку даёт RustMaps.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RUST = 252490;
@@ -78,19 +78,6 @@ async function live(addr: string) {
   const [ip] = addr.split(":");
   return (await remember(`a${ip}`, 60_000, () => steamList(`\\gameaddr\\${ip}`, 50))).map(shape).find((s) => s.addr === addr) ?? null;
 }
-const world = (addr: string) => remember(`w${addr}`, 600_000, async () => {
-  const get = async (path: string) => {
-    const res = await fetch(`https://api.gamemonitoring.net/servers${path}`, { signal: AbortSignal.timeout(7_000), headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(`monitoring ${res.status}`);
-    return (await res.json())?.response;
-  };
-  const hit = (await get(`?connect=${addr}&limit=1`))?.items?.[0];
-  if (!hit || hit.game !== RUST) return null;
-  const s = await get(`/${hit.id}`);
-  const size = Number(s?.world_size), seed = Number(s?.world_seed);
-  return size >= 1000 && size <= 8000 && seed >= 0 ? { size, seed } : null;
-});
-
 /* ---------- Карта ---------- */
 const mapId = (t: string) => t.match(/^(?:https?:\/\/)?(?:www\.)?rustmaps\.com\/map\/([0-9a-f]{32}|\d{4}_\d{1,10})(?:[/?#].*)?$/i)?.[1]?.toLowerCase() ?? null;
 const card = (id: string) => remember(`m${id}`, 900_000, async () => {
@@ -112,6 +99,51 @@ const card = (id: string) => remember(`m${id}`, 900_000, async () => {
   }
   return { url, image, size: t ? Number(t[1]) : null, seed: t ? Number(t[2]) : null };
 });
+
+const page = async (url: string) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0 (compatible; SPQR clan site)" } });
+  if (!res.ok) throw new Error(`page ${res.status}`);
+  return (await res.text()).replaceAll("\\", "");
+};
+type Card = { url: string | null; image: string | null; size: number | null; seed: number | null };
+// Карта, которая стоит на сервере на самом деле. born: чей это вайп, чтобы не показать прошлую карту
+const real = (addr: string) => remember(`w${addr}`, 240_000, async (): Promise<{ map: Card; born: number } | null> => {
+  const t = await page(`https://lagnetic.net/en/rust/servers/addr/${addr}`), rule = (k: string) => t.match(new RegExp(`"${k}":"([^"]*)"`))?.[1] ?? "";
+  const born = Number(t.match(/"last_wipe":(\d{9,11})/)?.[1] ?? 0), level = rule("level_url"), size = Number(rule("world.size")) || null;
+  const id = level.match(/^https:\/\/maps\.rustmaps\.com\/\d{1,6}\/([0-9a-f]{32})\//)?.[1];
+  const image = rule("map_image_url").match(/^https:\/\/files\.facepunch\.com\/rust\/map-images\/[0-9a-f]{64}\/[\w.-]{1,250}\.(?:jpg|png)$/)?.[0] ?? null;
+  // Seed верен, только когда карту создал сам сервер. У готового файла карты там случайное число
+  const made = !level || /^https:\/\/files\.facepunch\.com\/rust\/maps\/[0-9a-f]{64}\/proceduralmap\./.test(level);
+  const code = id ?? (made && /^\d{4}$/.test(String(size)) && /^\d{1,10}$/.test(rule("world.seed")) ? `${size}_${rule("world.seed")}` : null);
+  const found: Card | null = code ? await card(code).catch(() => null) : null;
+  if (found?.size || (found && id)) return { map: { ...found!, image: found!.image ?? image, size: found!.size ?? size }, born };
+  if (id) return { map: { url: `https://rustmaps.com/map/${id}`, image, size, seed: null }, born };
+  return image ? { map: { url: null, image, size, seed: null }, born } : null;
+});
+// Rustoria выбирает карту следующего вайпа голосованием, поэтому её видно заранее
+const vote = (name: string) => remember(`v${name}`, 240_000, async () => {
+  const id = [...(await page("https://rustoria.co/servers")).matchAll(/"id":"([a-z0-9_]{1,60})","ip":"[^"]*","port":\d+,"status":\w+,"name":"([^"]*)"/g)].find((m) => m[2] === name)?.[1];
+  if (!id) return null;
+  const url = `https://rustoria.co/maps/${id}`, t = await page(url), at = t.indexOf('"votingOpen":');
+  if (at < 0) return null;
+  const part = t.slice(at), date = (k: string) => part.match(new RegExp(`"${k}":"(\\d{4}-[0-9T:.-]+Z)"`))?.[1] ?? null;
+  const maps = [...part.matchAll(/"rustMapsUrl":"https:\/\/rustmaps\.com\/map\/([0-9a-f]{32})","rustMapsLevelUrl":"[^"]*","votes":(\d+)/g)].map((m) => ({ id: m[1], votes: Number(m[2]) })).sort((a, b) => b.votes - a.votes);
+  return { url, open: part.startsWith('"votingOpen":true'), starts: date("starts"), ends: date("ends"), maps };
+});
+async function look(addr: string) {
+  const [server, now] = await Promise.all([live(addr).catch(() => null), real(addr).catch(() => null)]);
+  const wiped = server?.wiped ? Date.parse(server.wiped) : 0;
+  const map = now && (!wiped || Math.abs(wiped / 1000 - now.born) < 3600) ? now.map : null;
+  let next: Record<string, unknown> | null = null;
+  const v = server && wiped && server.name.startsWith("Rustoria.co - ") ? await vote(server.name).catch(() => null) : null;
+  if (v) {
+    // Итог, подведённый до последнего вайпа, это уже нынешняя карта
+    const top = v.maps[0]?.votes && (v.open || Date.parse(v.ends ?? "") > wiped) ? v.maps[0] : null;
+    const shown = top ? await card(top.id).catch(() => null) : null;
+    if (shown || (!v.open && Date.parse(v.starts ?? "") > Date.now())) next = { url: v.url, open: v.open, starts: v.starts, ends: v.ends, map: shown, votes: top?.votes ?? 0, total: v.maps.reduce((a, m) => a + m.votes, 0) };
+  }
+  return { server, map, next };
+}
 
 /* ---------- Discord ---------- */
 const token = () => Deno.env.get("DISCORD_BOT_TOKEN")?.trim() ?? "";
@@ -161,7 +193,7 @@ function letter(o: any, ping: string[], embed: boolean) {
     o.goal && { name: "Цель на вайп", value: o.goal },
     // Пароль открывается по клику, поэтому не попадёт на стрим или скриншот
     o.pass_discord && o.passes.length && { name: "Пароли", value: o.passes.map((x: any) => `${x.name ? `${plain(x.name)}: ` : ""}||\`${plain(x.code)}\`||`).join("\n") },
-    o.map && { name: "Карта", value: `${o.map.size ? `Размер ${o.map.size}, seed ${o.map.seed}\n` : ""}${o.map.url}` },
+    o.map && { name: "Карта", value: `${[[o.map.size && `Размер ${o.map.size}`, o.map.seed != null && `seed ${o.map.seed}`].filter(Boolean).join(", "), o.map.url].filter(Boolean).join("\n") || "На картинке"}` },
   ].filter(Boolean) as { name: string; value: string }[];
   const mentions = { parse: [] as string[], roles: ping };
   if (embed) {
@@ -204,6 +236,16 @@ async function post(fresh: string | null) {
   return error ? reply({ error }, 502) : reply({ ok: true });
 }
 
+// Сервер вайпнулся: ставим его карту в указ и правим уже отправленное сообщение. Новых сообщений и тегов отсюда не бывает
+async function tick() {
+  const due = await sql("order_map_due");
+  if (!due) return reply({ ok: true });
+  const { server, map } = await look(due.addr);
+  if (!map || !server?.wiped || Date.parse(server.wiped) < Date.parse(due.after)) return reply({ wait: true });
+  await sql("order_map_set", { p_id: due.id, p_map: map });
+  return await post(null);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Нужен POST" }, 405);
@@ -217,9 +259,9 @@ Deno.serve(async (req) => {
     const addr = /^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/.test(String(body?.addr)) ? String(body.addr) : null;
     if (body?.action === "look" && addr) {
       if (!probe && await sql("hq_member", { p_user: auth.user.id }) !== true) return reply({ error: "Нет доступа" }, 403);
-      const [server, map] = await Promise.all([live(addr).catch(() => null), world(addr).catch(() => null)]);
-      return reply({ server, map });
+      return reply(await look(addr));
     }
+    if (body?.action === "tick" && probe) return await tick();
     if (!probe && await sql("hq_can", { p_user: auth.user.id }) !== true) return reply({ error: "Нет доступа" }, 403);
     if (body?.action === "search") return reply({ list: await search(String(body.q ?? "").slice(0, 80)) });
     if (body?.action === "map") {

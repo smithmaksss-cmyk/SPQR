@@ -233,7 +233,7 @@ export class DemoStore extends Base {
   async hqDo(b) {
     const list = [['Rustoria.co - EU East Long', '203.0.113.10:28010', 289, 325, 13], ['Rustoria.co - EU Mondays', '203.0.113.11:28012', 722, 750, 0], ['Rustoria.co - EU Medium', '203.0.113.12:28010', 55, 200, 0], ['[EU] Пример Вайп Четверг x2', '203.0.113.7:28015', 148, 200, 0]].map(([name, addr, players, max, queue]) => ({ name, addr, players, max, queue, team: 12, wiped: new Date(Date.now() - 2.2e9).toISOString() }));
     if (b.action === 'search') return { list: list.filter((s) => b.q.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.addr}`.toLowerCase().includes(w))) };
-    if (b.action === 'look') return { server: list.find((s) => s.addr === b.addr) || null, map: { size: 4250, seed: 1234 } };
+    if (b.action === 'look') return { server: list.find((s) => s.addr === b.addr) || null, map: { url: 'https://rustmaps.com/map/4250_1234', image: null, size: 4250, seed: 1234 }, next: /^203\.0\.113\.10:/.test(b.addr) ? { url: 'https://rustoria.co/maps', open: true, starts: null, ends: new Date(Date.now() + 2e8).toISOString(), map: { url: 'https://rustmaps.com/map/4500_777', image: null, size: 4500, seed: 777 }, votes: 31, total: 52 } : /^203\.0\.113\.12:/.test(b.addr) ? { url: 'https://rustoria.co/maps', open: false, starts: new Date(Date.now() + 4e8).toISOString(), ends: null, map: null, votes: 0, total: 0 } : null };
     if (b.action === 'map') { if (!/rustmaps\.com\/map\/\S+/.test(b.url)) throw new AppError('Нужна ссылка вида rustmaps.com/map/…'); return { map: { url: 'https://rustmaps.com/map/4250_1234', image: null, size: 4250, seed: 1234 } }; }
     return { send: true, embed: true, ping: true };
   }

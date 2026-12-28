@@ -7,7 +7,19 @@ const SEEN = 'spqr-hq';
 const seen = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
 // Точка в меню: появился указ, которого ты ещё не открывал
 export const hqNews = (st) => (st.hq?.now && st.hq.now.id !== seen() ? 1 : 0);
-const mapName = (m) => (m.size ? `Размер ${m.size}, seed ${m.seed}` : 'Карта на RustMaps');
+const mapName = (m) => [m.size && `Размер ${m.size}`, m.seed != null && `seed ${m.seed}`].filter(Boolean).join(', ') || 'Карта сервера';
+const ADDR = /^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$/;
+// Кодовый замок в Rust принимает 4 цифры. Простые коды вроде 1111, 1234 и годов подбирают первыми
+function newCode(taken) {
+  const box = new Uint32Array(1);
+  for (;;) {
+    crypto.getRandomValues(box);
+    if (box[0] >= 4294960000) continue;
+    const c = String(box[0] % 10000).padStart(4, '0'), step = [1, 2, 3].map((i) => c[i] - c[i - 1]);
+    if (/^(19|20)/.test(c) || c.slice(0, 2) === c.slice(2) || (step[0] === step[1] && step[1] === step[2]) || new Set(c).size < 3 || taken.includes(c)) continue;
+    return c;
+  }
+}
 const zone = () => new Date().getTimezoneOffset() !== -180;
 const pad = (n) => String(n).padStart(2, '0');
 const toInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -36,7 +48,8 @@ export function HqPage({ st, sub }) {
 function useLook(addr) {
   const [d, setD] = useState(null);
   useEffect(() => {
-    if (!addr) { setD(null); return undefined; }
+    setD(null);
+    if (!addr) return undefined;
     let on = true;
     const load = () => store.hqDo({ action: 'look', addr }).then((x) => on && setD(x), () => on && setD((y) => y || {}));
     load();
@@ -68,7 +81,9 @@ function Order({ o, can }) {
       ${o.body && html`<section class="panel"><h2>Игрокам</h2><p class="hq-body"><${Linkify} text=${o.body} /></p></section>`}
       ${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый указ, исчезнут.</p></section>`}
     </div>
-    <aside class="hq-side">${o.map ? html`<${MapCard} m=${o.map} />` : html`<div class="panel hq-nomap"><h2>Карта</h2><p class="muted">Ссылку на карту ещё не добавили.</p>${can && html`<a class="btn" href="#/hq/edit">Добавить карту</a>`}</div>`}
+    <aside class="hq-side">${o.map ? html`<${MapCard} m=${o.map} />` : o.server_addr && !d ? html`<div class="panel hq-nomap"><h2>Карта</h2><p class="muted">Ищу карту сервера…</p></div>`
+      : d?.map || d?.next ? html`${d.next && html`<${Next} n=${d.next} />`}${d.map && html`<h3>Сейчас на сервере</h3><${MapCard} m=${d.map} />`}<p class="muted">Когда сервер вайпнется, его новая карта появится в указе сама.</p>`
+      : html`<div class="panel hq-nomap"><h2>Карта</h2><p class="muted">${o.server_addr ? 'Карту сервера пока не видно. Когда он вайпнется, сайт поищет её сам.' : 'Ссылку на карту ещё не добавили.'}</p>${can && html`<a class="btn" href="#/hq/edit">Добавить карту</a>`}</div>`}
       <p class="muted">Указ подписал ${o.by_name}, ${fmtFull(o.created_at)}.${o.edited_at ? ` Поправил ${o.edited_by}, ${ago(o.edited_at)}.` : ''}</p>
       ${can && html`<div class="hq-tools"><a class="btn" href="#/hq/edit">Изменить</a><button class="btn btn-quiet" onClick=${() => setClose(true)}>Снять указ</button></div>`}</aside>
     ${close && html`<${Dialog} title="Снять указ?" onClose=${() => setClose(false)}><p>Указ уйдёт в прошлые, пароли исчезнут с сайта и из сообщения в Discord.</p>
@@ -81,12 +96,21 @@ function Code({ x }) {
 }
 function MapCard({ m }) {
   const [broken, setBroken] = useState(false);
-  return html`<a class="panel hq-map" href=${m.url} target="_blank" rel="noopener noreferrer">${m.image && !broken && html`<img src=${m.image} alt="Карта сервера" loading="lazy" onError=${() => setBroken(true)} />`}<span><b>${mapName(m)}</b><small>Открыть на RustMaps</small></span></a>`;
+  const inside = html`${m.image && !broken && html`<img src=${m.image} alt="Карта сервера" loading="lazy" onError=${() => setBroken(true)} />`}<span><b>${mapName(m)}</b><small>${m.url ? 'Открыть на RustMaps' : 'Открыть картинку'}</small></span>`;
+  return html`<a class="panel hq-map" href=${m.url || m.image} target="_blank" rel="noopener noreferrer">${inside}</a>`;
+}
+// Карта следующего вайпа: Rustoria выбирает её голосованием игроков
+function Next({ n, onTake }) {
+  const when = (t) => fmtMsk(new Date(t));
+  if (!n.map) return html`<p class="hq-vote">Карту следующего вайпа выберут игроки. <a href=${n.url} target="_blank" rel="noopener noreferrer">Голосование на Rustoria</a> откроется ${when(n.starts)}.</p>`;
+  return html`<div class="hq-guess"><${MapCard} m=${n.map} /><div><h3>${n.open ? 'Лидирует в голосовании за следующий вайп' : 'Победила в голосовании за следующий вайп'}</h3>
+    <p class="muted">${n.votes} из ${n.total} ${plural(n.total, 'голоса', 'голосов', 'голосов')}.${n.open && n.ends ? ` Голосование идёт до ${when(n.ends)}, лидер ещё может смениться.` : ''} <a href=${n.url} target="_blank" rel="noopener noreferrer">Открыть голосование</a></p>
+    ${onTake && html`<button type="button" class="btn" onClick=${() => onTake(n.map)}>Взять эту карту</button>`}</div></div>`;
 }
 function Old({ list }) {
   if (!list.length) return html`<p class="muted">Прошлых указов ещё нет.</p>`;
   return html`<ul class="cards">${list.map((o) => html`<li class="panel hq-old" key=${o.id}><header><h2>${o.server_name}</h2><span class="muted">${fmtFull(o.created_at)}, ${o.by_name}</span></header>
-    ${o.goal && html`<p><strong>Цель:</strong> ${o.goal}</p>`}${o.body && html`<p class="hq-body">${o.body}</p>`}${o.map && html`<p><a href=${o.map.url} target="_blank" rel="noopener noreferrer">${mapName(o.map)}</a></p>`}</li>`)}</ul>`;
+    ${o.goal && html`<p><strong>Цель:</strong> ${o.goal}</p>`}${o.body && html`<p class="hq-body">${o.body}</p>`}${o.map && html`<p><a href=${o.map.url || o.map.image} target="_blank" rel="noopener noreferrer">${mapName(o.map)}</a></p>`}</li>`)}</ul>`;
 }
 
 /* ---------- Форма ---------- */
@@ -101,6 +125,7 @@ function Form({ h, order }) {
   const [toDiscord, setToDiscord] = useState(true);
   const [rights, setRights] = useState(null);
   const [asking, setAsking] = useState(false);
+  const d = useLook(ADDR.test(server?.addr || '') ? server.addr : null);
   useEffect(() => { store.hqDo({ action: 'rights' }).then(setRights, () => {}); }, []);
   const put = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const code = (key, k, v) => setCodes((l) => l.map((x) => (x.key === key ? { ...x, [k]: v } : x)));
@@ -118,16 +143,18 @@ function Form({ h, order }) {
   };
   const submit = (e) => { e.preventDefault(); if (link.trim() && !map) return toast('Нажми «Загрузить карту» или убери ссылку', { error: true }); if (fresh && toDiscord) setAsking(true); else save(); };
   return html`<form class="hq-form" onSubmit=${submit}>
-    <section class="panel"><h2>Сервер</h2><${PickServer} h=${h} value=${server} onPick=${setServer} /></section>
-    <section class="panel"><h2>Карта</h2><${PickMap} addr=${server?.addr} link=${link} setLink=${setLink} map=${map} setMap=${setMap} /></section>
+    <section class="panel"><h2>Сервер</h2><${PickServer} h=${h} d=${d} value=${server} onPick=${setServer} /></section>
+    <section class="panel"><h2>Карта</h2><${PickMap} addr=${ADDR.test(server?.addr || '')} d=${d} link=${link} setLink=${setLink} map=${map} setMap=${setMap} /></section>
     <section class="panel"><h2>Задача</h2>
       <label class="field"><span>Цель на вайп</span><input maxlength="500" placeholder="Держать карьер и закрыть нефтевышки" value=${f.goal} onInput=${put('goal')} /></label>
       <label class="field"><span>Когда начинаем</span><input type="datetime-local" value=${f.at} onInput=${put('at')} />${f.at && zone() && html`<small>${fmtMsk(f.at)}</small>`}</label>
       <label class="field"><span>Игрокам</span><textarea rows="5" maxlength="1500" placeholder="Где собираемся, кто за что отвечает, что взять" value=${f.body} onInput=${put('body')}></textarea></label></section>
     <section class="panel"><h2>Пароли на вайп</h2>
       <ul class="hq-pass">${codes.map((x) => html`<li key=${x.key}><input maxlength="40" aria-label="От чего пароль" placeholder="От чего" value=${x.name} onInput=${(e) => code(x.key, 'name', e.target.value)} /><input maxlength="40" aria-label=${`Пароль: ${x.name || 'без названия'}`} placeholder="Пароль" autocomplete="off" value=${x.code} onInput=${(e) => code(x.key, 'code', e.target.value)} />
+        <button type="button" class="btn" onClick=${() => code(x.key, 'code', newCode(codes.map((y) => y.code)))}>Сгенерировать</button>
         <button type="button" class="icon-btn" aria-label="Убрать пароль" onClick=${() => setCodes(codes.filter((y) => y.key !== x.key))}><${Cross} /></button></li>`)}</ul>
       ${codes.length < 8 && html`<button type="button" class="btn" onClick=${() => setCodes([...codes, { name: '', code: '', key: Math.max(-1, ...codes.map((x) => x.key)) + 1 }])}>Добавить пароль</button>`}
+      <p class="muted">«Сгенерировать» даёт случайный код из 4 цифр для кодового замка. Простые вроде 1234 и 2020 не выпадут.</p>
       <label class="check"><input type="checkbox" checked=${passDiscord} onChange=${(e) => setPassDiscord(e.target.checked)} /><span>Написать пароли и в Discord. Там они откроются по клику</span></label></section>
     <section class="panel hq-end"><h2>Публикация</h2>
       ${fresh ? html`<label class="check"><input type="checkbox" checked=${toDiscord} onChange=${(e) => setToDiscord(e.target.checked)} /><span>Отправить в Discord${h.channel ? `, канал «${h.channel}»` : ''}${h.ping?.length ? `, с тегом: ${h.ping.join(', ')}` : ''}</span></label>`
@@ -146,13 +173,12 @@ function Form({ h, order }) {
 }
 
 const Line = ({ s, onPick }) => html`<li><button type="button" class="hq-line" onClick=${() => onPick({ name: s.name, addr: s.addr })}><span><b>${s.name}</b><small>${[s.addr, s.wiped && `вайп ${ago(s.wiped)}`, s.team && `команда до ${s.team}`].filter(Boolean).join(', ')}</small></span>${s.max > 0 && html`<span class="hq-pop">${s.players}<small>из ${s.max}</small></span>`}</button></li>`;
-function PickServer({ h, value, onPick }) {
+function PickServer({ h, d, value, onPick }) {
   const [mode, setMode] = useState(value && !value.addr ? 'own' : 'find');
   const [open, setOpen] = useState(!value);
   const [q, setQ] = useState('');
   const [list, setList] = useState(null);
   const [bad, setBad] = useState('');
-  const d = useLook(!open && value?.addr ? value.addr : null);
   const n = useRef(0);
   useEffect(() => {
     const t = q.trim(), me = ++n.current;
@@ -174,18 +200,14 @@ function PickServer({ h, value, onPick }) {
           : !list ? html`<p class="muted">Ищу…</p>` : list.length ? html`<ul class="hq-list">${list.map((s) => html`<${Line} key=${s.addr} s=${s} onPick=${take} />`)}</ul>` : html`<p class="muted">Такого сервера в списке Steam нет. Проверь название или впиши свой.</p>`}`}`;
 }
 
-function PickMap({ addr, link, setLink, map, setMap }) {
-  const [guess, setGuess] = useState(null);
-  // Карта по размеру и seed, которые сообщает сервер
-  useEffect(() => {
-    let on = true;
-    setGuess(null);
-    if (/^\d+(\.\d+){3}:\d+$/.test(addr || '')) store.hqDo({ action: 'look', addr }).then(async ({ map: w }) => { if (!w || !on) return; const { map: m } = await store.hqDo({ action: 'map', url: `rustmaps.com/map/${w.size}_${w.seed}` }); if (on) setGuess(m); }).catch(() => {});
-    return () => { on = false; };
-  }, [addr]);
-  const load = () => attempt(async () => { const { map: m } = await store.hqDo({ action: 'map', url: link.trim() }); setMap(m); setLink(m.url); });
+function PickMap({ addr, d, link, setLink, map, setMap }) {
+  const take = (m) => { setMap(m); setLink(m.url || ''); };
+  const load = () => attempt(async () => { const { map: m } = await store.hqDo({ action: 'map', url: link.trim() }); take(m); });
   if (map) return html`<div class="hq-mapped"><${MapCard} m=${map} /><button type="button" class="btn" onClick=${() => { setMap(null); setLink(''); }}>Убрать карту</button></div>`;
-  return html`<div class="hq-link"><label class="field"><span>Ссылка с RustMaps</span><input inputmode="url" placeholder="https://rustmaps.com/map/…" value=${link} onInput=${(e) => setLink(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim()) load(); } }} /></label><${Busy} class="btn" disabled=${!link.trim()} onClick=${load}>Загрузить карту</${Busy}></div>
-    <p class="muted">Карту можно добавить и позже, когда сервер вайпнется.</p>
-    ${guess && html`<div class="hq-guess"><${MapCard} m=${guess} /><div><h3>Похоже, сейчас на сервере эта карта</h3><p class="muted">Нашёл её по размеру и seed сервера. Rustoria и некоторые другие ставят свои карты, а после вайпа карта сменится, поэтому сверь с игрой.</p><button type="button" class="btn" onClick=${() => { setMap(guess); setLink(guess.url); }}>Взять эту карту</button></div></div>`}`;
+  return html`<p class="muted">${addr ? 'Можно ничего не выбирать: когда сервер вайпнется, сайт сам найдёт новую карту и добавит её в указ и в сообщение Discord.' : 'Выбери сервер, и сайт найдёт его карту сам.'}</p>
+    ${addr && !d && html`<p class="muted">Ищу карту сервера…</p>`}
+    ${d?.next && html`<${Next} n=${d.next} onTake=${take} />`}
+    ${d?.map && html`<div class="hq-guess"><${MapCard} m=${d.map} /><div><h3>Сейчас на сервере эта карта</h3><p class="muted">Бери её, если заходите на текущий вайп. После вайпа карта сменится.</p><button type="button" class="btn" onClick=${() => take(d.map)}>Взять эту карту</button></div></div>`}
+    ${addr && d && !d.map && html`<p class="muted">Карту, которая стоит сейчас, найти не вышло.</p>`}
+    <div class="hq-link"><label class="field"><span>Или своя ссылка с RustMaps</span><input inputmode="url" placeholder="https://rustmaps.com/map/…" value=${link} onInput=${(e) => setLink(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); if (link.trim()) load(); } }} /></label><${Busy} class="btn" disabled=${!link.trim()} onClick=${load}>Загрузить карту</${Busy}></div>`;
 }

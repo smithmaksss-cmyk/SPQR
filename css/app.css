@@ -1551,10 +1551,13 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .hq-link .field { flex: 1; margin: 0; }
 .hq-mapped { display: grid; grid-template-columns: 300px auto; gap: 18px; align-items: end; justify-content: start; }
 .hq-guess { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 16px; border-top: 1px solid var(--line); }
+.hq-side .hq-guess { grid-template-columns: minmax(0, 1fr); border-top: 0; padding-top: 0; gap: 12px; }
+.hq-side > h3 { margin: 0 0 -10px; }
+.hq-vote { padding: 14px 18px; background: var(--field); border-left: 4px solid var(--gold); }
 .hq-guess > div { display: grid; gap: 10px; justify-items: start; }
 .hq-pass { display: grid; gap: 8px; }
-.hq-pass li { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; align-items: center; }
+.hq-pass li { display: grid; grid-template-columns: 1fr 1fr auto 44px; gap: 8px; align-items: center; }
 .hq-pass + .btn { justify-self: start; }
 .hq-end .actions { margin-top: 6px; }
 @media (max-width: 1100px) { .hq-order { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .hq-own, .hq-guess, .hq-mapped { grid-template-columns: minmax(0, 1fr); } .hq-codes li { grid-template-columns: 1fr 1fr; } .hq-link { flex-wrap: wrap; } }
+@media (max-width: 760px) { .hq-pass li { grid-template-columns: 1fr 1fr; } .hq-own, .hq-guess, .hq-mapped { grid-template-columns: minmax(0, 1fr); } .hq-codes li { grid-template-columns: 1fr 1fr; } .hq-link { flex-wrap: wrap; } }
