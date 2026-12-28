@@ -930,7 +930,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .tile:hover:not(:disabled) { background: var(--raised); border-color: var(--edge); }
 .tile .ico { width: 76px; height: 76px; }
 .tile small { color: var(--dim); font-size: 13px; }
-.tile-on, .tile[aria-pressed=true] { border-color: var(--gold); background: #26231b; }
+.tile.tile-on, .tile-on:hover:not(:disabled), .tile[aria-pressed=true], .tile[aria-pressed=true]:hover:not(:disabled) { border-color: var(--gold); background: #26231b; }
 .tile-n { position: absolute; top: 7px; right: 7px; min-width: 26px; padding: 0 7px; border-radius: 13px; background: var(--gold); color: #1b1508; font-size: 15px; line-height: 26px; }
 .stepper { display: inline-flex; align-items: center; background: var(--field); border: 1px solid var(--edge); border-radius: 4px; }
 .stepper button { width: 34px; height: 34px; padding: 0; background: none; border: 0; font-size: 19px; line-height: 1; color: var(--dim); }
