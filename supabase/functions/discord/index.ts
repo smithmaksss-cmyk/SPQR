@@ -149,7 +149,29 @@ async function dm(user: string, text: string): Promise<"sent" | "closed" | "erro
   }
 }
 
-const KINDS = ["citizen", "reserve", "out", "ban", "enemy"];
+// Одобренным кандидатам, которые уже на сервере, даём роль рекрута. Один раз: снятую роль бот обратно не вернёт
+async function welcome(guild: string) {
+  const { data: due } = await db.rpc("recruits_due");
+  if (!due?.length) return;
+  const { data: s } = await db.from("settings").select("recruit_role_id").single();
+  const { data: role } = await db.from("discord_roles").select("editable, dangerous").eq("id", s?.recruit_role_id ?? "0").maybeSingle();
+  if (!s || !role?.editable || role.dangerous) return;
+  for (const { application_id, discord_id } of due) {
+    try {
+      await discord(`/guilds/${guild}/members/${discord_id}/roles/${s.recruit_role_id}`, "role", {
+        method: "PUT", headers: { "X-Audit-Log-Reason": encodeURIComponent("Сайт SPQR: заявка одобрена") },
+      });
+      await db.from("applications").update({ recruit_at: new Date().toISOString() }).eq("id", application_id);
+      const fresh = toMember(guild, await discord(`/guilds/${guild}/members/${discord_id}`, "role"));
+      await db.rpc("discord_store_member", { member: fresh });
+      await db.from("member_actions").insert({ kind: "recruit", discord_id, name: fresh.nick, reason: "Заявка одобрена", by_name: "Бот" });
+    } catch (e) {
+      console.error("welcome failed", (e as any)?.message ?? "unknown");
+    }
+  }
+}
+
+const KINDS = ["recruit", "citizen", "reserve", "out", "ban", "enemy"];
 
 // Статус в клане: роли одним запросом, потом бан или сообщение, потом запись в журнал
 async function setStatus(guild: string, body: any, who: { id: string; name: string; isOwner: boolean; discord: string | null }) {
@@ -160,7 +182,7 @@ async function setStatus(guild: string, body: any, who: { id: string; name: stri
   if (member === who.discord) return reply({ error: "Свой статус менять нельзя" }, 403);
 
   const [{ data: s }, { data: roles }, { data: ranks }, { data: target }, { data: known }] = await Promise.all([
-    db.from("settings").select("citizen_role_id, reserve_role_id").single(),
+    db.from("settings").select("citizen_role_id, reserve_role_id, recruit_role_id").single(),
     db.from("discord_roles").select("id, name, dangerous, editable"),
     db.from("ranks").select("discord_role_id, access"),
     db.from("profiles").select("access").eq("discord_id", member),
@@ -181,12 +203,11 @@ async function setStatus(guild: string, body: any, who: { id: string; name: stri
     });
     await db.from("discord_members").delete().eq("id", member);
   } else {
-    const add = kind === "citizen" ? s.citizen_role_id : kind === "reserve" ? s.reserve_role_id : null;
+    const add = kind === "citizen" ? s.citizen_role_id : kind === "reserve" ? s.reserve_role_id : kind === "recruit" ? s.recruit_role_id : null;
     if (kind !== "out" && !add) return reply({ error: "Не выбрана роль для этого статуса. Она задаётся в настройках, раздел «Статусы»" }, 409);
     if (add && !info.get(add)?.editable) return reply({ error: `Бот не может выдать роль «${info.get(add)?.name ?? ""}». Подними роль бота выше неё` }, 409);
-    // Гражданин теряет резерв. Резервист и исключённый теряют все роли, открывающие базу клана
-    const off = new Set<string>(kind === "citizen" ? [s.reserve_role_id]
-      : [s.citizen_role_id, ...ranks.map((r) => r.discord_role_id), ...(kind === "out" ? [s.reserve_role_id] : [])].filter((r) => r && r !== add));
+    // Гражданин теряет резерв и роль рекрута. Рекрут, резервист и исключённый теряют все роли, открывающие базу клана
+    const off = new Set<string>([...(kind === "citizen" ? [] : [s.citizen_role_id, ...ranks.map((r) => r.discord_role_id)]), s.reserve_role_id, s.recruit_role_id].filter((r) => r && r !== add));
     const now = await discord(`/guilds/${guild}/members/${member}`, "role");
     const drop = now.roles.filter((r: string) => off.has(r) && info.get(r)?.editable);
     left = now.roles.filter((r: string) => off.has(r) && !info.get(r)?.editable).map((r: string) => info.get(r)?.name ?? r);
@@ -201,7 +222,7 @@ async function setStatus(guild: string, body: any, who: { id: string; name: stri
     const { error } = await db.rpc("discord_store_member", { member: toMember(guild, fresh) });
     if (error) throw error;
   }
-  const { error } = await db.rpc("status_applied", { p_discord: member, p_in_clan: kind === "citizen" || kind === "reserve" });
+  const { error } = await db.rpc("status_applied", { p_discord: member, p_in_clan: ["recruit", "citizen", "reserve"].includes(kind) });
   if (error) throw error;
   const delivery = text && kind !== "ban" && kind !== "enemy" ? await dm(member, text) : null;
   await db.from("member_actions").insert({ kind, discord_id: member, name, reason, delivery, by_name: who.name });
@@ -297,6 +318,7 @@ Deno.serve(async (req) => {
     if (!free) return reply({ skipped: true });
     try {
       await sync(guild);
+      await welcome(guild);
       return reply({ ok: true });
     } catch (e) {
       const known = e instanceof DiscordError;

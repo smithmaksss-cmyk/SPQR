@@ -6,6 +6,10 @@ import { usePictures, PickButton, Picked, Lightbox } from './pictures.js';
 import { BOT_INVITE } from './status.js';
 
 const INTENT = html`Discord отдаёт боту сообщения без текста. Открой <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">настройки приложения Discord</a>, раздел Bot, и включи Message Content Intent.`;
+const ChannelRights = ({ can, channel }) => html`<div class="notice"><p>Писать сюда с сайта пока нельзя: у бота есть право на вебхуки, но в настройках этого канала оно закрыто. В Discord:</p>
+  <ol><li>Наведи на канал «${channel || can.channel}», нажми шестерёнку, открой «Права доступа» и расширенные права.</li>
+    <li>Нажми плюс у списка «Роли/Участники» и добавь бота ${can?.bot ? html`<strong>${can.bot}</strong>` : 'сайта'}.</li>
+    <li>У пунктов «Просматривать канал» и «Управлять вебхуками» поставь зелёную галочку и сохрани.</li></ol></div>`;
 const HookRights = () => html`<p class="notice">Чтобы писать в Discord с сайта, боту нужно право «Управлять вебхуками». <a href=${BOT_INVITE} target="_blank" rel="noopener noreferrer">Добавь бота заново</a> на тот же сервер, нужные права уже отмечены в ссылке.</p>`;
 
 /* ---------- Мелочи ---------- */
@@ -110,7 +114,7 @@ function Message({ m, joined, room, active, onTap }) {
     ${m.reply && html`<p class="dc-ref">${m.reply.id ? html`<button type="button" onClick=${() => onJump(m.reply.id)}><strong style=${{ color: colorOf(m.reply.who) }}>${(m.reply.who && person(m.reply.who)?.name) || m.reply.name || 'участник'}</strong> ${flat(m.reply.text, ctx) || 'Вложение'}</button>` : html`<span>Исходное сообщение удалено</span>`}</p>`}
     ${joined ? html`<time class="dc-gutter" datetime=${m.at}>${hm(m.at)}</time>` : html`<button type="button" class="dc-face" tabindex="-1" aria-hidden="true" disabled=${!profile} onClick=${profile}><${Avatar} src=${m.author.avatar} name=${name} key=${m.author.avatar} /></button>`}
     <div class="dc-body">
-      ${!joined && html`<p class="dc-head"><button type="button" class="dc-name" disabled=${!profile} style=${{ color: colorOf(m.author.id) }} onClick=${profile}>${name}</button>${m.author.bot && html`<span class="dc-bot">Бот</span>`}<time datetime=${m.at}>${when(m.at)}</time></p>`}
+      ${!joined && html`<p class="dc-head"><button type="button" class="dc-name" disabled=${!profile} style=${{ color: colorOf(m.author.id, m.author.color) }} onClick=${profile}>${name}</button>${m.author.bot && html`<span class="dc-bot">Бот</span>`}<time datetime=${m.at}>${when(m.at)}</time></p>`}
       ${m.forward && html`<div class="dc-forward"><small class="muted">Переслано</small><${Content} m=${{ ...m, ...m.forward, stickers: [], poll: null }} ctx=${ctx} /></div>`}
       <${Content} m=${m} ctx=${ctx} />
       ${m.edited && html`<small class="muted">изменено</small>`}
@@ -156,7 +160,7 @@ function Composer({ chat, can, emojis, people, reply, clearReply, onSend, isAdmi
   useLayoutEffect(grow, [text]);
   useEffect(() => { if (reply) area.current?.focus(); }, [reply]);
   if (can.state !== 'ok') return html`<div class="dc-closed">${can.state === 'closed' ? 'В Discord у тебя нет права писать в этот канал.' : can.state === 'timeout' ? 'В Discord тебе временно запретили писать.'
-    : isAdmin ? html`<${HookRights} />` : 'Писать отсюда пока нельзя: ждём, пока админ даст боту право.'}</div>`;
+    : isAdmin ? (can.state === 'channel' ? html`<${ChannelRights} can=${can} />` : html`<${HookRights} />`) : 'Писать отсюда пока нельзя: ждём, пока админ даст боту право.'}</div>`;
 
   const suggest = (value, at) => {
     const m = value.slice(0, at).match(/(?:^|\s)@([^\s@]{0,30})$/);
@@ -206,8 +210,14 @@ function Composer({ chat, can, emojis, people, reply, clearReply, onSend, isAdmi
 }
 
 /* ---------- Канал ---------- */
+// Заготовка той же формы, что и лента: сообщения проявляются на её месте, ничего не прыгает
+const BONES = [[90, 62], [120, 38, 74], [70, 50], [105, 80, 44], [84, 30], [130, 66, 52], [76, 58]];
+const Skeleton = () => html`<div class="dc-bones" role="status" aria-label="Загружаю сообщения"><div>${BONES.map(([name, ...rows], i) => html`<div class="dc-bone" key=${i}><i></i><div><b style=${{ width: `${name}px` }}></b>${rows.map((w) => html`<b key=${w} style=${{ width: `${w}%` }}></b>`)}</div></div>`)}</div><span class="dc-bone-input"></span></div>`;
+
 function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
-  const [d, setD] = useState(null);
+  // Чат, который уже открывали или подготовили заранее, показываем сразу и тихо обновляем
+  const saved = useMemo(() => store.rooms.get(chat.id), []);
+  const [d, setD] = useState(saved?.d || null);
   const [error, setError] = useState('');
   const [reply, setReply] = useState(null);
   const [pending, setPending] = useState([]);
@@ -215,7 +225,7 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
   const [below, setBelow] = useState(false);
   const [news, setNews] = useState(false);
   const box = useRef(), stick = useRef(true), hold = useRef(null), loadingOld = useRef(false);
-  const mind = useRef({ tag: null, full: 0, changed: Date.now(), last: null });
+  const mind = useRef({ tag: saved?.tag || null, full: saved?.full || 0, changed: Date.now(), last: saved?.d.messages.at(-1)?.id || null });
   const alive = useRef(true);
 
   const accept = (r) => {
@@ -242,7 +252,6 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
     k.tag = r.tag;
     accept(r);
   };
-  const again = useRef(() => {});
   useEffect(() => {
     let timer;
     const tick = async () => {
@@ -254,12 +263,14 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
       clearTimeout(timer);
       timer = setTimeout(tick, document.hidden ? 60_000 : quiet < 120_000 ? 5_000 : quiet < 900_000 ? 15_000 : 30_000);
     };
-    again.current = tick;
     const back = () => { if (!document.hidden) tick(); };
     tick();
     document.addEventListener('visibilitychange', back);
     return () => { alive.current = false; clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
   }, []);
+
+  // Запоминаем последние сообщения, длинную историю не копим
+  useEffect(() => { if (d) store.rooms.set(chat.id, { d: { ...d, messages: d.messages.slice(-60), more: d.more || d.messages.length > 60 }, tag: mind.current.tag, full: mind.current.full }); }, [d]);
 
   const loadOld = async () => {
     if (loadingOld.current || !d?.more || !d.messages.length) return;
@@ -341,19 +352,19 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
     return true;
   };
 
-  const room = d && { ctxOf, colorOf: (id) => colors.get(id) || undefined, person, can: d.can, link: d.link, myId: st.me.discord_id, openMember, onReply: (m, name) => setReply({ id: m.id, name }), onJump, onDelete };
+  const room = d && { ctxOf, colorOf: (id, given) => colors.get(id) || given || undefined, person, can: d.can, link: d.link, myId: st.me.discord_id, openMember, onReply: (m, name) => setReply({ id: m.id, name }), onJump, onDelete };
   let last = null;
   const blank = d && !d.messages.length;
   return html`<div class="dc-main">
     <header class="dc-bar">
       <button type="button" class="icon-btn dc-burger" aria-label="Каналы" aria-expanded=${pane === 'channels'} onClick=${() => setPane(pane === 'channels' ? null : 'channels')}><${Ic} n="menu" size=${22} /></button>
-      <${Ic} n="hash" size=${22} /><h1>${chat.name}</h1>${d?.topic && html`<p title=${d.topic}>${flat(d.topic, ctxOf({}))}</p>`}
-      <button type="button" class="icon-btn dc-who" title="Участники" aria-label="Участники" aria-pressed=${pane === 'people'} onClick=${() => setPane('people')}><${Ic} n="people" size=${22} /></button></header>
+      <${Ic} n="hash" size=${22} /><h1>${chat.name}</h1>${d?.topic && html`<p class=${saved ? '' : 'dc-fresh'} title=${d.topic}>${flat(d.topic, ctxOf({}))}</p>`}
+      ${st.discord_members.length > 0 && html`<button type="button" class="icon-btn dc-who" title="Участники" aria-label="Участники" aria-pressed=${pane === 'people'} onClick=${() => setPane('people')}><${Ic} n="people" size=${22} /></button>`}</header>
     <div class="dc-cols"><div class="dc-center">
       ${error && html`<p class="notice dc-error">${error}</p>`}
-      ${!d ? !error && html`<div class="dc-wait" role="status"><span class="muted">Загружаю сообщения…</span></div>`
+      ${!d ? !error && html`<${Skeleton} />`
         : d.no_content ? html`<p class="notice dc-error">${isOwner ? INTENT : 'Чат ещё настраивается. Загляни позже.'}</p>`
-        : html`<div class="dc-roll"><div class="dc-feed" ref=${box} tabindex="0" aria-label="Сообщения" onScroll=${onScroll}>
+        : html`<div class=${`dc-roll ${saved ? '' : 'dc-fresh'}`}><div class="dc-feed" ref=${box} tabindex="0" aria-label="Сообщения" onScroll=${onScroll}>
           <div class="dc-list">
           ${d.more ? html`<p class="muted dc-old">Загружаю старые сообщения…</p>` : html`<div class="dc-start"><${Ic} n="hash" size=${40} /><h2>${blank ? 'Здесь пока тихо' : `Начало канала ${chat.name}`}</h2></div>`}
           ${d.messages.map((m) => {
@@ -369,11 +380,11 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
           ${below && html`<button type="button" class=${`dc-down ${news ? 'btn-main' : ''} btn`} onClick=${toBottom}>${news ? 'Новые сообщения' : 'К последним'}<${Ic} n="down" size=${18} /></button>`}</div>
           <${Composer} chat=${chat} can=${d.can} emojis=${d.emojis} people=${people} reply=${reply} clearReply=${() => setReply(null)} onSend=${onSend} isAdmin=${isAdmin} />`}
     </div>
-    <${People} people=${people} roles=${roles} colors=${colors} openMember=${openMember} /></div></div>`;
+    ${st.tier !== 'recruit' && st.tier !== 'reserve' && html`<${People} fresh=${!saved} people=${people} roles=${roles} colors=${colors} openMember=${openMember} />`}</div></div>`;
 }
 
 const CROWD = 200;
-function People({ people, roles, colors, openMember }) {
+function People({ fresh, people, roles, colors, openMember }) {
   const groups = useMemo(() => {
     const map = new Map();
     for (const m of people) {
@@ -383,23 +394,25 @@ function People({ people, roles, colors, openMember }) {
     return [...map].sort((a, b) => (b[0]?.position ?? -1) - (a[0]?.position ?? -1));
   }, [people, roles]);
   let room = CROWD;
-  return html`<aside class="dc-people" aria-label="Участники канала">${groups.map(([role, list]) => {
+  return html`<aside class="dc-people" aria-label="Участники канала"><div class=${fresh ? 'dc-fresh' : ''} key=${groups.length > 0}>${groups.map(([role, list]) => {
     const part = list.slice(0, Math.max(0, room));
     room -= part.length;
     return part.length > 0 && html`<h2 key=${role?.id || 'none'}>${role?.name || 'Без роли'}, ${list.length}</h2>
       <ul>${part.sort((a, b) => a.nick.localeCompare(b.nick, 'ru')).map((m) => html`<li key=${m.id}><button type="button" onClick=${() => openMember(m.id)}><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span style=${{ color: colors.get(m.id) }}>${m.nick}</span></button></li>`)}</ul>`;
-  })}${people.length > CROWD && html`<p class="muted">И ещё ${people.length - CROWD}</p>`}</aside>`;
+  })}${people.length > CROWD && html`<p class="muted">И ещё ${people.length - CROWD}</p>`}</div></aside>`;
 }
 
 /* ---------- Оболочка: каналы слева, лента, участники справа ---------- */
 const SHOW = 'spqr-chat-people';
 export function ChatApp({ st, id, isOwner, isAdmin, openMember }) {
+  const guest = st.phase !== 'ready';
   const [pane, setPane] = useState(null);
-  const [people, setPeople] = useState(() => { try { return localStorage.getItem(SHOW) !== '0'; } catch { return true; } });
+  const [showPeople, setPeople] = useState(() => { try { return localStorage.getItem(SHOW) !== '0'; } catch { return true; } });
+  const people = showPeople && !guest;
   const chats = st.myChats;
   const current = chats.find((c) => c.id === id) || chats.find((c) => !c.tab) || chats[0];
   useEffect(() => { setPane(null); }, [current?.id]);
-  if (!current) return html`<section><${PageHead} title="Discord" nav=${[['discord/chat', 'Чат'], ['discord/members', 'Участники']]} current="discord/chat" /><div class="empty"><p>${isOwner ? 'Чаты ещё не выбраны, или у тебя нет ни одной из ролей, которым они открыты.' : 'Для твоих ролей в Discord открытых чатов нет.'}</p>
+  if (!current) return html`<section><${PageHead} title="Discord" nav=${guest ? null : [['discord/chat', 'Чат'], ['discord/members', 'Участники']]} current="discord/chat" /><div class="empty"><p>${isOwner ? 'Чаты ещё не выбраны, или у тебя нет ни одной из ролей, которым они открыты.' : 'Для твоих ролей в Discord открытых чатов нет.'}</p>
     ${isOwner && html`<a class="btn btn-main" href="#/settings/chats">Настроить чаты</a>`}</div></section>`;
   const setAny = (next) => {
     // На широком экране список участников просто прячется, на телефоне выезжает поверх
@@ -407,10 +420,13 @@ export function ChatApp({ st, id, isOwner, isAdmin, openMember }) {
   };
   return html`<div class=${`dc ${people ? 'with-people' : ''}`} data-pane=${pane}>
     ${pane && html`<button type="button" class="dc-shade" aria-label="Закрыть" onClick=${() => setPane(null)}></button>`}
-    <nav class="dc-side" aria-label="Каналы"><strong class="dc-guild">${st.settings.discord_guild_name || 'Discord'}</strong>
-      <div class="dc-channels"><h2>Текстовые каналы</h2>${chats.map((c) => html`<a key=${c.id} href=${c.tab ? `#/chat/${c.id}` : `#/discord/chat/${c.id}`} aria-current=${c.id === current.id ? 'page' : null} onClick=${() => setPane(null)}><${Ic} n="hash" />${c.name}</a>`)}
-        <h2>Сервер</h2><a href="#/discord/members"><${Ic} n="people" />Все участники</a>
+    <nav class="dc-side" aria-label="Каналы"><strong class="dc-guild">${st.settings?.discord_guild_name || st.guild || 'Discord'}</strong>
+      <div class="dc-channels"><h2>Текстовые каналы</h2>${chats.map((c) => html`<a key=${c.id} href=${c.tab || guest ? `#/chat/${c.id}` : `#/discord/chat/${c.id}`} aria-current=${c.id === current.id ? 'page' : null} onClick=${() => setPane(null)}><${Ic} n="hash" />${c.name}</a>`)}
+        ${!guest && html`<h2>Сервер</h2><a href="#/discord/members"><${Ic} n="people" />Все участники</a>`}
+        ${isAdmin && html`<a href="#/discord/recruits"><${Ic} n="people" />Список рекрутов</a><a href="#/discord/reserve"><${Ic} n="people" />Список резерва</a>`}
+        ${guest && st.links?.tg_reserve && html`<h2>Telegram</h2><a href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer"><${Ic} n="send" />Чат резерва</a>`}
         ${st.links?.tg_clan && html`<a href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer"><${Ic} n="send" />Чат в Telegram</a>`}
+        ${st.links?.tg_senate && html`<a href=${st.links.tg_senate} target="_blank" rel="noopener noreferrer"><${Ic} n="send" />Сенат в Telegram</a>`}
         ${isOwner && html`<a href="#/settings/chats"><${Ic} n="gear" />Настроить каналы</a>`}</div>
       <a class="dc-me" href="#/me"><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a></nav>
     <${Room} key=${current.id} st=${st} chat=${current} isOwner=${isOwner} isAdmin=${isAdmin} openMember=${openMember} pane=${people && innerWidth > 1180 ? 'people' : pane} setPane=${setAny} />
@@ -424,6 +440,7 @@ export function ChatSettings({ st }) {
   useEffect(() => { store.chat({ action: 'channels' }).then(setInfo, (e) => setError(e.message)); }, []);
   const roles = [...st.discord_roles].sort((a, b) => b.position - a.position);
   const roleOf = new Map(roles.map((r) => [r.id, r]));
+  const ranked = new Set(st.ranks.map((r) => r.discord_role_id));
   const channelOf = new Map((info?.channels || []).map((c) => [c.id, c]));
   const used = new Set(st.chats.map((c) => c.channel_id));
   const groups = new Map();
@@ -433,14 +450,14 @@ export function ChatSettings({ st }) {
   return html`<div class="block">
     <p class="muted">Чат на сайте видит только тот, у кого в Discord есть хотя бы одна из выбранных ролей. Это относится и к тебе. Писать с сайта может тот, кому это разрешено в самом канале Discord. Тексты на сайте не хранятся.</p>
     ${error && html`<p class="notice">${error}</p>`}
-    ${info?.channels.some((c) => used.has(c.id) && c.writable === false) && html`<${HookRights} />`}
+    ${info?.channels.some((c) => used.has(c.id) && c.writable === false) && html`<${ChannelRights} channel=${info.channels.find((c) => used.has(c.id) && c.writable === false).name} />`}
     ${info && !info.content_on && html`<p class="notice">${INTENT}</p>`}
     <ul class="cards">${st.chats.map((c) => {
       const ch = channelOf.get(c.channel_id);
       return html`<li class="chat-row panel" key=${c.id}>
         <label class="field"><span>Название на сайте</span><input maxlength="60" value=${c.name} onChange=${(e) => { const v = e.target.value.trim(); if (v && v !== c.name) save(c, { name: v }); else e.target.value = c.name; }} /></label>
-        <p class="muted">${!info ? '' : ch ? `Канал в Discord: ${ch.name}` : 'Канала больше нет в Discord'}${ch && !ch.readable ? html`. <span class="gone">Боту закрыт этот канал: дай ему права «Просматривать канал» и «Читать историю сообщений»</span>` : ''}${ch && ch.readable && ch.writable === false ? html`. <span class="gone">Писать с сайта пока нельзя: боту нужно право «Управлять вебхуками»</span>` : ''}</p>
-        <div class="chips">${c.role_ids.map((r) => html`<span class="chip" key=${r} style=${{ '--rank': roleOf.get(r)?.color || '#ab9c8b' }}>${roleOf.get(r)?.name || 'Удалённая роль'}
+        <p class="muted">${!info ? '' : ch ? `Канал в Discord: ${ch.name}` : 'Канала больше нет в Discord'}${ch && !ch.readable ? html`. <span class="gone">Боту закрыт этот канал: дай ему права «Просматривать канал» и «Читать историю сообщений»</span>` : ''}${ch && ch.readable && ch.writable === false ? html`. <span class="gone">Писать с сайта пока нельзя: в правах этого канала боту закрыто «Управлять вебхуками»</span>` : ''}</p>
+        <div class="chips">${c.role_ids.map((r) => html`<span class="chip" key=${r} style=${{ '--rank': roleOf.get(r)?.color || '#ab9c8b' }}>${roleOf.get(r)?.name || 'Удалённая роль'}${ch?.sees && ranked.has(r) && !ch.sees.includes(r) ? ' (в Discord канал закрыт)' : ''}
             <${Busy} class="chip-x" title="Убрать роль" aria-label=${`Убрать роль: ${roleOf.get(r)?.name || ''}`} onClick=${() => save(c, { role_ids: c.role_ids.filter((x) => x !== r) })}><${Cross} /></${Busy}></span>`)}
           ${!c.role_ids.length && html`<span class="gone">Пока никто не видит</span>`}
           <select aria-label="Открыть для роли" value="" onChange=${(e) => { const v = e.target.value; e.target.value = ''; if (v) save(c, { role_ids: [...c.role_ids, v] }); }}>

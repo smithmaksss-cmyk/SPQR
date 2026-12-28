@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { Avatar, Linkify, Wordmark } from './ui.js';
+import { Linkify, Wordmark } from './ui.js';
+import { Video, ChannelHead } from './youtube.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
 
@@ -15,7 +16,7 @@ const Standard = ({ url }) => {
 
 export function Home({ st }) {
   const pub = st.pub;
-  const inside = st.phase === 'ready';
+  const inside = st.phase === 'ready' || !!st.tier;
   const isAdmin = inside && ['owner', 'admin'].includes(st.me.access);
   const site = pub?.site || { tagline: 'Клан в Rust', about: '' };
   const news = pub?.news || [];
@@ -25,7 +26,7 @@ export function Home({ st }) {
     <header class="hero">
       <picture class="hero-art"><source media="(max-width: 820px)" srcset="img/testudo-m.webp" /><img src="img/testudo.webp" alt="" width="2400" height="1060" fetchpriority="high" /></picture>
       <div class="home-top"><${Wordmark} />
-        <nav aria-label="Вход">${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
+        <nav aria-label="Вход">${channels.length > 0 && html`<a class="home-tube" href="#/youtube">YouTube</a>`}${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
           <a class="btn" href="#/players">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>
       <div class="hero-in">
         <div class="hero-text"><h1>SPQR</h1>
@@ -45,7 +46,7 @@ export function Home({ st }) {
       ${!inside && html`<section class="join-steps"><h2>Как вступить</h2><ol>
         <li class="panel"><h3>Заполните анкету</h3><p>Вход через Discord, тринадцать вопросов и правила клана. Ответы увидит только глава.</p></li>
         <li class="panel"><h3>Дождитесь решения</h3><p>Бот пришлёт ответ в личные сообщения Discord. Статус всегда виден на странице заявки.</p></li>
-        <li class="panel"><h3>Получите роль</h3><p>С ролью в Discord откроется база клана: штаб, топ игроков и состав.</p></li></ol>
+        <li class="panel"><h3>Пройдите испытание</h3><p>Бот выдаст роль рекрута, и откроется чат рекрутов. Сыграйте с нами пару дней: после гражданства откроется вся база клана.</p></li></ol>
         <a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a></section>`}
       ${news.length > 0 && html`<section class="news"><h2>Новости</h2>
         ${news.slice(0, 12).map((n) => html`<article class="panel" key=${n.id}><time datetime=${n.published_at}>${fmtDay(n.published_at)}</time>
@@ -54,12 +55,10 @@ export function Home({ st }) {
         ${channels.map((c) => {
           const videos = (pub.videos || []).filter((v) => v.channel_id === c.id).slice(0, 3);
           return html`<div class="channel" key=${c.id}>
-            <a class="channel-head" href=${c.url} target="_blank" rel="noopener noreferrer"><${Avatar} src=${c.avatar_url?.replace(/=s\d+-/, '=s88-')} name=${c.title || 'Y'} /><span>${c.title || c.url.split('/').pop()}</span></a>
-            ${videos.length > 0 && html`<ul>${videos.map((v) => html`<li key=${v.id}><a href=${`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">
-              <span class="thumb">${!v.id.startsWith('demo') && html`<img src=${`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" />`}</span>
-              <span class="video-title">${v.title}</span><time datetime=${v.published_at}>${fmtDay(v.published_at)}</time></a></li>`)}</ul>`}
+            <${ChannelHead} c=${c} />
+            ${videos.length > 0 && html`<ul>${videos.map((v) => html`<${Video} key=${v.id} v=${v} />`)}</ul>`}
           </div>`;
-        })}</section>`}
+        })}<p class="tube-all"><a class="btn" href="#/youtube">Все ролики</a></p></section>`}
     </main>
     <footer class="home-foot">Сайт клана SPQR. Не связан с Facepunch Studios и Valve.</footer>
   </div>`;

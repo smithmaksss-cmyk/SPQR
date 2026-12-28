@@ -113,7 +113,7 @@ const STATUS = { new: 'Ждёт ответа', accepted: 'Принят', decline
 const DELIVERY = { sent: 'Ответ доставлен в личные сообщения Discord.', closed: 'Бот не смог написать: кандидата нет на сервере или у него закрыта личка. Ответ он увидит на странице заявки.', error: 'Discord не принял сообщение. Ответ виден кандидату на странице заявки, отправку можно повторить.' };
 const SITE = `${location.origin}${location.pathname}`;
 const draft = (status, join) => (status === 'accepted'
-  ? `Здравствуйте! Ваша заявка в клан SPQR принята, добро пожаловать.\n\nЧто дальше:\n1. ${join ? `Зайдите на наш сервер Discord: ${join}` : 'Зайдите на наш сервер Discord.'}\n2. Поставьте основной ник в Discord и в Steam.\n3. Напишите в Discord главе клана: он выдаст роль, и откроется база клана ${SITE}`
+  ? `Здравствуйте! Ваша заявка в клан SPQR принята, добро пожаловать.\n\nЧто дальше:\n1. ${join ? `Зайдите на наш сервер Discord: ${join}` : 'Зайдите на наш сервер Discord.'}\n2. Поставьте основной ник в Discord и в Steam.\n3. Роль рекрута бот выдаст сам в течение минуты. Чат рекрутов откроется в Discord и на сайте: ${SITE}\n\nПервые дни это испытательный срок, потом решаем о гражданстве.`
   : 'Здравствуйте! Спасибо за заявку в клан SPQR. К сожалению, мы приняли решение отказать вам во вступлении. Удачи на вайпах!');
 
 async function deliver(id) {
@@ -131,7 +131,7 @@ function Decide({ a, status, st, onClose }) {
   const yes = status === 'accepted';
   const go = async () => {
     if (!await attempt(() => store.decide(a.id, status, who ? text : ''), yes ? 'Принят и добавлен в игроки' : 'Отказ сохранён')) return;
-    if (yes) store.syncSteam([a.steam_id]).catch(() => {});
+    if (yes) { store.syncSteam([a.steam_id]).catch(() => {}); store.syncDiscord(true).catch(() => {}); }
     onClose();
     if (who && text.trim()) await deliver(a.id);
   };

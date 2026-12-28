@@ -7,7 +7,7 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -30,6 +30,7 @@ function explain(error) {
 export class Base {
   state = { phase: 'loading', me: null, steamKey: true, discordBot: true, bmToken: true, pub: null, ...EMPTY };
   listeners = new Set();
+  rooms = new Map();
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   set(patch) { this.state = { ...this.state, ...patch }; this.listeners.forEach((f) => f()); }
 }
@@ -109,6 +110,7 @@ export class LiveStore extends Base {
   leave() {
     this.uid = null;
     this.pics = null;
+    this.rooms.clear();
     forget();
     if (this.channel) this.db.removeChannel(this.channel);
     this.channel = null;
@@ -117,7 +119,7 @@ export class LiveStore extends Base {
   }
 
   async enter(quiet) {
-    if (this.cached && this.cached !== this.uid) { forget(); this.set({ ...EMPTY, phase: 'loading', me: null }); }
+    if (this.cached && this.cached !== this.uid) { forget(); this.rooms.clear(); this.set({ ...EMPTY, phase: 'loading', me: null }); }
     this.cached = null;
     try {
       const { me, my_chats, links, ...tables } = await this.run(this.db.rpc('bootstrap'));
@@ -125,8 +127,9 @@ export class LiveStore extends Base {
       if (!this.channel) this.listen();
       if (!me || me.access === 'pending') {
         forget();
-        this.set({ ...EMPTY, phase: 'pending', me, links });
+        this.set({ ...EMPTY, phase: 'pending', me, links, tier: tables.tier || null, guild: tables.guild || null, myChats: my_chats || [], chronicle: tables.chronicle || [], chronicle_comments: tables.chronicle_comments || [] });
         this.loadMine().catch(() => {});
+        if (tables.tier) this.warmChats();
         // У кого есть клановая роль, тому доступ может открыться сразу
         if (me && !quiet) this.syncDiscord().catch(() => {});
         return;
@@ -135,6 +138,7 @@ export class LiveStore extends Base {
       this.remember();
       this.syncSteam();
       // Топ готовим заранее, когда страница уже показана
+      this.warmChats();
       setTimeout(() => { if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
       clearInterval(this.steamTimer);
       this.steamTimer = setInterval(() => { if (!document.hidden) this.syncSteam(); }, 120_000);
@@ -150,7 +154,7 @@ export class LiveStore extends Base {
         clearTimeout(this.timers[table]);
         this.timers[table] = setTimeout(() => {
           if (table === 'profiles') this.enter(true);
-          else if (this.state.phase === 'ready') this.load(table).catch(() => {});
+          else if (this.state.phase === 'ready' || (this.state.tier === 'reserve' && table.startsWith('chronicle'))) this.load(table).catch(() => {});
         }, 250);
       });
     }
@@ -303,7 +307,7 @@ export class LiveStore extends Base {
     await this.run(this.db.from('clan_links').update(patch).eq('id', true));
     this.set({ links: await this.run(this.db.rpc('my_links')) });
   }
-  setStatusRoles(p_citizen, p_reserve) { return this.run(this.db.rpc('set_status_roles', { p_citizen, p_reserve }), 'settings'); }
+  setStatusRoles(r) { return this.run(this.db.rpc('set_status_roles', { p_citizen: r.citizen, p_reserve: r.reserve, p_recruit: r.recruit, p_senate: r.senate }), 'settings'); }
   // Картинка без слов: базе нужен непустой текст, поэтому кладём невидимый знак
   comment(entry_id, body, pictures = []) { return this.run(this.db.from('chronicle_comments').insert({ entry_id, body: body || '\u200b', pictures }), 'chronicle_comments'); }
 
@@ -379,6 +383,16 @@ export class LiveStore extends Base {
       throw new AppError(text || 'Чат Discord сейчас недоступен.');
     }
     return data;
+  }
+  // Открытые чаты держим в памяти страницы и готовим заранее, поэтому лента появляется сразу. На диск ничего не пишем
+  warmChats() {
+    clearTimeout(this.timers.warm);
+    this.timers.warm = setTimeout(async () => {
+      for (const c of this.state.myChats.slice(0, 6)) {
+        if (this.rooms.has(c.id) || document.hidden) continue;
+        try { const r = await this.chat({ action: 'feed', chat: c.id }); if (!this.rooms.has(c.id) && this.uid) this.rooms.set(c.id, { d: r, tag: r.tag, full: Date.now() }); } catch { /* откроется обычным путём */ }
+      }
+    }, 1200);
   }
   linkSteam() {
     const n = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');

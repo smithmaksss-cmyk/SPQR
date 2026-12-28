@@ -10,7 +10,7 @@ export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
 if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
-  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin'].includes(params.get('demo')) ? params.get('demo') : 'owner')
+  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve'].includes(params.get('demo')) ? params.get('demo') : 'owner')
   : new LiveStore();
 
 export const byName = (a, b) => playerName(a).localeCompare(playerName(b), 'ru');
@@ -52,7 +52,14 @@ export function useRoute() {
   const read = () => (/^#\/?/.test(location.hash) ? location.hash.replace(/^#\/?/, '').split('/') : ['']);
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => smooth(() => { setRoute(read()); scrollTo(0, 0); }, 'page');
+    const chat = (h) => /^#\/(chat\/|discord\/chat|discord$)/.test(h);
+    let last = location.hash;
+    const on = () => {
+      const go = () => { setRoute(read()); scrollTo(0, 0); };
+      // Внутри чата меняется только лента, вся страница стоит на месте
+      if (chat(last) && chat(location.hash)) go(); else smooth(go, 'page');
+      last = location.hash;
+    };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
@@ -76,7 +83,7 @@ export function Toasts() {
   return html`<div class="toast-area" ref=${area} popover="manual" role="status" aria-live="polite">
     ${item && html`<div class=${`toast ${item.error ? 'toast-error' : ''}`}>
       <span>${item.text}</span>
-      ${item.undo && html`<button class="link" onClick=${() => { setItem(null); item.undo(); }}>Вернуть</button>`}
+      ${item.undo && html`<button class="link" onClick=${() => { setItem(null); item.undo(); }}>${item.undoText || 'Вернуть'}</button>`}
     </div>`}
   </div>`;
 }
@@ -194,6 +201,7 @@ const ICONS = {
   hq: 'M6 21.5V2.5M6 4h13l-3.5 4.5L19 13H6',
   discord: 'M4 5h16v11.5h-8.5L7 20.5v-4H4zM8.5 10.750h.01M12 10.750h.01M15.5 10.750h.01',
   enemies: 'M4 3.5l11.5 11.5M20 3.5L8.5 15M13 17.5l4.5-4.5M11 17.5L6.5 13M15.750 15.250l4 4.250M8.250 15.250l-4 4.250',
+  youtube: 'M3 7.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 8.750v6.500l5.250-3.250z',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
   more: 'M5 12h.01M12 12h.01M19 12h.01',

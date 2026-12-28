@@ -2,7 +2,7 @@
 // Берёт открытую страницу канала и его RSS, ключ YouTube не нужен.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const KEEP_VIDEOS = 6;
+const KEEP_VIDEOS = 12;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

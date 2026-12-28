@@ -121,9 +121,11 @@ const has = (p: bigint, need: bigint) => (p & need) === need;
 
 // Каналы с текстом и то, может ли бот их читать. У голосовых каналов (тип 2) тоже есть чат
 async function channels(guildId: string) {
-  const [list, guild, me, app] = await Promise.all([
+  const [list, guild, me, app, { data: ranks }] = await Promise.all([
     discord(`/guilds/${guildId}/channels`), discord(`/guilds/${guildId}`), discord(`/guilds/${guildId}/members/${botId()}`), discord("/applications/@me"),
+    db.from("ranks").select("discord_role_id"),
   ]);
+  const ranked = (ranks ?? []).map((r) => r.discord_role_id).filter(Boolean);
   const parents = new Map((list as any[]).filter((c) => c.type === 4).map((c) => [c.id, c]));
   const order = (c: any) => [parents.get(c.parent_id)?.position ?? -1, c.type === 2 ? 1 : 0, c.position];
   return {
@@ -132,7 +134,9 @@ async function channels(guildId: string) {
       .sort((a, b) => { const x = order(a), y = order(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; })
       .map((c) => {
         const p = permsIn(guild, c, me.user.id, me.roles);
-        return { id: c.id, name: c.name, voice: c.type === 2, group: parents.get(c.parent_id)?.name ?? null, readable: has(p, VIEW | HISTORY), writable: has(p, VIEW | WEBHOOKS) };
+        return { id: c.id, name: c.name, voice: c.type === 2, group: parents.get(c.parent_id)?.name ?? null, readable: has(p, VIEW | HISTORY), writable: has(p, VIEW | WEBHOOKS),
+          // Каким ролям клана канал открыт в самом Discord
+          sees: ranked.filter((r) => has(permsIn(guild, c, "", [r]), VIEW)) };
       }),
   };
 }
@@ -192,13 +196,15 @@ async function page(channel: string, before: string | null) {
   });
 }
 
-async function dress(raw: any[], profile: string) {
+async function dress(raw: any[], profile: string, guild: any) {
   const ids = new Set<string>();
   for (const m of raw) for (const u of [m.author, m.referenced_message?.author, ...(m.mentions ?? [])]) if (u) ids.add(u.id);
   const hooks = raw.filter((m) => m.webhook_id).map((m) => m.id);
   const { data: site } = hooks.length ? await db.from("site_messages").select("message_id, profile_id, discord_id").in("message_id", hooks) : { data: [] };
   for (const x of site ?? []) ids.add(x.discord_id);
-  const { data: members } = await db.from("discord_members").select("id, nick, avatar_url").in("id", [...ids]);
+  const { data: members } = await db.from("discord_members").select("id, nick, avatar_url, roles").in("id", [...ids]);
+  const painted = (guild.roles as any[]).filter((r) => r.color).sort((a, b) => b.position - a.position);
+  const colorOf = (id: string | null) => { const mine = id && known.get(id)?.roles; const r = mine && painted.find((x) => mine.includes(x.id)); return r ? "#" + r.color.toString(16).padStart(6, "0") : null; };
   const known = new Map((members ?? []).map((m) => [m.id, m]));
   const sent = new Map((site ?? []).map((x) => [x.message_id, x]));
   const nick = (u: any) => known.get(u?.id)?.nick ?? u?.global_name ?? u?.username ?? "Неизвестный";
@@ -210,6 +216,7 @@ async function dress(raw: any[], profile: string) {
       out.site = true;
       out.mine = by.profile_id === profile;
     }
+    out.author.color = colorOf(out.author.id);
     return out;
   });
 }
@@ -227,7 +234,10 @@ function talk(guild: any, channel: any, bot: any, user: string, roles: string[],
   const p = permsIn(guild, channel, user, roles);
   if (until && Date.parse(until) > Date.now()) return { state: "timeout", files: false };
   if (!has(p, VIEW | SEND)) return { state: "closed", files: false };
-  if (!has(permsIn(guild, channel, bot.user.id, bot.roles), VIEW | WEBHOOKS)) return { state: "bot", files: false };
+  // Право может быть у бота на сервере, но закрыто настройками самого канала
+  if (!has(permsIn(guild, channel, bot.user.id, bot.roles), VIEW | WEBHOOKS)) {
+    return { state: has(permsIn(guild, {}, bot.user.id, bot.roles), WEBHOOKS) ? "channel" : "bot", files: false, bot: bot.nick ?? bot.user.username, channel: channel.name };
+  }
   return { state: "ok", files: has(p, ATTACH) };
 }
 
@@ -250,7 +260,7 @@ const PICTURE: [string, string, (b: Uint8Array) => boolean][] = [
 const hookName = (name: string) => name.replace(/discord/gi, "disc0rd").replace(/clyde/gi, "clyd3").replace(/[@#:`]/g, "").trim().slice(0, 80) || "Участник";
 const quoteText = (s: string) => s.replace(/<a?:(\w+):\d+>/g, ":$1:").replace(/<[@#][!&]?\d+>/g, "@…").replace(/https?:\/\/\S+/g, "ссылка").replace(/[\[\]()*_~`|>\\\n#]/g, " ").replace(/\s+/g, " ").trim();
 
-async function send(guildId: string, chat: any, form: FormData, who: { profile: string; discord: string }) {
+async function send(guildId: string, chat: { channel_id: string; role_ids: string[] }, form: FormData, who: { profile: string; discord: string }) {
   const text = String(form.get("text") ?? "").replace(/\r\n/g, "\n").trim()
     // Служебную строку ответа руками подделать нельзя
     .replace(/^-#\s*↪/, "↪");
@@ -270,7 +280,7 @@ async function send(guildId: string, chat: any, form: FormData, who: { profile: 
   const can = talk(guild, channel, bot, who.discord, member.roles, member.communication_disabled_until);
   if (can.state === "timeout") return reply({ error: "В Discord тебе временно запретили писать" }, 403);
   if (can.state === "closed") return reply({ error: "В Discord у тебя нет права писать в этот канал" }, 403);
-  if (can.state === "bot") return reply({ error: NO_WEBHOOK }, 409);
+  if (can.state === "bot" || can.state === "channel") return reply({ error: NO_WEBHOOK }, 409);
   if (files.length && !can.files) return reply({ error: "В Discord у тебя нет права отправлять картинки в этот канал" }, 403);
 
   const ago = (d: string) => (Date.now() - Date.parse(d)) / 1000;
@@ -317,7 +327,7 @@ async function send(guildId: string, chat: any, form: FormData, who: { profile: 
   const { error } = await db.from("site_messages").insert({ message_id: made.id, channel_id: chat.channel_id, profile_id: who.profile, discord_id: who.discord });
   if (error) console.error("site_messages insert failed", error.message);
   memory.delete(`m${chat.channel_id}|`);
-  return reply({ message: (await dress([made], who.profile))[0] });
+  return reply({ message: (await dress([made], who.profile, guild))[0] });
 }
 
 async function remove(chat: any, message: string, profile: string) {
@@ -334,7 +344,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Нужен POST" }, 405);
 
-  let isCron = false, access = "", profileId = "", discordId: string | null = null;
+  let isCron = false, profileId = "";
   const cronToken = req.headers.get("x-cron-token");
   if (cronToken) {
     const { data } = await db.rpc("discord_cron_ok", { token: cronToken });
@@ -342,14 +352,10 @@ Deno.serve(async (req) => {
     isCron = true;
   } else {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const { data: auth } = await db.auth.getUser(jwt);
-    if (!auth?.user) return reply({ error: "Нужно войти" }, 401);
-    // Берём только Discord, через который человек вошёл сам
-    const { data: profile } = await db.from("profiles").select("access, discord_id").eq("id", auth.user.id).maybeSingle();
-    access = profile?.access ?? "";
-    discordId = profile?.discord_id ?? null;
-    profileId = auth.user.id;
-    if (!["viewer", "admin", "owner"].includes(access)) return reply({ error: "Нет доступа" }, 403);
+    // Подпись входа проверяем на месте, без лишнего похода в сервис входа. Доступ всё равно решает база
+    const { data: auth } = await db.auth.getClaims(jwt).catch(() => ({ data: null }));
+    if (!auth?.claims?.sub || auth.claims.role !== "authenticated") return reply({ error: "Нужно войти" }, 401);
+    profileId = auth.claims.sub;
   }
   if (!Deno.env.get("DISCORD_BOT_TOKEN")?.trim()) return reply({ error: "Бот Discord ещё не подключён" }, 409);
 
@@ -364,34 +370,36 @@ Deno.serve(async (req) => {
 
   try {
     if (body.action === "channels") {
-      if (!isCron && access !== "owner") return reply({ error: "Нет доступа" }, 403);
+      if (!isCron) {
+        const { data: p } = await db.from("profiles").select("access").eq("id", profileId).maybeSingle();
+        if (p?.access !== "owner") return reply({ error: "Нет доступа" }, 403);
+      }
       const { data: s } = await db.from("settings").select("discord_guild_id").single();
       if (!s?.discord_guild_id) return reply({ error: "Сервер Discord ещё не выбран" }, 409);
       return reply(await channels(s.discord_guild_id));
     }
     if (isCron) return reply({ error: "Неверный запрос" }, 400);
 
-    const [{ data: chats, error }, { data: member }, { data: s }] = await Promise.all([
-      db.from("chats").select("id, channel_id, role_ids"),
-      db.from("discord_members").select("roles").eq("id", discordId ?? "0").maybeSingle(),
-      db.from("settings").select("discord_guild_id").single(),
-    ]);
+    if (!/^[0-9a-f-]{36}$/.test(String(body.chat))) return reply({ error: "Неверный запрос" }, 400);
+    // Кому какой чат открыт, решает база: гражданам по ролям чата, резерву и рекрутам только их собственный
+    const { data: gate, error } = await db.rpc("chat_gate", { p_user: profileId, p_chat: body.chat });
     if (error) throw error;
-    const chat = (chats ?? []).find((c) => c.id === body.chat && c.role_ids.some((r: string) => member?.roles?.includes(r)));
-    if (!chat || !discordId || !s?.discord_guild_id) return reply({ error: "Этот чат тебе недоступен" }, 403);
-    const guildId = s.discord_guild_id;
+    if (!gate?.guild_id) return reply({ error: "Этот чат тебе недоступен" }, 403);
+    const guildId = gate.guild_id, discordId = gate.discord_id;
+    const chat = { channel_id: gate.channel_id, role_ids: gate.need as string[] };
 
     if (body.action === "feed") {
       const before = typeof body.before === "string" && /^\d{15,21}$/.test(body.before) ? body.before : null;
-      const got = await page(chat.channel_id, before);
-      const messages = await dress(got.raw, profileId);
+      const [got, guild, channel, bot] = await Promise.all([page(chat.channel_id, before), guildInfo(guildId), channelInfo(chat.channel_id), botMember(guildId)]);
+      // Канал, закрытый человеку в Discord, на сайте тоже не показываем
+      if (!has(permsIn(guild, channel, discordId, gate.roles), VIEW)) return reply({ error: "В Discord этот канал тебе закрыт" }, 403);
+      const messages = await dress(got.raw, profileId, guild);
       if (before) return reply({ messages, more: got.more });
-      const [guild, channel, bot] = await Promise.all([guildInfo(guildId), channelInfo(chat.channel_id), botMember(guildId)]);
-      const can = talk(guild, channel, bot, discordId, member!.roles);
+      const can = talk(guild, channel, bot, discordId, gate.roles);
       const tag = stamp(messages, `${can.state}${can.files}${channel.topic ?? ""}`);
       if (body.tag === tag) return reply({ same: true });
       return reply({
-        tag, messages, more: got.more, no_content: got.no_content, can, topic: channel.topic ?? "", roles: chat.role_ids, link: `https://discord.com/channels/${guildId}/${chat.channel_id}`,
+        tag, messages, more: got.more, no_content: got.no_content, can, topic: channel.topic ?? "", roles: gate.full ? gate.role_ids : [], link: `https://discord.com/channels/${guildId}/${chat.channel_id}`,
         ...(body.tag ? {} : { emojis: (guild.emojis ?? []).filter((e: any) => e.available !== false && !(e.roles ?? []).length).map((e: any) => ({ id: e.id, name: e.name, animated: !!e.animated })) }),
       });
     }

@@ -2,7 +2,7 @@ import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatApp } from './chat.js';
-import { BOT_INVITE, StatusPanel } from './status.js';
+import { BOT_INVITE, StatusPanel, TierList, clanStatus } from './status.js';
 
 const page = 100;
 const low = (s) => (s || '').toLowerCase();
@@ -10,14 +10,21 @@ const low = (s) => (s || '').toLowerCase();
 const Chip = ({ role, onRemove }) => html`<span class="chip" style=${{ '--rank': role.color || '#ab9c8b' }}>${role.name}
   ${onRemove && html`<${Busy} class="chip-x" title="Снять роль" aria-label=${`Снять роль: ${role.name}`} onClick=${onRemove}><${Cross} /></${Busy}>`}</span>`;
 
+const LEAD = {
+  members: (st) => `Копия сервера ${st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`,
+  recruits: () => 'Испытательный срок. На сайте им открыт только чат рекрутов.',
+  reserve: () => 'Проверенные люди, у которых сейчас нет времени. Вернуть можно одной кнопкой.',
+};
 export function DiscordPage(props) {
   const { st, sub, isAdmin } = props;
+  const page = isAdmin && ['recruits', 'reserve'].includes(sub) ? sub : 'members';
   // Раздел открывается сразу чатом. У кого открытых чатов нет, видит участников
-  if (sub === 'chat' || (sub !== 'members' && st.myChats.length)) return html`<${ChatApp} ...${props} id=${sub === 'chat' ? props.third : null} />`;
-  return html`<section><${PageHead} title="Discord" count=${st.discord_members.length} nav=${[['discord/chat', 'Чат'], ['discord/members', 'Участники']]} current="discord/members"
-      lead=${`Копия сервера ${st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`}>
+  if (sub === 'chat' || (sub !== 'members' && page === 'members' && st.myChats.length)) return html`<${ChatApp} ...${props} id=${sub === 'chat' ? props.third : null} />`;
+  const count = (label) => st.discord_members.filter((m) => clanStatus(st, m) === label).length;
+  const nav = [['discord/chat', 'Чат'], ['discord/members', 'Участники'], ...(isAdmin ? [['discord/recruits', 'Рекруты'], ['discord/reserve', 'Резерв']] : [])];
+  return html`<section><${PageHead} title=${{ members: 'Discord', recruits: 'Рекруты', reserve: 'Резерв' }[page]} count=${page === 'members' ? st.discord_members.length : count(page === 'reserve' ? 'Резерв' : 'Рекрут')} nav=${nav} current=${`discord/${page}`} lead=${LEAD[page](st)}>
       ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}>`}</${PageHead}>
-    <${Members} ...${props} /></section>`;
+    ${page === 'members' ? html`<${Members} ...${props} />` : html`<${TierList} key=${page} ...${props} kind=${page === 'reserve' ? 'reserve' : 'recruit'} />`}</section>`;
 }
 
 function Members({ st, isAdmin, open, openMember }) {
@@ -34,7 +41,7 @@ function Members({ st, isAdmin, open, openMember }) {
   }, [st.discord_members]);
   const linked = new Map();
   for (const p of st.players) if (p.discord_id) linked.set(p.discord_id, [...(linked.get(p.discord_id) || []), p]);
-  const rankRoles = new Set(st.ranks.map((r) => r.discord_role_id).filter(Boolean));
+  const rankRoles = new Set(st.ranks.filter((r) => r.access).map((r) => r.discord_role_id).filter(Boolean));
   const top = (m) => Math.max(0, ...m.roles.map((r) => roleOf.get(r)?.position ?? 0));
   const t = low(q.trim());
   const shown = st.discord_members.filter((m) => (!t || low(m.nick).includes(t) || low(m.username).includes(t) || m.id === t)
@@ -107,7 +114,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
       <dl class="facts">
         <div><dt>Имя в Discord</dt><dd>${m.username}</dd></div>
         ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}
-        ${isAdmin && html`<div><dt>Доступ к сайту</dt><dd>${!profile ? 'Ещё не входил' : { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: 'Закрыт' }[profile.access]}</dd></div>`}
+        ${isAdmin && html`<div><dt>Доступ к сайту</dt><dd>${!profile ? 'Ещё не входил' : { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: { Рекрут: 'Чат рекрутов', Резерв: 'Чат резерва и летопись' }[!profile.manual && clanStatus(st, m)] || 'Закрыт' }[profile.access]}</dd></div>`}
         <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>
           ${isAdmin && html`<${Busy} class="link muted-link" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>

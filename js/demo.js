@@ -9,11 +9,11 @@ export class DemoStore extends Base {
     const back = (h) => new Date(Date.now() - h * 3600e3).toISOString();
     const discord_roles = [['d0', 'Рекрут', '#2ecc71', 1], ['d5', 'Строитель', '#b24a32', 2], ['d7', 'Резерв', '#8d93a1', 2.5], ['d1', 'Гражданин', '#ff0700', 3], ['d2', 'Сенатор', '#9e6bff', 4], ['d4', 'Модератор', '#2ecc71', 5], ['d3', 'Диктатор', '#f1c40f', 6]]
       .map(([id, name, color, position]) => ({ id, name, color, position, dangerous: id === 'd4', editable: position < 6 }));
-    const ranks = [{ id: 'r1', name: 'Сенатор', color: '#e0b04a', sort: 0, discord_role_id: 'd2', access: 'viewer' }, { id: 'r2', name: 'Гражданин', color: '#b9a58c', sort: 1, discord_role_id: 'd1', access: 'viewer' }];
+    const ranks = [{ id: 'r1', name: 'Сенатор', color: '#e0b04a', sort: 0, discord_role_id: 'd2', access: 'viewer' }, { id: 'r2', name: 'Гражданин', color: '#b9a58c', sort: 1, discord_role_id: 'd1', access: 'viewer' }, { id: 'r3', name: 'Рекрут', color: '#8fa36b', sort: 3, discord_role_id: 'd0', access: null }, { id: 'r4', name: 'Резерв', color: '#8d93a1', sort: 4, discord_role_id: 'd7', access: null }];
     const id = (i) => `1000000000000000${10 + i}`;
     const discord_members = [...names, 'Юлия', 'Гость', 'Марцелл'].map((nick, i) => ({
       id: id(i), nick, username: `user_${i}`, avatar_url: null, joined_at: back(9000 - i * 300),
-      roles: i < 4 ? ['d2', 'd1', ...(i === 1 ? ['d4'] : [])] : i < 15 ? ['d1', ...(i % 4 ? [] : ['d5'])] : i === 18 ? ['d0'] : i === 16 ? ['d7'] : [],
+      roles: i < 4 ? ['d2', 'd1', ...(i === 1 ? ['d4'] : [])] : i < 15 ? ['d1', ...(i % 4 ? [] : ['d5'])] : i === 18 ? ['d0'] : i === 16 || i === 15 ? ['d7'] : [],
     }));
     const servers = (i) => [
       { id: 's1', name: '[EU] Пример Вайп Четверг x2', hours: 41.5 + i, first: back(2000), last: back(3 + i * 7), online: i === 1 },
@@ -48,7 +48,7 @@ export class DemoStore extends Base {
     const stats = Object.fromEntries(wipes.map((w, k) => [w.id, names.map((_, i) => ({ wipe_id: w.id, player_id: `clan${i}`, base: tally(i, k + 3), last: Object.fromEntries(Object.entries(tally(i, k + 3)).map(([c, v]) => [c, v + (tally(i, k)[c] || 0)])), since: i === 5 && !w.ended_at ? back(20) : w.started_at, updated_at: back(0.3) })).filter((_, i) => i !== 9 && i !== 16)]));
     [9, 16].forEach((i) => { players[i].stats_hidden = true; });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
-    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }];
+    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }, { id: 'c4', channel_id: '200000000000000005', name: 'Рекруты', role_ids: ['d0', 'd1'], sort: 3 }, { id: 'c5', channel_id: '200000000000000006', name: 'Резерв', role_ids: ['d7', 'd1'], sort: 4 }];
     const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
     const chronicle = [
       { id: 'h1', title: 'Пример: вайп, на котором мы держали карьер', body: 'Стартовали ввосьмером и к вечеру поставили главный дом у карьера. Первую ночь отбивались от соседей с востока, утром сделали вылазку и забрали их ферму.\n\nНа третий день пришёл соседний клан, двенадцать человек. Крышу держали Децим и Кассия, остальные чинили стены. Отбились, потеряв только внешнее кольцо.\n\nЗапомнилось: печь, забытая у чужой двери, работала на нас ещё два дня.', pictures: ['img/testudo.webp', 'img/testudo-m.webp'], author_id: 'u2', author_name: 'Децим', author_avatar: null, created_at: back(60), edited_at: null },
@@ -59,17 +59,24 @@ export class DemoStore extends Base {
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
-      settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true, discord_can_ban: true, citizen_role_id: 'd1', reserve_role_id: 'd7' },
-      links: this.access === 'viewer' ? { tg_clan: 'https://t.me/example', tg_reserve: null } : { tg_clan: 'https://t.me/example', tg_reserve: 'https://t.me/example2' }, actions: [], chronicle, chronicle_comments,
+      settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true, discord_can_ban: true, citizen_role_id: 'd1', reserve_role_id: 'd7', recruit_role_id: 'd0', senate_role_id: 'd2' },
+      links: this.access === 'viewer' ? { tg_clan: 'https://t.me/example', tg_reserve: null, tg_senate: null } : { tg_clan: 'https://t.me/example', tg_reserve: 'https://t.me/example2', tg_senate: 'https://t.me/example3' }, actions: [], chronicle, chronicle_comments,
       pub: {
         site: { id: true, tagline: 'Клан в Rust', about: 'Здесь будет ваш рассказ о клане: чем живёте, на каких серверах играете и кого ищете.', manifest: '', banner_url: null, join_url: null, wipe_time: null },
         news: [{ id: 'n1', title: 'Пример новости: новый вайп в четверг', body: 'Сбор за час до старта. Роли и задачи раздаём в голосовом канале.', published_at: back(20) },
           { id: 'n2', title: 'Пример новости: набор строителей', body: 'Нужны двое, кто умеет быстро поднимать базу.', published_at: back(190) }],
-        channels: [{ id: 'c1', url: 'https://www.youtube.com/@example', title: 'Пример канала', avatar_url: null, sort: 0 }],
-        videos: ['Рейд на рассвете', 'Как мы держали крышу', 'Первый день вайпа'].map((title, i) => ({ id: `demo${i}`, channel_id: 'c1', title, published_at: back(50 + i * 90) })),
+        channels: [{ id: 'c1', url: 'https://www.youtube.com/@example', title: 'Пример канала', avatar_url: null, sort: 0 }, { id: 'c2', url: 'https://www.youtube.com/@example2', title: 'Второй канал', avatar_url: null, sort: 1 }],
+        videos: ['Рейд на рассвете', 'Как мы держали крышу', 'Первый день вайпа', 'Ферма за один вечер', 'Стрим: ищем карьер'].map((title, i) => ({ id: `demo${i}`, channel_id: i < 3 ? 'c1' : 'c2', title, published_at: back(50 + i * 90) })),
       },
     });
     this.recompute();
+    // Урезанный доступ: база таким людям больше ничего и не отдаёт
+    if (['recruit', 'reserve'].includes(this.access)) {
+      const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
+      this.hidden = { discord_members: s.discord_members, chats: s.chats };
+      this.set({ phase: 'pending', tier: this.access, guild: 'Пример', me: { ...s.me, access: 'pending', manual: false }, myChats: s.chats.filter((c) => c.role_ids.includes(mine)).map(({ id, name }) => ({ id, name, tab: false })),
+        links: { tg_clan: null, tg_reserve: this.access === 'reserve' ? 'https://t.me/example2' : null, tg_senate: null }, settings: null, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', ...(this.access === 'recruit' ? ['chronicle', 'chronicle_comments'] : [])].map((k) => [k, []])) });
+    }
   }
 
   hit(row, match) { return Object.entries(match).every(([k, v]) => row[k] === v); }
@@ -162,8 +169,9 @@ export class DemoStore extends Base {
   }
   async chat(body) {
     const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
-    if (body.action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true, writable: true })) };
-    const people = this.state.discord_members, who = (nick) => people.find((m) => m.nick === nick);
+    if (body.action === 'feed' && location.search.includes('slow')) await new Promise((ok) => setTimeout(ok, 1500));
+    if (body.action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка'], ['200000000000000005', 'рекруты'], ['200000000000000006', 'резерв']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true, writable: name !== 'сенат', sees: name === 'сенат' ? ['d2'] : ['d1', 'd2', 'd0', ...(name === 'резерв' ? ['d7'] : [])] })) };
+    const people = (this.hidden || this.state).discord_members, who = (nick) => people.find((m) => m.nick === nick);
     const base = { type: 0, edited: false, text: '', mentions: {}, files: [], embeds: [], stickers: [], reactions: [], reply: null, poll: null, forward: null, thread: null };
     const pic = (url, w, h, name) => ({ id: name, name, kind: 'image', url, proxy: url, w, h, size: 64000 });
     const form = body instanceof FormData ? Object.fromEntries(body) : body, chat = form.chat;
@@ -185,7 +193,7 @@ export class DemoStore extends Base {
         say(3, 'Флавия', chat === 'c3' ? 'Это пример сенатского чата.' : 'Буду к началу.'), say(2, 'Флавия', '🔥🔥🔥')];
       return list;
     })();
-    const all = this.talk[chat], me = this.state.discord_members[0];
+    const all = this.talk[chat], me = people[0];
     if (form.action === 'delete') { this.talk[chat] = all.filter((m) => m.id !== form.message); return { ok: true }; }
     if (form.action === 'send') {
       const src = all.find((m) => m.id === form.reply), files = body.getAll('file').map((f, i) => ({ ...pic(URL.createObjectURL(f), 1200, 800, `картинка ${i + 1}`) }));
@@ -193,7 +201,7 @@ export class DemoStore extends Base {
       this.talk[chat] = [...all, message];
       return { message };
     }
-    return { messages: all, more: false, no_content: false, can: { state: chat === 'c3' ? 'closed' : 'ok', files: true }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: this.state.chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
+    return { messages: all, more: false, no_content: false, can: { state: chat === 'c3' ? 'channel' : 'ok', files: true, bot: 'SPQR', channel: 'сенат' }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: (this.hidden || this.state).chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
   }
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
@@ -260,11 +268,11 @@ export class DemoStore extends Base {
   dropPictures() {}
   async setStatus({ kind, member, text, reason, name }) {
     const s = this.state, m = s.discord_members.find((x) => x.id === member), clan = s.ranks.map((r) => r.discord_role_id);
-    const off = kind === 'citizen' ? ['d7'] : [...clan, ...(kind === 'out' ? ['d7'] : [])], add = { citizen: 'd1', reserve: 'd7' }[kind];
+    const off = kind === 'citizen' ? ['d7', 'd0'] : [...clan, 'd7', 'd0'], add = { recruit: 'd0', citizen: 'd1', reserve: 'd7' }[kind];
     this.set({
       discord_members: ['ban', 'enemy'].includes(kind) ? s.discord_members.filter((x) => x.id !== member)
         : s.discord_members.map((x) => (x.id !== member ? x : { ...x, roles: [...x.roles.filter((r) => !off.includes(r) && r !== add), ...(add ? [add] : [])] })),
-      players: s.players.map((p) => (p.discord_id === member ? { ...p, side: ['citizen', 'reserve'].includes(kind) ? 'clan' : 'guest' } : p)),
+      players: s.players.map((p) => (p.discord_id === member ? { ...p, side: ['recruit', 'citizen', 'reserve'].includes(kind) ? 'clan' : 'guest' } : p)),
       actions: [{ id: crypto.randomUUID(), kind, discord_id: member, name: m?.nick || name, reason, delivery: text ? 'sent' : null, by_name: 'Ты', created_at: new Date().toISOString(), undone_at: null }, ...s.actions],
     });
     this.recompute();
@@ -273,7 +281,7 @@ export class DemoStore extends Base {
   async unban(id) { this.set({ actions: this.state.actions.map((a) => (a.id === id ? { ...a, undone_at: new Date().toISOString() } : a)) }); }
   async loadActions() {}
   async saveLinks(patch) { this.set({ links: patch }); }
-  async setStatusRoles(c, v) { this.set({ settings: { ...this.state.settings, citizen_role_id: c || null, reserve_role_id: v || null } }); }
+  async setStatusRoles(r) { this.set({ settings: { ...this.state.settings, citizen_role_id: r.citizen || null, reserve_role_id: r.reserve || null, recruit_role_id: r.recruit || null, senate_role_id: r.senate || null } }); }
   async setRole(member, role, on) {
     this.set({ discord_members: this.state.discord_members.map((m) => (m.id !== member ? m : { ...m, roles: on ? [...m.roles, role] : m.roles.filter((r) => r !== role) })) });
     this.recompute();
