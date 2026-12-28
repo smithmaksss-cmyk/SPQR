@@ -58,7 +58,7 @@ export class DemoStore extends Base {
       { id: 'h2', title: 'Пример: короткий вайп перед праздниками', body: 'Играли вчетвером, без спешки. Поставили маленькую базу у маяка, выбили чертежи и проверили новую схему ловушек.\n\nСхема сработала дважды.', author_id: 'u1', author_name: 'Ты', author_avatar: null, created_at: back(780), edited_at: null }].reverse();
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-29', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
+    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-30', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
@@ -221,7 +221,11 @@ export class DemoStore extends Base {
     this.set({ tg: { ...this.board }, tgTodo: this.board.room.filter((r) => r.leave).length + this.board.invites.length });
   }
   loadTodo() {}
-  async tgMatch(tg, d) { this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
+  async tgMatch(tg, d) { if (!d) { const i = Number(tg) - 500, k = Object.keys(this.tgHand || {}).find((x) => this.tgHand[x]?.id === tg) || this.state.discord_members[i]?.id; this.tgHand = { ...this.tgHand, [k]: null }; } this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
+  async tgPerson(d) { await this.loadBoard(); const i = this.state.discord_members.findIndex((m) => m.id === d), l = this.tgHand?.[d]; const on = l !== null && (l || this.board.reach.includes(d));
+    return { bot: 'spqr_example_bot', tg_id: on ? l?.id || String(500 + i) : null, name: on ? l?.name ?? this.state.discord_members[i].nick : null, username: null, how: l ? 'admin' : 'self', started: on ? !l : false, quiet: false }; }
+  async tgPass() { return 'a'.repeat(32); }
+  async tgLink(who, d) { this.board.room = this.board.room.map((r) => (r.tg_id === who ? { ...r, discord_id: d, how: 'admin', tier: 'citizen', on_server: true } : r)); this.tgHand = { ...this.tgHand, [d]: { id: who, name: '' } }; return { ok: true, started: false, known: false }; }
   async tgSkip(id) { this.board.invites = this.board.invites.filter((i) => i.id !== id); }
   async tgMain() {}
   async tgMe() { return { bot: 'spqr_example_bot', name: 'Маркус', username: 'markus', linked: !this.noTg, started: !this.noTg }; }

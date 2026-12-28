@@ -1118,10 +1118,13 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .bot-steps .ok { border-color: #4f7a3c; }
 .bot-steps .rows { width: 100%; }
 .bot-steps .notice { margin: 0; }
-.my-tg { display: grid; gap: 10px; justify-items: start; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.my-tg:nth-child(2) { margin-top: 0; padding-top: 0; border-top: 0; }
+.my-tg { display: grid; gap: 12px; justify-items: start; }
+.tg-way { display: grid; gap: 12px; justify-items: start; }
+.tg-way .field { width: 100%; max-width: 420px; }
+.tg-way + .tg-way { margin-top: 8px; }
+.to-call { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.to-list .link { font-size: 14px; }
 .tabs .tab-menu a { justify-content: space-between; }
-.me-cols > .panel:has(> h2:only-child) { display: none; }
 @media (max-width: 1180px) { .compose { grid-template-columns: minmax(0, 1fr); } .compose-text { position: static; } }
 @media (max-width: 900px) { .tg-row { grid-template-columns: minmax(0, 1fr); } .to-list th:not(:first-child), .to-list td:not(:first-child) { width: 84px; padding: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }

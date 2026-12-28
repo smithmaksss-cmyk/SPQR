@@ -459,6 +459,9 @@ export class LiveStore extends Base {
   async loadBoard() { const tg = await this.run(this.db.rpc('tg_board')); this.set({ tg }); this.loadTodo(); }
   loadTodo() { if (['admin', 'owner'].includes(this.state.me?.access)) this.db.rpc('tg_todo').then(({ data }) => { if (typeof data === 'number') this.set({ tgTodo: data }); }, () => {}); }
   tgMatch(p_tg, p_discord) { return this.run(this.db.rpc('tg_match', { p_tg, p_discord })); }
+  tgPerson(p_discord) { return this.run(this.db.rpc('tg_person', { p_discord })); }
+  tgPass(p_discord) { return this.run(this.db.rpc('tg_pass', { p_discord })); }
+  tgLink(who, discord_id) { return this.tgDo({ action: 'link', who, discord_id }); }
   tgSkip(p_id) { return this.run(this.db.rpc('tg_invite_skip', { p_id })); }
   tgMain(p_chat) { return this.run(this.db.rpc('tg_main', { p_chat })); }
   tgMe() { return this.run(this.db.rpc('tg_me')); }

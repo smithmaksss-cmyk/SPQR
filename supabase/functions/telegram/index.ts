@@ -196,6 +196,13 @@ async function chatInfo(chat: any, me: any, old?: number) {
   known = null;
 }
 
+// Сидит ли человек в основном чате прямо сейчас
+async function seatNow(s: any, user: any) {
+  if (!s.main_chat) return;
+  const now = await tg("getChatMember", { chat_id: s.main_chat, user_id: user.id }).catch(() => null);
+  if (now) await sql("tg_seen", { p_chat: s.main_chat, p_rows: [seat(now.user ?? user, isIn(now), { boss: isBoss(now) })] });
+}
+
 async function onUpdate(u: any) {
   if (u.my_chat_member) {
     const { chat, from, new_chat_member: me } = u.my_chat_member;
@@ -232,15 +239,13 @@ async function onUpdate(u: any) {
   const start = String(m.text ?? "").match(/^\/start(?:@\w+)?(?:\s+([0-9a-f]{32}))?\s*$/);
   if (start) {
     const r = await sql("tg_start", { p_code: start[1] ?? null, p_tg: m.from.id, p_name: nameOf(m.from), p_username: m.from.username ?? null });
-    if (r.bad_code) return void await say(`Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me`);
-    if (!r.on) return void await say(`Привет! Это бот клана SPQR. Чтобы получать уведомления, открой свой профиль на сайте и нажми «Привязать Telegram»: ${SITE}#/me`);
-    await say(`Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Отключить их можно командой /stop`);
-    if (s.main_chat) {
-      const now = await tg("getChatMember", { chat_id: s.main_chat, user_id: m.from.id }).catch(() => null);
-      if (now) await sql("tg_seen", { p_chat: s.main_chat, p_rows: [seat(m.from, isIn(now), { boss: isBoss(now) })] });
-    }
+    if (r.bad_code) return void await say(`Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me\nЕсли ссылку дал админ, попроси у него новую.`);
+    if (!r.on) return void await say(`Привет! Это бот клана SPQR. Чтобы получать уведомления, открой свой профиль на сайте и нажми «Привязать Telegram»: ${SITE}#/me\n\nИли отправь админу клана свой Telegram ID, он привяжет сам: ${m.from.id}`);
+    await say(`Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Отключить их можно командой /stop\n\nПравила и согласие на обработку данных: ${SITE}#/consent`);
+    await seatNow(s, m.from);
     return;
   }
+  if (/^\/id\b/.test(m.text ?? "")) return void await say(`Твой Telegram ID: ${m.from.id}`);
   if (/^\/stop\b/.test(m.text ?? "")) { await sql("tg_silent", { p_tg: m.from.id }); await say("Уведомления отключены. Включить снова: /start"); return; }
   await say("Я только присылаю уведомления и ответов не читаю. По делу пиши главам клана.");
 }
@@ -253,7 +258,7 @@ async function setup() {
     url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram`, secret_token: s.secret, max_connections: 10,
     allowed_updates: ["message", "my_chat_member", "chat_member"], drop_pending_updates: !s.connected_at,
   });
-  await tg("setMyCommands", { commands: [{ command: "start", description: "Включить уведомления" }, { command: "stop", description: "Отключить уведомления" }], scope: { type: "all_private_chats" } }).catch(() => {});
+  await tg("setMyCommands", { commands: [{ command: "start", description: "Включить уведомления" }, { command: "stop", description: "Отключить уведомления" }, { command: "id", description: "Узнать свой Telegram ID" }], scope: { type: "all_private_chats" } }).catch(() => {});
   await sql("tg_connected", { p_bot: me.id, p_username: me.username });
   known = null;
   return reply({ ok: true, bot: me.username });
@@ -289,6 +294,21 @@ async function kick(user: string, id: number) {
   try { await tg("banChatMember", { chat_id: c.chat, user_id: id }); } catch (e) { return reply({ error: rightsOr(e, "Telegram не дал удалить этого человека") }, 502); }
   await sql("tg_kicked", { p_tg: id, p_by: c.by });
   return reply({ ok: true });
+}
+
+// Админ привязывает Telegram по ID. Первым бот написать не может, поэтому заодно проверяем, нажат ли «Старт»
+async function link(user: string, who: string, discord: string) {
+  const id = /^\d+$/.test(who) ? who : await sql("tg_by_name", { p_username: who.replace(/^@/, "") });
+  if (!id) return reply({ error: "Этого ника бот ещё не встречал. Вставь числовой ID или отправь человеку личную ссылку" }, 404);
+  const missing = (e: unknown) => { if (e instanceof TgError && (e.code === 400 || e.code === 403)) return null; throw e; };
+  const chat = await tg("getChat", { chat_id: Number(id) }).catch(missing);
+  if (chat && chat.type !== "private") return reply({ error: "Это ID чата, а не человека" }, 400);
+  const open = !!chat && !!await tg("sendChatAction", { chat_id: Number(id), action: "typing" }).catch(missing);
+  const r = await sql("tg_link", { p_user: user, p_tg: Number(id), p_discord: discord, p_name: chat ? nameOf(chat) : "", p_username: chat?.username ?? null, p_open: open });
+  if (r.error) return reply({ error: r.error }, 409);
+  await seatNow(await state(), { id: Number(id), first_name: chat?.first_name, last_name: chat?.last_name, username: chat?.username });
+  if (r.started) await tg("sendMessage", { chat_id: Number(id), text: `Готово, ${r.nick}! Админ клана SPQR привязал твой Telegram, сюда будут приходить уведомления. Отключить их можно командой /stop\n\nПравила и согласие на обработку данных: ${SITE}#/consent` }).catch(() => {});
+  return reply({ ok: true, started: r.started, known: !!chat });
 }
 
 async function invite(user: string, id: string) {
@@ -349,6 +369,7 @@ Deno.serve(async (req) => {
     if (body?.action === "setup") return access === "owner" ? await setup() : reply({ error: "Бота подключает владелец сайта" }, 403);
     if (body?.action === "check") return await check();
     if (body?.action === "kick" && /^\d{1,16}$/.test(String(body.tg_id))) return await kick(auth.user.id, Number(body.tg_id));
+    if (body?.action === "link" && /^(\d{3,16}|@?[A-Za-z]\w{3,31})$/.test(String(body.who)) && /^\d{5,25}$/.test(String(body.discord_id))) return await link(auth.user.id, String(body.who), String(body.discord_id));
     if (body?.action === "invite" && /^[0-9a-f-]{36}$/.test(String(body.id))) return await invite(auth.user.id, body.id);
     return reply({ error: "Неизвестное действие" }, 400);
   } catch (e) {

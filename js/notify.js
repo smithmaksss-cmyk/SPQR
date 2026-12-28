@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search } from './ui.js';
+import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
 import { plural, people, fmtFull, ago } from './logic.js';
 import { clanStatus } from './status.js';
 import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
@@ -24,7 +24,7 @@ export function NotifyPage({ st, sub, isOwner, openMember }) {
   return html`<section class="notify"><${PageHead} title="Рассылка" lead=${lead} nav=${nav} current=${page ? `notify/${page}` : 'notify'} />
     ${page === 'log' ? html`<${Log} st=${st} />` : !board ? html`<p class="muted">Загрузка…</p>`
       : page === 'chat' ? html`<${Chat} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`
-      : page === 'bot' ? html`<${Bot} b=${board} />` : html`<${Compose} st=${st} b=${board} isOwner=${isOwner} />`}</section>`;
+      : page === 'bot' ? html`<${Bot} b=${board} />` : html`<${Compose} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`}</section>`;
 }
 
 /* ---------- Новое уведомление ---------- */
@@ -34,7 +34,7 @@ function Tick({ on, some, disabled, onChange, label }) {
   return html`<input type="checkbox" class="tick" ref=${ref} checked=${on} disabled=${disabled} aria-label=${label} onChange=${(e) => onChange(e.target.checked)} />`;
 }
 
-function Compose({ st, b, isOwner }) {
+function Compose({ st, b, isOwner, openMember }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [tier, setTier] = useState('Гражданин');
@@ -55,6 +55,11 @@ function Compose({ st, b, isOwner }) {
   const usable = (via) => shown.map((x) => x.m.id).filter((id) => via === 'discord' || reach.has(id));
   const head = (via) => { const list = usable(via), n = list.filter((id) => pick[via].has(id)).length; return html`<th><label>${VIA[via]}<${Tick} on=${list.length > 0 && n === list.length} some=${n > 0} disabled=${!list.length} label=${`${VIA[via]}: отметить всех в списке`} onChange=${(on) => set(via, list, on)} /></label></th>`; };
   const ready = (text.trim() || pics.list.length) && text.length <= MAX && total > 0;
+  const lost = b.bot && !text ? shown.map((x) => x.m.id).filter((id) => !reach.has(id)) : [];
+  const call = () => {
+    setText(`Привяжи Telegram, чтобы сборы и новости клана приходили туда.\n1. Открой свой профиль на сайте: ${location.origin}${location.pathname}#/me\n2. Нажми «Привязать Telegram», а в боте «Старт».`);
+    setPick({ discord: new Set(lost), telegram: new Set() });
+  };
   const send = async () => {
     const targets = Object.entries(chosen).flatMap(([via, list]) => list.map((id) => ({ id, via })));
     const ok = await attempt(() => store.sendNotice(draft.current, text.trim(), pics.list, targets));
@@ -73,12 +78,13 @@ function Compose({ st, b, isOwner }) {
       ${!b.bot && html`<p class="notice">Бот Telegram ещё не подключён, пока можно отправлять только в Discord.${isOwner ? html` <a href="#/notify/bot">Подключить</a>` : ''}</p>`}
       <button class="btn btn-main btn-big" disabled=${!ready} onClick=${() => setAsking(true)}>Разослать уведомления</button>
       <p class="muted">${total ? `Discord: ${chosen.discord.length}, Telegram: ${chosen.telegram.length}` : 'Отметь, кому и куда отправить.'}</p></div>
-    <div><div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" />
+    <div>${lost.length > 0 && html`<p class="to-call"><span class="muted">Без Telegram в этом списке: ${lost.length}</span><button type="button" class="btn" onClick=${call}>Позвать их привязать Telegram</button></p>`}
+      <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" />
         <div class="segments" role="group" aria-label="Кого показать">${[...TIERS, ['', 'Все']].map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${tier === k} onClick=${() => setTier(k)}>${label} ${k ? clan.filter((x) => x.tier === k).length : clan.length}</button>`)}</div></div>
       <div class="panel list-panel to-list"><table><thead><tr><th>Кому</th>${head('discord')}${head('telegram')}</tr></thead>
         <tbody>${shown.map(({ m, tier: k }) => html`<tr key=${m.id}><td><span class="to-who"><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span>${m.nick}</span>${!tier && html`<small>${k}</small>`}</span></td>
           <td><label><${Tick} on=${pick.discord.has(m.id)} label=${`${m.nick}, Discord`} onChange=${(on) => set('discord', [m.id], on)} /></label></td>
-          <td>${reach.has(m.id) ? html`<label><${Tick} on=${pick.telegram.has(m.id)} label=${`${m.nick}, Telegram`} onChange=${(on) => set('telegram', [m.id], on)} /></label>` : html`<small>не привязан</small>`}</td></tr>`)}</tbody></table>
+          <td>${reach.has(m.id) ? html`<label><${Tick} on=${pick.telegram.has(m.id)} label=${`${m.nick}, Telegram`} onChange=${(on) => set('telegram', [m.id], on)} /></label>` : html`<button type="button" class="link" title="Привязать Telegram" onClick=${() => openMember(m.id)}>Привязать</button>`}</td></tr>`)}</tbody></table>
         ${!shown.length && html`<p class="muted to-none">Никого не нашлось.</p>`}</div></div>
     ${asking && html`<${Dialog} title="Разослать уведомления?" onClose=${() => setAsking(false)}>
       <p>Уйдёт ${msgs(total)}: в Discord ${chosen.discord.length}, в Telegram ${chosen.telegram.length}. Отправленное вернуть нельзя.</p>
@@ -168,7 +174,7 @@ function Match({ st, b, r, onClose }) {
     .sort((a, c) => (c.username.toLowerCase() === like) - (a.username.toLowerCase() === like) || (clanStatus(st, a) === 'Не в клане') - (clanStatus(st, c) === 'Не в клане') || a.nick.localeCompare(c.nick, 'ru'));
   return html`<${Dialog} title=${`Кто это: ${r.name}`} onClose=${onClose}>${r.username && html`<p class="muted">${at(r.username)}</p>`}
     <${Search} value=${q} onInput=${setQ} label="Ник в Discord" />
-    <ul class="picker-rows">${list.slice(0, 30).map((m) => html`<li key=${m.id}><${Busy} class="pick" onClick=${async () => { if (await attempt(async () => { await store.tgMatch(r.tg_id, m.id); await store.loadBoard(); }, 'Запомнил')) onClose(); }}><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span class="who-text"><span class="who-name">${m.nick}</span><span class="who-sub">${clanStatus(st, m)}</span></span><span class="pick-action">Это он</span></${Busy}></li>`)}</ul></${Dialog}>`;
+    <ul class="picker-rows">${list.slice(0, 30).map((m) => html`<li key=${m.id}><${Busy} class="pick" onClick=${async () => { if (await attempt(async () => { await store.tgLink(r.tg_id, m.id); await store.loadBoard(); }, 'Запомнил')) onClose(); }}><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} /><span class="who-text"><span class="who-name">${m.nick}</span><span class="who-sub">${clanStatus(st, m)}</span></span><span class="pick-action">Это он</span></${Busy}></li>`)}</ul></${Dialog}>`;
 }
 
 /* ---------- Подключение ---------- */
@@ -188,21 +194,54 @@ function Bot({ b }) {
       <button class="btn btn-quiet" onClick=${() => store.loadBoard().catch(fail)}>Обновить список</button></li></ol>`;
 }
 
+/* ---------- Карточка участника: Telegram, который привязывает админ ---------- */
+export function MemberTelegram({ st, member: m }) {
+  const [t, setT] = useState(null);
+  const [q, setQ] = useState('');
+  const load = async () => setT(await store.tgPerson(m.id));
+  useEffect(() => { load().catch(fail); }, []);
+  // Открыта страница рассылки: список получателей под карточкой тоже обновляем
+  const again = async () => { await load(); if (st.tg) await store.loadBoard(); };
+  if (!t) return null;
+  const who = q.trim(), good = /^(\d{3,16}|@?[A-Za-z]\w{3,31})$/.test(who);
+  const link = () => attempt(async () => {
+    const r = await store.tgLink(who, m.id);
+    setQ('');
+    await again();
+    toast(r.started ? 'Telegram привязан, бот написал человеку' : 'Telegram привязан. Осталось, чтобы человек нажал «Старт»');
+  });
+  const pass = () => attempt(async () => { await copy(`https://t.me/${t.bot}?start=${await store.tgPass(m.id)}`, 'Личная ссылка скопирована'); });
+  const inClan = clanStatus(st, m) !== 'Не в клане';
+  return html`<section class="link-steam"><h3>Telegram</h3>
+    ${!t.bot ? html`<p class="muted">Бот Telegram ещё не подключён.</p>` : t.tg_id ? html`
+      <dl class="facts"><div><dt>Аккаунт</dt><dd>${[t.name, at(t.username)].filter(Boolean).join(', ') || 'Имя появится после «Старт»'}</dd></div><div><dt>User ID</dt><dd>${t.tg_id}</dd></div>
+        <div><dt>Уведомления</dt><dd>${t.started ? 'Приходят' : t.quiet ? 'Человек их отключил' : 'Ждём, когда нажмёт «Старт»'}</dd></div></dl>
+      ${!t.started && html`<p class="muted">${t.quiet ? 'Включить их снова может только он сам: открыть бота и нажать «Старт».' : `Бот не может написать первым. Попроси человека открыть @${t.bot} и нажать «Старт».`}</p>`}
+      <div class="actions">${!t.started && html`<button class="btn" onClick=${() => copy(`https://t.me/${t.bot}?start`, 'Ссылка на бота скопирована')}>Скопировать ссылку на бота</button>`}
+        <${Confirm} ask="Отвязать Telegram" sure="Точно отвязать" onYes=${() => attempt(async () => { await store.tgMatch(t.tg_id, null); await again(); }, 'Telegram отвязан')} /></div>`
+    : html`${inClan && html`<div class="tg-way"><p>Проще всего отправить человеку личную ссылку. Он откроет её, нажмёт «Старт», и Telegram привяжется сам. Ссылка сработает один раз и действует 7 дней.</p>
+        <${Busy} class="btn btn-main" onClick=${pass}>Скопировать личную ссылку</${Busy}></div>`}
+      <form class="tg-way" onSubmit=${(e) => { e.preventDefault(); if (good) link(); }}><label class="field"><span>Или привяжи сам по user ID</span>
+        <input value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Например, 123456789" autocomplete="off" />
+        <small>Свой ID человек узнает у бота @${t.bot} командой /id. Подойдёт и @ник, если бот уже видел этого человека.</small></label>
+        <${Busy} class="btn" disabled=${!good} onClick=${link}>Привязать по ID</${Busy}></form>`}
+  </section>`;
+}
+
 /* ---------- Профиль: привязать свой Telegram ---------- */
 export function MyTelegram() {
   const [me, setMe] = useState(null);
-  const load = () => store.tgMe().then(setMe, () => {});
+  const load = () => store.tgMe().then(setMe, () => setMe((x) => x || { error: true }));
   // Человек возвращается из Telegram на вкладку: сразу показываем результат
   useEffect(() => { load(); addEventListener('focus', load); return () => removeEventListener('focus', load); }, []);
-  if (!me?.bot) return null;
+  if (!me) return html`<p class="muted">Загрузка…</p>`;
+  if (me.error) return html`<p class="muted">Не удалось узнать, привязан ли Telegram.</p><button class="btn" onClick=${load}>Проверить ещё раз</button>`;
+  if (!me.bot) return html`<p class="muted">Привязать Telegram можно будет, когда владелец сайта подключит бота.</p>`;
   // Вкладку открываем до запроса, иначе браузер примет её за рекламу
-  const link = () => {
-    const tab = open('about:blank', '_blank');
-    return attempt(async () => {
-      try { const url = `https://t.me/${me.bot}?start=${await store.tgCode()}`; if (tab) { tab.opener = null; tab.location.replace(url); } else location.href = url; } catch (e) { tab?.close(); throw e; }
-    });
-  };
+  const link = () => { const tab = open('about:blank', '_blank'); return attempt(async () => { try { const url = `https://t.me/${me.bot}?start=${await store.tgCode()}`; if (tab) { tab.opener = null; tab.location.replace(url); } else location.href = url; } catch (e) { tab?.close(); throw e; } }); };
   const who = [me.name, at(me.username)].filter(Boolean).join(', ');
-  return html`<div class="my-tg"><h3>Уведомления</h3>${me.linked && me.started ? html`<p>Приходят в Telegram: ${who}.</p><${Confirm} ask="Отвязать" sure="Точно отвязать" onYes=${() => attempt(async () => { await store.tgUnlink(); await load(); }, 'Telegram отвязан')} />`
-    : html`<p class="muted">${me.linked ? 'Уведомления в Telegram отключены.' : 'Привяжи Telegram, чтобы получать сборы и новости клана.'} В Telegram нажми «Старт». Сайт сохранит номер, имя и ник твоего аккаунта Telegram, их увидят админы.</p><${Busy} class="btn" onClick=${link}>${me.linked ? 'Включить' : 'Привязать Telegram'}</${Busy}>`}</div>`;
+  return html`<div class="my-tg">${me.linked ? html`<dl class="facts">${who && html`<div><dt>Аккаунт</dt><dd>${who}</dd></div>`}<div><dt>Уведомления</dt><dd>${me.started ? 'Приходят' : 'Не приходят'}</dd></div></dl>` : ''}
+    ${me.linked && me.started ? html`<${Confirm} ask="Отвязать" sure="Точно отвязать" onYes=${() => attempt(async () => { await store.tgUnlink(); await load(); }, 'Telegram отвязан')} />`
+      : html`<p class="muted">${me.linked ? 'Telegram привязан, осталось включить уведомления.' : 'Привяжи Telegram, чтобы получать сборы и новости клана.'} Откроется бот, нажми в нём «Старт». Имя, ник и номер аккаунта увидят админы.</p>
+        <${Busy} class="btn btn-main" onClick=${link}>${me.linked ? 'Включить уведомления' : 'Привязать Telegram'}</${Busy}>`}</div>`;
 }

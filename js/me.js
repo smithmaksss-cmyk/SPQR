@@ -65,10 +65,10 @@ export function MePage({ st, waiting }) {
             ${st.pub?.site?.join_url && html`<p><a class="btn btn-main" href=${st.pub.site.join_url} target="_blank" rel="noopener noreferrer">Зайти на сервер</a></p>`}`}
       </section>
       ${(!waiting || st.tier) && html`<section class="panel"><h2>Telegram</h2>
-        ${st.links?.tg_clan && html`<p><a class="btn btn-main" href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer">Чат клана SPQR</a></p>`}
+        <${MyTelegram} />
+        ${st.links?.tg_clan && html`<p><a class="btn" href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer">Чат клана SPQR</a></p>`}
         ${st.links?.tg_senate && html`<p><a class="btn" href=${st.links.tg_senate} target="_blank" rel="noopener noreferrer">Чат сената</a></p>`}
-        ${st.links?.tg_reserve && html`<p><a class="btn" href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer">Чат резерва</a></p>`}
-        <${MyTelegram} /></section>`}
+        ${st.links?.tg_reserve && html`<p><a class="btn" href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer">Чат резерва</a></p>`}</section>`}
       ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section class="panel"><h2>Этот вайп</h2><dl class="facts">
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}

@@ -2,6 +2,7 @@ import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatApp } from './chat.js';
+import { MemberTelegram } from './notify.js';
 import { BOT_INVITE, StatusPanel, TierList, clanStatus } from './status.js';
 
 const page = 100;
@@ -134,6 +135,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
             <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} /><span class="who-text"><span class="who-name">${playerName(p)}</span><span class="who-sub">${p.steam_id}</span></span>
             <span class="pick-action">Привязать</span></${Busy}></li>`)}</ul>
           ${!options.length && html`<p class="muted">Свободных игроков нет. Вставь SteamID или ссылку, и человек добавится в базу.</p>`}`}
-    </section>`}
+    </section>
+    <${MemberTelegram} key=${m.id} st=${st} member=${m} />`}
   </${Dialog}>`;
 }
