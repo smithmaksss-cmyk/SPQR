@@ -1,7 +1,7 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
-import { ChatPage } from './chat.js';
+import { ChatApp } from './chat.js';
 import { BOT_INVITE, StatusPanel } from './status.js';
 
 const page = 100;
@@ -11,11 +11,13 @@ const Chip = ({ role, onRemove }) => html`<span class="chip" style=${{ '--rank':
   ${onRemove && html`<${Busy} class="chip-x" title="Снять роль" aria-label=${`Снять роль: ${role.name}`} onClick=${onRemove}><${Cross} /></${Busy}>`}</span>`;
 
 export function DiscordPage(props) {
-  const chat = props.sub === 'chat';
-  return html`<section><${PageHead} title="Discord" count=${chat ? null : props.st.discord_members.length} nav=${[['discord', 'Участники'], ['discord/chat', 'Чаты']]} current=${chat ? 'discord/chat' : 'discord'}
-      lead=${chat ? 'Живые чаты сервера. Открыты те, что доступны твоим ролям.' : `Копия сервера ${props.st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`}>
-      ${!chat && props.isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}>`}</${PageHead}>
-    ${chat ? html`<${ChatPage} ...${props} />` : html`<${Members} ...${props} />`}</section>`;
+  const { st, sub, isAdmin } = props;
+  // Раздел открывается сразу чатом. У кого открытых чатов нет, видит участников
+  if (sub === 'chat' || (sub !== 'members' && st.myChats.length)) return html`<${ChatApp} ...${props} id=${sub === 'chat' ? props.third : null} />`;
+  return html`<section><${PageHead} title="Discord" count=${st.discord_members.length} nav=${[['discord/chat', 'Чат'], ['discord/members', 'Участники']]} current="discord/members"
+      lead=${`Копия сервера ${st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`}>
+      ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}>`}</${PageHead}>
+    <${Members} ...${props} /></section>`;
 }
 
 function Members({ st, isAdmin, open, openMember }) {

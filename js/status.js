@@ -2,8 +2,8 @@ import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Dialog, Busy, Confirm } from './ui.js';
 import { fmtFull } from './logic.js';
 
-// Права «Банить участников» и «Управлять ролями»
-export const BOT_INVITE = 'https://discord.com/oauth2/authorize?client_id=1586860462543470693&scope=bot&permissions=268435460';
+// Права: банить участников, управлять ролями и вебхуками, видеть каналы и их историю
+export const BOT_INVITE = 'https://discord.com/oauth2/authorize?client_id=1586860462543470693&scope=bot&permissions=805372932';
 const SITE = 'https://smithmaksss-cmyk.github.io/SPQR/';
 const DONE = { citizen: 'Дано гражданство', reserve: 'Переведён в резерв', out: 'Выгнан из клана', ban: 'Забанен в Discord', enemy: 'Враг народа, забанен в Discord' };
 const ACT = { citizen: 'Дать гражданство', reserve: 'Перевести в резерв', out: 'Выгнать из клана', ban: 'Забанить' };
@@ -37,7 +37,7 @@ const letter = (kind, links) => ({
   out: 'Привет! Тебя исключили из клана SPQR.',
 }[kind] || '');
 
-export const BanRights = () => html`<p class="notice">Боту пока нельзя банить. <a href=${BOT_INVITE} target="_blank" rel="noopener noreferrer">Добавь бота заново</a> на тот же сервер, право «Банить участников» уже отмечено в ссылке.</p>`;
+export const BanRights = () => html`<p class="notice">Боту пока нельзя банить. <a href=${BOT_INVITE} target="_blank" rel="noopener noreferrer">Добавь бота заново</a> на тот же сервер, нужные права уже отмечены в ссылке.</p>`;
 
 export function StatusDialog({ st, target, onClose }) {
   const { kind, id } = target;

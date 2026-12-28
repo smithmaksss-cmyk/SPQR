@@ -51,7 +51,7 @@ export class DemoStore extends Base {
     const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }];
     const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
     const chronicle = [
-      { id: 'h1', title: 'Пример: вайп, на котором мы держали карьер', body: 'Стартовали ввосьмером и к вечеру поставили главный дом у карьера. Первую ночь отбивались от соседей с востока, утром сделали вылазку и забрали их ферму.\n\nНа третий день пришёл соседний клан, двенадцать человек. Крышу держали Децим и Кассия, остальные чинили стены. Отбились, потеряв только внешнее кольцо.\n\nЗапомнилось: печь, забытая у чужой двери, работала на нас ещё два дня.', author_id: 'u2', author_name: 'Децим', author_avatar: null, created_at: back(60), edited_at: null },
+      { id: 'h1', title: 'Пример: вайп, на котором мы держали карьер', body: 'Стартовали ввосьмером и к вечеру поставили главный дом у карьера. Первую ночь отбивались от соседей с востока, утром сделали вылазку и забрали их ферму.\n\nНа третий день пришёл соседний клан, двенадцать человек. Крышу держали Децим и Кассия, остальные чинили стены. Отбились, потеряв только внешнее кольцо.\n\nЗапомнилось: печь, забытая у чужой двери, работала на нас ещё два дня.', pictures: ['img/testudo.webp', 'img/testudo-m.webp'], author_id: 'u2', author_name: 'Децим', author_avatar: null, created_at: back(60), edited_at: null },
       { id: 'h2', title: 'Пример: короткий вайп перед праздниками', body: 'Играли вчетвером, без спешки. Поставили маленькую базу у маяка, выбили чертежи и проверили новую схему ловушек.\n\nСхема сработала дважды.', author_id: 'u1', author_name: 'Ты', author_avatar: null, created_at: back(780), edited_at: null }].reverse();
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -160,14 +160,40 @@ export class DemoStore extends Base {
     await this.update('applications', { id }, { status, reply, replied_at: new Date().toISOString(), delivery: null });
     if (status === 'accepted') await this.addPlayers([a.steam_id]);
   }
-  async chat({ action, chat }) {
+  async chat(body) {
     const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
-    const line = (i, min, name, text, more) => ({ id: `m${chat}${i}`, at: at(min), name, avatar: null, text, images: 0, files: 0, extra: false, edited: false, reply: null, ...more });
-    if (action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true })) };
-    return { no_content: false, messages: [
-      line(1, 1500, 'Маркус', 'Сбор сегодня в 21:30, карту скину позже.'), line(2, 1499, 'Маркус', 'Карта: https://rustmaps.com/', { images: 1 }),
-      line(3, 95, 'Корнелия', 'Электрику возьму на себя.', { reply: { name: 'Маркус', text: 'Сбор сегодня в 21:30, карту скину позже.' } }), line(4, 90, 'Тит', '@Корнелия нужны ещё провода?', { edited: true }),
-      line(5, 12, 'Децим', '', { files: 1 }), line(6, 3, 'Флавия', chat === 'c3' ? 'Это пример сенатского чата.' : 'Буду к началу.')] };
+    if (body.action === 'channels') return { content_on: true, channels: [['200000000000000001', 'гражданский'], ['200000000000000002', 'штаб'], ['200000000000000003', 'сенат', true], ['200000000000000004', 'музыка']].map(([id, name, voice]) => ({ id, name, voice: !!voice, group: 'Текст', readable: true, writable: true })) };
+    const people = this.state.discord_members, who = (nick) => people.find((m) => m.nick === nick);
+    const base = { type: 0, edited: false, text: '', mentions: {}, files: [], embeds: [], stickers: [], reactions: [], reply: null, poll: null, forward: null, thread: null };
+    const pic = (url, w, h, name) => ({ id: name, name, kind: 'image', url, proxy: url, w, h, size: 64000 });
+    const form = body instanceof FormData ? Object.fromEntries(body) : body, chat = form.chat;
+    this.talk ||= {};
+    this.talk[chat] ||= (() => {
+      let n = 0;
+      const say = (min, nick, text, more) => ({ ...base, id: `10000000000000${100 + n++}`, at: at(min), author: who(nick) ? { id: who(nick).id, name: nick, avatar: null, bot: false } : { id: null, name: nick, avatar: null, bot: true }, text, ...more });
+      const roof = `<@${who('Корнелия').id}>`;
+      const list = [
+        say(1500, 'Маркус', '## План на вайп\n- сбор в **21:30**\n- карту скину позже\n- фермеры заходят первыми'),
+        say(1499, 'Маркус', 'Карта: https://rustmaps.com/', { reactions: [{ id: null, name: '🔥', count: 6 }, { id: null, name: '👍', count: 3 }] }),
+        say(1495, 'Марцелл', '', { type: 7 }),
+        say(95, 'Корнелия', 'Электрику возьму на себя.', { reply: { id: '10000000000000100', who: who('Маркус').id, name: 'Маркус', text: 'План на вайп: сбор в 21:30', pics: false } }),
+        say(90, 'Тит', `${roof}, нужны ещё провода? ||Есть лишние 300||`, { edited: true }),
+        say(40, 'Децим', 'Строй на входе, *вчерашний*. Держим так же.', { files: [pic('img/testudo.webp', 1600, 700, 'строй.webp')] }),
+        say(39, 'Децим', '', { files: [pic('img/standard.webp', 560, 990, 'штандарт.webp'), pic('img/testudo-m.webp', 800, 500, 'щиты.webp'), pic('img/icon-180.png', 180, 180, 'щит.png')] }),
+        say(20, 'Сервер-бот', '', { embeds: [{ type: 'rich', title: 'Пример: статус сервера', text: 'Онлайн **187 / 250**, очередь 12', url: null, color: 0xf0b63c, author: null, provider: null, footer: 'Обновлено минуту назад', fields: [{ name: 'Карта', value: '4250', inline: true }, { name: 'Вайп', value: 'через 3 дня', inline: true }], image: null, thumb: null, video: null }] }),
+        say(12, 'Децим', 'Конфиг для турелей:\n```\nturret.range 30\n```'),
+        say(3, 'Флавия', chat === 'c3' ? 'Это пример сенатского чата.' : 'Буду к началу.'), say(2, 'Флавия', '🔥🔥🔥')];
+      return list;
+    })();
+    const all = this.talk[chat], me = this.state.discord_members[0];
+    if (form.action === 'delete') { this.talk[chat] = all.filter((m) => m.id !== form.message); return { ok: true }; }
+    if (form.action === 'send') {
+      const src = all.find((m) => m.id === form.reply), files = body.getAll('file').map((f, i) => ({ ...pic(URL.createObjectURL(f), 1200, 800, `картинка ${i + 1}`) }));
+      const message = { ...base, id: `1000000000000${1000 + all.length + Math.floor(Math.random() * 8000)}`, at: at(0), mine: true, site: true, author: { id: me.id, name: me.nick, avatar: null, bot: false }, text: form.text, files, reply: src ? { id: src.id, who: src.author.id, name: src.author.name, text: src.text.slice(0, 70), pics: false } : null };
+      this.talk[chat] = [...all, message];
+      return { message };
+    }
+    return { messages: all, more: false, no_content: false, can: { state: chat === 'c3' ? 'closed' : 'ok', files: true }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: this.state.chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
   }
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
@@ -227,7 +253,11 @@ export class DemoStore extends Base {
   async setAccess(id, access) {
     await this.update('profiles', { id }, access === 'auto' ? { manual: false } : { access, manual: true });
   }
-  async comment(entry_id, body) { await this.insert('chronicle_comments', { entry_id, body }); }
+  async comment(entry_id, body, pictures = []) { await this.insert('chronicle_comments', { entry_id, body, pictures }); }
+  knownPictures(paths) { return Object.fromEntries(paths.map((p) => [p, p])); }
+  async pictures(paths) { return this.knownPictures(paths); }
+  async uploadPictures(list) { return list.map((p) => URL.createObjectURL(p.blob)); }
+  dropPictures() {}
   async setStatus({ kind, member, text, reason, name }) {
     const s = this.state, m = s.discord_members.find((x) => x.id === member), clan = s.ranks.map((r) => r.discord_role_id);
     const off = kind === 'citizen' ? ['d7'] : [...clan, ...(kind === 'out' ? ['d7'] : [])], add = { citizen: 'd1', reserve: 'd7' }[kind];

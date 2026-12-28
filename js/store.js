@@ -12,7 +12,7 @@ const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* места нет, обойдёмся */ } };
-const forget = () => { try { localStorage.removeItem('spqr-base'); } catch { /* хранилище закрыто */ } };
+const forget = () => { try { localStorage.removeItem('spqr-base'); localStorage.removeItem('spqr-pics'); } catch { /* хранилище закрыто */ } };
 
 export class AppError extends Error {}
 
@@ -108,6 +108,7 @@ export class LiveStore extends Base {
 
   leave() {
     this.uid = null;
+    this.pics = null;
     forget();
     if (this.channel) this.db.removeChannel(this.channel);
     this.channel = null;
@@ -303,7 +304,45 @@ export class LiveStore extends Base {
     this.set({ links: await this.run(this.db.rpc('my_links')) });
   }
   setStatusRoles(p_citizen, p_reserve) { return this.run(this.db.rpc('set_status_roles', { p_citizen, p_reserve }), 'settings'); }
-  comment(entry_id, body) { return this.run(this.db.from('chronicle_comments').insert({ entry_id, body }), 'chronicle_comments'); }
+  // Картинка без слов: базе нужен непустой текст, поэтому кладём невидимый знак
+  comment(entry_id, body, pictures = []) { return this.run(this.db.from('chronicle_comments').insert({ entry_id, body: body || '\u200b', pictures }), 'chronicle_comments'); }
+
+  // Картинки летописи лежат в закрытом хранилище. Ссылки живут неделю, храним их, чтобы браузер не качал файл заново
+  knownPictures(paths) {
+    this.pics ||= recall('spqr-pics') || {};
+    return Object.fromEntries(paths.filter((p) => this.pics[p]?.at > Date.now() - 6 * 864e5).map((p) => [p, this.pics[p].url]));
+  }
+  async pictures(paths) {
+    const need = paths.filter((p) => !this.knownPictures([p])[p]);
+    if (need.length) {
+      // Одновременные запросы со страницы собираем в один
+      this.picWait ||= { paths: new Set(), done: new Promise((ok) => { setTimeout(ok, 30); }).then(async () => {
+        const list = [...this.picWait.paths];
+        this.picWait = null;
+        const { data, error } = await this.db.storage.from('pictures').createSignedUrls(list, 7 * 86400);
+        if (error) throw explain(error);
+        for (const x of data) if (x.signedUrl) this.pics[x.path] = { url: x.signedUrl, at: Date.now() };
+        for (const [k, v] of Object.entries(this.pics)) if (v.at < Date.now() - 6 * 864e5) delete this.pics[k];
+        keep('spqr-pics', this.pics);
+      }) };
+      need.forEach((p) => this.picWait.paths.add(p));
+      await this.picWait.done;
+    }
+    return this.knownPictures(paths);
+  }
+  async uploadPictures(list) {
+    const done = [];
+    try {
+      for (const p of list) {
+        const path = `${this.uid}/${p.id}.${p.ext}`;
+        const { error } = await this.db.storage.from('pictures').upload(path, p.blob, { contentType: p.blob.type, cacheControl: '31536000' });
+        if (error) throw new AppError(/policy|unauthorized/i.test(error.message) ? 'Картинка не загрузилась: за сутки можно не больше 80, или в хранилище кончилось место.' : 'Картинка не загрузилась. Проверь интернет и повтори.');
+        done.push(path);
+      }
+    } catch (e) { this.dropPictures(done); throw e; }
+    return done;
+  }
+  dropPictures(paths) { if (paths.length) this.db.storage.from('pictures').remove(paths).catch(() => {}); }
   ban(who, p_reason) {
     return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');

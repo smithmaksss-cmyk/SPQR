@@ -1,6 +1,7 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, PageHead, Dialog, Busy, Confirm, Avatar, Linkify, Cross } from './ui.js';
 import { fmtDay, fmtFull, plural, ago } from './logic.js';
+import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
 
 const SHOWN = 3;
 const byEntry = (list) => {
@@ -10,35 +11,67 @@ const byEntry = (list) => {
 };
 const latest = (st) => [...st.chronicle].sort((a, b) => b.created_at.localeCompare(a.created_at));
 const talk = (n) => (n ? `${n} ${plural(n, 'комментарий', 'комментария', 'комментариев')}` : 'Без комментариев');
+const clean = (t) => (t || '').replace(/\u200b/g, '').trim();
 const Body = ({ text }) => text.split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p><${Linkify} text=${p} /></p>`);
 
 function Comments({ st, entry, list, isAdmin }) {
   const [all, setAll] = useState(false);
   const [text, setText] = useState('');
+  const pics = usePictures(4);
   const shown = all ? list : list.slice(-SHOWN);
-  const send = async () => { if (text.trim() && await attempt(() => store.comment(entry.id, text.trim()))) setText(''); };
+  const ready = text.trim() || pics.list.length;
+  const send = async () => {
+    if (!ready) return;
+    const ok = await attempt(async () => {
+      const paths = await store.uploadPictures(pics.list);
+      try { await store.comment(entry.id, text.trim(), paths); } catch (e) { store.dropPictures(paths); throw e; }
+    });
+    if (ok) { setText(''); pics.clear(); }
+  };
+  const drop = (c) => attempt(async () => { await store.remove('chronicle_comments', { id: c.id }); store.dropPictures(c.pictures || []); }, 'Комментарий удалён');
   return html`<div class="talk">
     ${list.length > shown.length && html`<button class="link" onClick=${() => setAll(true)}>Показать все комментарии (${list.length})</button>`}
     ${shown.length > 0 && html`<ul>${shown.map((c) => html`<li key=${c.id}><${Avatar} src=${c.author_avatar} name=${c.author_name} />
-      <div><p class="talk-head"><strong>${c.author_name}</strong> <time datetime=${c.created_at} title=${fmtFull(c.created_at)}>${ago(c.created_at)}</time></p><p class="note"><${Linkify} text=${c.body} /></p></div>
-      ${(isAdmin || c.author_id === st.me.id) && html`<${Busy} class="icon-btn" title="Удалить комментарий" aria-label="Удалить комментарий" onClick=${() => attempt(() => store.remove('chronicle_comments', { id: c.id }), 'Комментарий удалён')}><${Cross} /></${Busy}>`}</li>`)}</ul>`}
-    <div class="talk-new"><textarea rows="1" maxlength="2000" aria-label="Комментарий" placeholder="Комментарий" value=${text} onInput=${(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(220, e.target.scrollHeight + 2)}px`; }}
-      onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }}></textarea>
-      <${Busy} class="btn" disabled=${!text.trim()} onClick=${send}>Отправить</${Busy}></div></div>`;
+      <div><p class="talk-head"><strong>${c.author_name}</strong> <time datetime=${c.created_at} title=${fmtFull(c.created_at)}>${ago(c.created_at)}</time></p>${clean(c.body) && html`<p class="note"><${Linkify} text=${clean(c.body)} /></p>`}<${Pictures} paths=${c.pictures} /></div>
+      ${(isAdmin || c.author_id === st.me.id) && html`<${Busy} class="icon-btn" title="Удалить комментарий" aria-label="Удалить комментарий" onClick=${() => drop(c)}><${Cross} /></${Busy}>`}</li>`)}</ul>`}
+    <${Picked} pics=${pics} />
+    <div class="talk-new" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}><${PickButton} pics=${pics} /><textarea rows="1" maxlength="2000" aria-label="Комментарий" placeholder="Комментарий" value=${text} onInput=${(e) => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(220, e.target.scrollHeight + 2)}px`; }}
+      onPaste=${pics.onPaste} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }}></textarea>
+      <${Busy} class="btn" disabled=${!ready} onClick=${send}>Отправить</${Busy}></div></div>`;
+}
+
+function OldPictures({ paths, onDrop }) {
+  const [urls, setUrls] = useState(() => store.knownPictures(paths));
+  useEffect(() => { store.pictures(paths).then(setUrls, () => {}); }, []);
+  return html`<ul class="picked">${paths.map((p) => html`<li key=${p}>${urls[p] && html`<img src=${urls[p]} alt="Картинка записи" />`}
+    <button type="button" class="picked-x" title="Убрать" aria-label="Убрать картинку" onClick=${() => onDrop(p)}><${Cross} /></button></li>`)}</ul>`;
 }
 
 function EntryDialog({ entry, onClose }) {
   const [title, setTitle] = useState(entry.title || '');
   const [body, setBody] = useState(entry.body || '');
+  const [old, setOld] = useState(entry.pictures || []);
+  const [busy, setBusy] = useState(false);
+  const pics = usePictures(12 - old.length);
   const save = async (e) => {
     e.preventDefault();
-    const row = { title: title.trim(), body: body.trim() };
-    if (row.title && row.body && await attempt(() => (entry.id ? store.update('chronicle', { id: entry.id }, row) : store.insert('chronicle', row)), entry.id ? 'Запись сохранена' : 'Запись опубликована')) onClose();
+    if (busy || !title.trim() || !body.trim()) return;
+    setBusy(true);
+    const ok = await attempt(async () => {
+      const fresh = await store.uploadPictures(pics.list);
+      const row = { title: title.trim(), body: body.trim(), pictures: [...old, ...fresh] };
+      try { await (entry.id ? store.update('chronicle', { id: entry.id }, row) : store.insert('chronicle', row)); } catch (x) { store.dropPictures(fresh); throw x; }
+      store.dropPictures((entry.pictures || []).filter((p) => !old.includes(p)));
+    }, entry.id ? 'Запись сохранена' : 'Запись опубликована');
+    setBusy(false);
+    if (ok) onClose();
   };
-  return html`<${Dialog} title=${entry.id ? 'Изменить запись' : 'Новая запись'} onClose=${onClose} wide><form onSubmit=${save}>
+  return html`<${Dialog} title=${entry.id ? 'Изменить запись' : 'Новая запись'} onClose=${onClose} wide><form onSubmit=${save} onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}>
     <label class="field"><span>Заголовок</span><input maxlength="140" required autofocus placeholder="Вайп 7 января: как взяли карьер" value=${title} onInput=${(e) => setTitle(e.target.value)} /></label>
-    <label class="field"><span>Что было</span><textarea rows="12" maxlength="8000" required value=${body} onInput=${(e) => setBody(e.target.value)}></textarea><small>Пустая строка начинает новый абзац. Ссылки https:// станут кликабельными.</small></label>
-    <div class="actions"><button type="button" class="btn" onClick=${onClose}>Отмена</button><button class="btn btn-main">${entry.id ? 'Сохранить' : 'Опубликовать'}</button></div></form></${Dialog}>`;
+    <label class="field"><span>Что было</span><textarea rows="12" maxlength="8000" required value=${body} onInput=${(e) => setBody(e.target.value)} onPaste=${pics.onPaste}></textarea><small>Пустая строка начинает новый абзац. Ссылки https:// станут кликабельными.</small></label>
+    <div class="entry-pics"><${PickButton} pics=${pics} cls="btn" text="Добавить скриншоты" label="Добавить скриншоты" /><small class="muted">До 12 штук. Можно вставить из буфера или перетащить сюда.</small></div>
+    ${old.length > 0 && html`<${OldPictures} paths=${old} onDrop=${(p) => setOld(old.filter((x) => x !== p))} />`}<${Picked} pics=${pics} />
+    <div class="actions"><button type="button" class="btn" onClick=${onClose}>Отмена</button><button class="btn btn-main" disabled=${busy}>${busy ? 'Загружаю…' : entry.id ? 'Сохранить' : 'Опубликовать'}</button></div></form></${Dialog}>`;
 }
 
 const Feed = ({ list, talks, onPick }) => html`<ol class="feed-line">${list.map((e) => html`<li key=${e.id}><a href=${`#/chronicle/${e.id}`} onClick=${onPick && ((x) => { x.preventDefault(); onPick(e.id); })}>
@@ -66,8 +99,8 @@ export function ChroniclePage({ st, isAdmin, sub }) {
       : html`<div class="chronicle"><div class="entries">${list.map((e) => html`<article class="panel entry" id=${`entry-${e.id}`} key=${e.id}>
           <header><${Avatar} src=${e.author_avatar} name=${e.author_name} /><div><strong>${e.author_name}</strong><time datetime=${e.created_at}>${fmtFull(e.created_at)}${e.edited_at ? ', изменено' : ''}</time></div>
             ${isAdmin && html`<div class="entry-tools"><button class="btn btn-quiet" onClick=${() => setEdit(e)}>Изменить</button>
-              <${Confirm} ask="Удалить" sure="Удалить с комментариями" onYes=${() => attempt(() => store.remove('chronicle', { id: e.id }), 'Запись удалена')} /></div>`}</header>
-          <h2>${e.title}</h2><div class="entry-body"><${Body} text=${e.body} /></div>
+              <${Confirm} ask="Удалить" sure="Удалить с комментариями" onYes=${() => attempt(async () => { await store.remove('chronicle', { id: e.id }); store.dropPictures([e, ...(talks.get(e.id) || [])].flatMap((x) => x.pictures || [])); }, 'Запись удалена')} /></div>`}</header>
+          <h2>${e.title}</h2><div class="entry-body"><${Body} text=${e.body} /></div><${Pictures} paths=${e.pictures} />
           <${Comments} st=${st} entry=${e} list=${talks.get(e.id) || []} isAdmin=${isAdmin} /></article>`)}</div>
         <aside class="panel side-feed"><h2>Все записи</h2><${Feed} list=${list} talks=${talks} onPick=${go} /></aside></div>`}
     ${edit && html`<${EntryDialog} entry=${edit} onClose=${() => setEdit(null)} />`}

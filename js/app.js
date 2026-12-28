@@ -7,7 +7,7 @@ import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
 import { WipePage } from './wipe.js';
-import { ChannelPage } from './chat.js';
+import { ChatApp } from './chat.js';
 import { ChroniclePage } from './chronicle.js';
 import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
@@ -100,10 +100,10 @@ function App() {
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
     const page = {
-      st, isAdmin, isOwner, sub: route[1],
+      st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChannelPage;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
@@ -114,7 +114,7 @@ function App() {
       </div></header>
       <${Dock} tabs=${tabs} tab=${tab} badge=${waiting} />
       ${demoBar}
-      <main class="page"><${Page} key=${tab} ...${page} /></main>
+      <main class="page"><${Page} key=${tab} ...${page} id=${route[1]} /></main>
       ${card && (card.member
         ? html`<${MemberCard} key=${`m${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`
         : html`<${PlayerCard} key=${`p${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`)}
