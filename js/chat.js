@@ -14,6 +14,7 @@ const HookRights = () => html`<p class="notice">Чтобы писать в Disco
 
 /* ---------- Мелочи ---------- */
 const P = {
+  voice: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', mute: 'M9 9.500V7a3 3 0 0 1 6 0v5c0 .5-.1 1-.3 1.400M6 11.500a6 6 0 0 0 9.500 4.700M18 11.500c0 .9-.2 1.700-.5 2.400M12 17.500V21M4 3.500l16 17', deaf: 'M4.500 15v-2.500a7.500 7.500 0 0 1 12-6M19.300 10.500c.1.600.2 1.300.2 2V15M4.500 14h3v6h-3zM16.500 17v3h3v-3M4 3.500l16 17',
   hash: 'M9.5 4L7.500 20M16.500 4l-2 16M4.500 9h16M3.500 15h16', menu: 'M4 7h16M4 12h16M4 17h16', people: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.400a3.500 3.500 0 0 1 0 6.200M18 14.400c2.200.8 3.500 2.800 3.500 5.600',
   reply: 'M9 6L3.500 11.500 9 17M4 11.500h9.500a7 7 0 0 1 7 7', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', bin: 'M4.500 7h15M9.500 7V4h5v3M6.500 7l1 13h9l1-13', smile: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM8.500 14.500c1 1.300 2.200 2 3.500 2s2.500-.7 3.500-2M9 9.750h.01M15 9.750h.01', send: 'M4 12L20 4l-5 16-3.500-6.500z', down: 'M12 5v14M6 13l6 6 6-6', file: 'M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM9 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
 };
@@ -214,6 +215,12 @@ function Composer({ chat, can, emojis, people, reply, clearReply, onSend, isAdmi
 const BONES = [[90, 62], [120, 38, 74], [70, 50], [105, 80, 44], [84, 30], [130, 66, 52], [76, 58]];
 const Skeleton = () => html`<div class="dc-bones" role="status" aria-label="Загружаю сообщения"><div>${BONES.map(([name, ...rows], i) => html`<div class="dc-bone" key=${i}><i></i><div><b style=${{ width: `${name}px` }}></b>${rows.map((w) => html`<b key=${w} style=${{ width: `${w}%` }}></b>`)}</div></div>`)}</div><span class="dc-bone-input"></span></div>`;
 
+// До какого сообщения человек дочитал каждый чат. Помнит этот браузер
+const READ = 'spqr-read';
+const reads = (me) => { try { const r = JSON.parse(localStorage.getItem(READ)); return r?.me === me ? r.at : {}; } catch { return {}; } };
+const saveRead = (me, chat, id) => { try { localStorage.setItem(READ, JSON.stringify({ me, at: { ...reads(me), [chat]: id } })); } catch { /* запомним только на эту страницу */ } };
+const watching = () => !document.hidden && document.hasFocus();
+
 function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
   // Чат, который уже открывали или подготовили заранее, показываем сразу и тихо обновляем
   const saved = useMemo(() => store.rooms.get(chat.id), []);
@@ -227,6 +234,26 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
   const box = useRef(), stick = useRef(true), hold = useRef(null), loadingOld = useRef(false);
   const mind = useRef({ tag: saved?.tag || null, full: saved?.full || 0, changed: Date.now(), last: saved?.d.messages.at(-1)?.id || null });
   const alive = useRef(true);
+  // Красная линия стоит перед первым сообщением, которое человек ещё не видел
+  const [line, setLine] = useState(null);
+  const read = useRef({ mark: reads(st.me.id)[chat.id] || null, seen: false, live: false, loads: 0, at: 0, gap: 0, timer: 0 });
+  const look = () => {
+    const r = read.current, id = d?.messages.at(-1)?.id;
+    if (!id || !stick.current || !watching()) return;
+    if (r.mark !== id && (!r.mark || older(r.mark, id))) { r.mark = id; saveRead(st.me.id, chat.id, id); }
+    if (!line || r.seen) return;
+    r.seen = true;
+    // Пришло прямо на глазах: линия сама уйдёт. Накопилось без тебя: останется, пока не выйдешь из чата
+    if (r.live) r.timer = setTimeout(() => { if (alive.current) setLine((now) => (now === line ? null : now)); }, 15_000);
+  };
+  const lookNow = useRef();
+  lookNow.current = look;
+  useEffect(() => {
+    const on = () => lookNow.current();
+    addEventListener('focus', on);
+    document.addEventListener('visibilitychange', on);
+    return () => { clearTimeout(read.current.timer); removeEventListener('focus', on); document.removeEventListener('visibilitychange', on); };
+  }, []);
 
   const accept = (r) => {
     mind.current.changed = Date.now();
@@ -247,6 +274,8 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
     const r = await store.chat({ action: 'feed', chat: chat.id, tag });
     if (!alive.current) return;
     setError('');
+    const seen = read.current, now = Date.now();
+    seen.gap = now - seen.at; seen.at = now; seen.loads += 1;
     if (r.same) return;
     if (!tag) k.full = Date.now();
     k.tag = r.tag;
@@ -286,8 +315,21 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
   useLayoutEffect(() => {
     const b = box.current;
     if (!b) return;
-    if (hold.current != null) { b.scrollTop = b.scrollHeight - hold.current; hold.current = null; } else if (stick.current) b.scrollTop = b.scrollHeight;
-  }, [d, pending]);
+    const r = read.current, fresh = r.mark && d.messages.find((m) => older(r.mark, m.id) && m.author.id !== st.me.discord_id);
+    if (fresh && fresh.id !== line && (!line || r.seen || older(fresh.id, line))) {
+      clearTimeout(r.timer);
+      r.seen = false;
+      r.live = r.loads > 1 && r.gap < 45_000 && watching();
+      return setLine(fresh.id);
+    }
+    if (hold.current != null) { b.scrollTop = b.scrollHeight - hold.current; hold.current = null; } else if (stick.current) {
+      b.scrollTop = b.scrollHeight;
+      // Непрочитанного больше экрана: останавливаемся на линии, а не проскакиваем в самый низ
+      const el = line && !r.seen && b.querySelector('.dc-new'), up = el ? el.getBoundingClientRect().top - b.getBoundingClientRect().top - 40 : 0;
+      if (up < 0) { b.scrollTop += up; stick.current = false; setBelow(true); setNews(true); }
+    }
+    look();
+  }, [d, pending, line]);
   // Поле ввода растёт, окно меняется: низ ленты остаётся на месте
   useEffect(() => {
     if (!box.current) return undefined;
@@ -300,6 +342,7 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
     stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
     if (below === stick.current) setBelow(!stick.current);
     if (stick.current && news) setNews(false);
+    if (stick.current) look();
     if (b.scrollTop < 400) loadOld();
   };
   const toBottom = () => { stick.current = true; setNews(false); setBelow(false); box.current.scrollTop = box.current.scrollHeight; };
@@ -348,6 +391,9 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
     images.forEach((p) => URL.revokeObjectURL(p.url));
     mind.current.changed = Date.now();
     mind.current.last = r.message.id;
+    read.current.mark = r.message.id;
+    saveRead(st.me.id, chat.id, r.message.id);
+    setLine(null);
     setD((old) => (old.messages.some((m) => m.id === r.message.id) ? old : { ...old, messages: [...old.messages, r.message] }));
     return true;
   };
@@ -371,7 +417,7 @@ function Room({ st, chat, isOwner, isAdmin, openMember, pane, setPane }) {
             const day = !last || dayKey(last.at) !== dayKey(m.at);
             const joined = !day && !m.reply && PLAIN.has(m.type) && PLAIN.has(last.type) && (last.author.id || last.author.name) === (m.author.id || m.author.name) && new Date(m.at) - new Date(last.at) < 7 * 60_000;
             last = m;
-            return html`${day && html`<p class="dc-day" key=${`d${m.id}`}><span>${dayName(m.at)}</span></p>`}<${Message} key=${m.id} m=${m} joined=${joined} room=${room} active=${active === m.id} onTap=${(id) => setActive(active === id ? null : id)} />`;
+            return html`${day && html`<p class="dc-day" key=${`d${m.id}`}><span>${dayName(m.at)}</span></p>`}${line === m.id && html`<p class="dc-new" key="new" role="separator"><span>Новые</span></p>`}<${Message} key=${m.id} m=${m} joined=${joined} room=${room} active=${active === m.id} onTap=${(id) => setActive(active === id ? null : id)} />`;
           })}
           ${pending.map((p) => html`<article class="dc-msg pending" key=${p.id}><span class="dc-face"><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} /></span>
             <div class="dc-body"><p class="dc-head"><span class="dc-name">${person(st.me.discord_id)?.name || st.me.display_name}</span><time>отправляю…</time></p><${Rich} text=${p.text} ctx=${ctxOf({})} />
@@ -402,6 +448,55 @@ function People({ fresh, people, roles, colors, openMember }) {
   })}${people.length > CROWD && html`<p class="muted">И ещё ${people.length - CROWD}</p>`}</div></aside>`;
 }
 
+/* ---------- Кто в голосовых ---------- */
+function useVoice(on) {
+  const [v, setV] = useState({ channels: null, guild: null, failed: false });
+  useEffect(() => {
+    if (!on) return undefined;
+    let timer, alive = true, woke = 0, fails = 0, good = 0;
+    const tick = async () => {
+      clearTimeout(timer);
+      let wait = 5_000;
+      if (!document.hidden) {
+        try {
+          const r = await store.voiceNow();
+          if (!alive) return;
+          if (r.live) { fails = 0; good = Date.now(); setV({ channels: r.channels, guild: r.guild, failed: false }); }
+          else {
+            // Бот подключается к Discord, только пока кто-то смотрит. Будим его и сразу спрашиваем снова
+            if (Date.now() - good > 90_000) setV((o) => (o.channels ? { ...o, channels: null } : o));
+            if (Date.now() - woke > 12_000) { woke = Date.now(); await store.voiceWake(); wait = 300; }
+          }
+        } catch {
+          fails += 1;
+          wait = Math.min(60_000, 5_000 * fails);
+          if (alive && fails > 2) setV((o) => ({ ...o, channels: null, failed: true }));
+        }
+      }
+      if (alive) { clearTimeout(timer); timer = setTimeout(tick, wait); }
+    };
+    const back = () => { if (!document.hidden) tick(); };
+    tick();
+    document.addEventListener('visibilitychange', back);
+    return () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
+  }, [on]);
+  return v;
+}
+
+function Voice({ st, openMember }) {
+  const { channels, guild, failed } = useVoice(true);
+  const known = useMemo(() => new Map(st.discord_members.map((m) => [m.id, m])), [st.discord_members]);
+  const busy = (channels || []).filter((c) => c.people.length), empty = (channels || []).filter((c) => !c.people.length);
+  const name = (c) => html`<a class="dc-room" href=${`https://discord.com/channels/${guild}/${c.id}`} target="_blank" rel="noopener noreferrer" title="Открыть в Discord"><${Ic} n="voice" /><span>${c.name}</span>${c.people.length > 0 && html`<b>${c.people.length}</b>`}</a>`;
+  const nick = (p) => known.get(p.id)?.nick || p.name || 'Участник';
+  return html`<section class="dc-voice" aria-label="Голосовые каналы"><h2>Голосовые каналы</h2>
+    ${!channels ? html`<p>${failed ? 'Не удалось узнать, кто в голосовых' : 'Узнаю, кто там…'}</p>` : !busy.length && html`<p>Сейчас никого</p>`}
+    ${busy.map((c) => html`<div key=${c.id}>${name(c)}<ul>${[...c.people].sort((a, b) => nick(a).localeCompare(nick(b), 'ru')).map((p) => { const m = known.get(p.id); return html`<li key=${p.id}><button type="button" disabled=${!m} onClick=${() => openMember(p.id)}><${Avatar} src=${m?.avatar_url} name=${nick(p)} key=${m?.avatar_url} /><span>${nick(p)}</span>
+      ${p.live && html`<em>Стрим</em>`}${p.cam && html`<em>Камера</em>`}${p.mute && html`<i title="Микрофон выключен"><${Ic} n="mute" size=${16} /></i>`}${p.deaf && html`<i title="Звук выключен"><${Ic} n="deaf" size=${16} /></i>`}</button></li>`; })}</ul></div>`)}
+    ${empty.length > 0 && html`<details><summary>Пустые каналы, ${empty.length}</summary>${empty.map((c) => html`<div key=${c.id}>${name(c)}</div>`)}</details>`}
+  </section>`;
+}
+
 /* ---------- Оболочка: каналы слева, лента, участники справа ---------- */
 const SHOW = 'spqr-chat-people';
 export function ChatApp({ st, id, isOwner, isAdmin, openMember }) {
@@ -422,6 +517,7 @@ export function ChatApp({ st, id, isOwner, isAdmin, openMember }) {
     ${pane && html`<button type="button" class="dc-shade" aria-label="Закрыть" onClick=${() => setPane(null)}></button>`}
     <nav class="dc-side" aria-label="Каналы"><strong class="dc-guild">${st.settings?.discord_guild_name || st.guild || 'Discord'}</strong>
       <div class="dc-channels"><h2>Текстовые каналы</h2>${chats.map((c) => html`<a key=${c.id} href=${c.tab || guest ? `#/chat/${c.id}` : `#/discord/chat/${c.id}`} aria-current=${c.id === current.id ? 'page' : null} onClick=${() => setPane(null)}><${Ic} n="hash" />${c.name}</a>`)}
+        ${!guest && html`<${Voice} st=${st} openMember=${openMember} />`}
         ${!guest && html`<h2>Сервер</h2><a href="#/discord/members"><${Ic} n="people" />Все участники</a>`}
         ${isAdmin && html`<a href="#/discord/recruits"><${Ic} n="people" />Список рекрутов</a><a href="#/discord/reserve"><${Ic} n="people" />Список резерва</a>`}
         ${guest && st.links?.tg_reserve && html`<h2>Telegram</h2><a href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer"><${Ic} n="send" />Чат резерва</a>`}

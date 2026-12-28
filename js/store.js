@@ -454,6 +454,11 @@ export class LiveStore extends Base {
     }
     return data;
   }
+  voiceNow() { return this.run(this.db.rpc('voice_now')); }
+  async voiceWake() {
+    const { error } = await this.db.functions.invoke('voice', { body: {} });
+    if (error) throw new AppError('Не удалось узнать, кто в голосовых.');
+  }
   // Открытые чаты держим в памяти страницы и готовим заранее, поэтому лента появляется сразу. На диск ничего не пишем
   warmChats() {
     clearTimeout(this.timers.warm);

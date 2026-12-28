@@ -207,8 +207,17 @@ export class DemoStore extends Base {
       this.talk[chat] = [...all, message];
       return { message };
     }
-    return { messages: all, more: false, no_content: false, can: { state: chat === 'c3' ? 'channel' : 'ok', files: true, bot: 'SPQR', channel: 'сенат' }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: (this.hidden || this.state).chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
+    // Живой пример: через пару обновлений в штабе появляется новое сообщение
+    this.fed = { ...this.fed, [chat]: (this.fed?.[chat] || 0) + 1 };
+    if (chat === 'c2' && this.fed.c2 === 4) this.talk[chat] = [...this.talk[chat], { ...base, id: '20000000000000001', at: at(0), author: { id: people[1].id, name: people[1].nick, avatar: null, bot: false }, text: 'Я в голосовом, заходите.' }];
+    return { messages: this.talk[chat], more: false, no_content: false, can: { state: chat === 'c3' ? 'channel' : 'ok', files: true, bot: 'SPQR', channel: 'сенат' }, topic: chat === 'c2' ? 'Планы на вайп, сборы и карта' : '', roles: (this.hidden || this.state).chats.find((c) => c.id === chat)?.role_ids || [], link: 'https://discord.com/channels', emojis: [] };
   }
+  async voiceNow() {
+    const ids = this.state.discord_members.map((m) => m.id), man = (i, more) => ({ id: ids[i], mute: false, deaf: false, live: false, cam: false, bot: false, name: null, ...more });
+    this.heard = (this.heard || 0) + 1;
+    return { live: true, guild: '@me', channels: [{ id: 'v1', name: 'Общий сбор', people: [man(0), man(1, { mute: true }), man(2, { live: true }), ...(this.heard > 2 ? [man(3, { mute: true, deaf: true })] : [])] }, { id: 'v2', name: 'Рейд', people: [man(4)] }, { id: 'v3', name: 'Фарм', people: [] }, { id: 'v4', name: 'АФК', people: [] }] };
+  }
+  async voiceWake() {}
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];
