@@ -7,7 +7,7 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -184,7 +184,8 @@ export class LiveStore extends Base {
       clearInterval(this.steamTimer);
       this.loadTodo();
       this.loadMeets().catch(() => {});
-      this.steamTimer = setInterval(() => { if (!document.hidden) { this.syncSteam(); this.loadTodo(); this.loadMeets().catch(() => {}); } }, 120_000);
+      this.loadHq().catch(() => {});
+      this.steamTimer = setInterval(() => { if (!document.hidden) { this.syncSteam(); this.loadTodo(); this.loadMeets().catch(() => {}); this.loadHq().catch(() => {}); } }, 120_000);
     } catch (e) {
       if (this.state.phase === 'loading') this.set({ phase: 'error', error: e.message });
     }
@@ -488,6 +489,21 @@ export class LiveStore extends Base {
     if (data.no_token) throw new AppError('Ключ бота ещё не сохранён. Добавь секрет TELEGRAM_BOT_TOKEN в Supabase.');
     return data;
   }
+  /* Штаб: указ на вайп */
+  async loadHq() { this.merge({ hq: await this.run(this.db.rpc('hq_board')) }); }
+  async hqDo(body) {
+    const { data, error } = await this.db.functions.invoke('hq', { body });
+    if (error) {
+      let text = '';
+      try { text = (await error.context.json()).error; } catch { /* ответа нет */ }
+      throw new AppError(text || 'Не получилось. Попробуй ещё раз.');
+    }
+    return data;
+  }
+  async saveOrder(p) { await this.run(this.db.rpc('order_save', { p })); await this.loadHq(); return true; }
+  // id: отправить новым сообщением. Без него бот только поправит то, что уже в Discord
+  async postOrder(id = null) { try { await this.hqDo({ action: 'post', id }); } finally { await this.loadHq().catch(() => {}); } }
+  async closeOrder(p_id) { await this.run(this.db.rpc('order_close', { p_id })); await this.postOrder().catch(() => {}); await this.loadHq(); }
   /* Сборы, склад, итоги вайпа */
   async loadMeets() { this.merge({ meets: await this.run(this.db.rpc('meets_board')) }); }
   async meetDo(fn, args) { const r = await this.run(this.db.rpc(fn, args)); await this.loadMeets(); return r; }

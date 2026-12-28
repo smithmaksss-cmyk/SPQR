@@ -51,7 +51,7 @@ export class DemoStore extends Base {
     players.push({ ...base(21, 'Маркус второй', 'clan'), main_id: players[0].id, discord_id: players[0].discord_id, rank_id: 'r1' });
     for (const w of wipes) stats[w.id].push({ wipe_id: w.id, player_id: players[players.length - 1].id, base: tally(21, 2), last: Object.fromEntries(Object.entries(tally(21, 2)).map(([c, v]) => [c, v + 5])), since: w.started_at, updated_at: back(0.3) });
     players.push({ ...base(18, 'Марцелл', 'guest'), discord_id: id(20), discord_nick: 'Марцелл', in_discord: true });
-    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: true }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }, { id: 'c4', channel_id: '200000000000000005', name: 'Рекруты', role_ids: ['d0', 'd1'], sort: 3 }, { id: 'c5', channel_id: '200000000000000006', name: 'Резерв', role_ids: ['d7', 'd1'], sort: 4 }];
+    const chats = [{ id: 'c1', channel_id: '200000000000000001', name: 'Гражданский чат', role_ids: ['d1'], sort: 0 }, { id: 'c2', channel_id: '200000000000000002', name: 'Штаб', role_ids: ['d1'], sort: 1, tab: false }, { id: 'c3', channel_id: '200000000000000003', name: 'Сенат', role_ids: ['d2'], sort: 2 }, { id: 'c4', channel_id: '200000000000000005', name: 'Рекруты', role_ids: ['d0', 'd1'], sort: 3 }, { id: 'c5', channel_id: '200000000000000006', name: 'Резерв', role_ids: ['d7', 'd1'], sort: 4 }];
     const applications = [{ id: 'a1', created_at: back(5), status: 'new', steam_id: '76561190000080001', profile_id: 'u4', answers: { full_name: 'Пример Примеров', invited: 'Децим', phone: '+7 000 000-00-00', age: '25', hours: '3200', servers: 'Официальные', clans: 'Да, в двух', loot: 'Приятный тиммейт', daily: '4 часа', nick: 'Траян', zone: '+0', steam_url: 'https://steamcommunity.com/profiles/76561190000080001' } }];
     const chronicle = [
       { id: 'h1', title: 'Пример: вайп, на котором мы держали карьер', body: 'Стартовали ввосьмером и к вечеру поставили главный дом у карьера. Первую ночь отбивались от соседей с востока, утром сделали вылазку и забрали их ферму.\n\nНа третий день пришёл соседний клан, двенадцать человек. Крышу держали Децим и Кассия, остальные чинили стены. Отбились, потеряв только внешнее кольцо.\n\nЗапомнилось: печь, забытая у чужой двери, работала на нас ещё два дня.', pictures: ['img/testudo.webp', 'img/testudo-m.webp'], author_id: 'u2', author_name: 'Децим', author_avatar: null, created_at: back(60), edited_at: null },
@@ -77,6 +77,7 @@ export class DemoStore extends Base {
     this.recompute();
     this.loadTickets();
     this.loadMeets();
+    this.loadHq();
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
     if (['recruit', 'reserve'].includes(this.access)) {
       const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
@@ -223,6 +224,26 @@ export class DemoStore extends Base {
   }
   loadTodo() {}
   async tgMatch(tg, d) { if (!d) { const i = Number(tg) - 500, k = Object.keys(this.tgHand || {}).find((x) => this.tgHand[x]?.id === tg) || this.state.discord_members[i]?.id; this.tgHand = { ...this.tgHand, [k]: null }; } this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
+  async loadHq() {
+    const at = (h) => new Date(Date.now() + h * 36e5).toISOString(), can = ['admin', 'owner'].includes(this.access);
+    this.orders ||= { now: { id: 'o1', server_name: '[EU] Пример Вайп Четверг x2', server_addr: '203.0.113.7:28015', starts_at: at(3), map: { url: 'https://rustmaps.com/map/4250_1234', image: null, size: 4250, seed: 1234 }, passes: [{ name: 'Замки', code: '4815' }, { name: 'Турели', code: '1623' }], goal: 'Занять карьер в первый вечер и удержать обе нефтевышки', body: 'Собираемся в голосовом «Общий сбор» за 15 минут до вайпа.\nСтроители берут камень, остальные идут за скрапом.', pass_discord: true, by_name: 'Децим', created_at: at(-2), edited_at: null, edited_by: null, closed_at: null, posted: true, dirty: false, error: null },
+      old: [{ id: 'o0', server_name: 'Прошлый сервер, трио', starts_at: at(-700), map: null, goal: 'Проверить новую схему ловушек', body: '', by_name: 'Тит', created_at: at(-702), closed_at: at(-2) }] };
+    this.set({ hq: { can, now: this.orders.now, old: this.orders.old, channel: can ? 'Штаб' : null, ping: can ? ['Гражданин', 'Сенатор'] : null, servers: can ? [{ name: '[EU] Пример Вайп Четверг x2', addr: '203.0.113.7:28015' }] : null } });
+  }
+  async hqDo(b) {
+    const list = [['Rustoria.co - EU East Long', '203.0.113.10:28010', 289, 325, 13], ['Rustoria.co - EU Mondays', '203.0.113.11:28012', 722, 750, 0], ['Rustoria.co - EU Medium', '203.0.113.12:28010', 55, 200, 0], ['[EU] Пример Вайп Четверг x2', '203.0.113.7:28015', 148, 200, 0]].map(([name, addr, players, max, queue]) => ({ name, addr, players, max, queue, team: 12, wiped: new Date(Date.now() - 2.2e9).toISOString() }));
+    if (b.action === 'search') return { list: list.filter((s) => b.q.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.addr}`.toLowerCase().includes(w))) };
+    if (b.action === 'look') return { server: list.find((s) => s.addr === b.addr) || null, map: { size: 4250, seed: 1234 } };
+    if (b.action === 'map') { if (!/rustmaps\.com\/map\/\S+/.test(b.url)) throw new AppError('Нужна ссылка вида rustmaps.com/map/…'); return { map: { url: 'https://rustmaps.com/map/4250_1234', image: null, size: 4250, seed: 1234 } }; }
+    return { send: true, embed: true, ping: true };
+  }
+  async saveOrder(p) {
+    if (p.fresh) { if (this.orders.now) { const { passes, ...o } = this.orders.now; this.orders.old.unshift({ ...o, closed_at: new Date().toISOString() }); } this.orders.now = { by_name: 'Ты', created_at: new Date().toISOString(), edited_at: null, posted: false }; } else Object.assign(this.orders.now, { edited_at: new Date().toISOString(), edited_by: 'Ты' });
+    this.orders.now = { ...this.orders.now, ...p, dirty: true, error: null };
+    await this.loadHq(); return true;
+  }
+  async postOrder(id) { const o = this.orders.now; if (o && (id || o.posted)) this.orders.now = { ...o, posted: true, dirty: false }; await this.loadHq(); }
+  async closeOrder() { const { passes, ...o } = this.orders.now; this.orders.old.unshift({ ...o, closed_at: new Date().toISOString() }); this.orders.now = null; await this.loadHq(); }
   async loadMeets() {
     const m = this.state.discord_members, at = (h) => { const d = new Date(Date.now() + h * 36e5); d.setMinutes(0, 0, 0); return d.toISOString(); }, a = (i, answer, role = null) => ({ id: m[i].id, answer, role }), adm = ['admin', 'owner'].includes(this.access);
     this.meetList ||= [
