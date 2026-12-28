@@ -113,8 +113,8 @@ export function ApplyPage({ st }) {
 const STATUS = { new: 'Ждёт ответа', accepted: 'Принят', declined: 'Отказ' };
 const DELIVERY = { sent: 'Ответ доставлен в личные сообщения Discord.', closed: 'Бот не смог написать: кандидата нет на сервере или у него закрыта личка. Ответ он увидит на странице заявки.', error: 'Discord не принял сообщение. Ответ виден кандидату на странице заявки, отправку можно повторить.' };
 const SITE = `${location.origin}${location.pathname}`;
-const draft = (status, join) => (status === 'accepted'
-  ? `Здравствуйте! Ваша заявка в клан SPQR принята, добро пожаловать.\n\nЧто дальше:\n1. ${join ? `Зайдите на наш сервер Discord: ${join}` : 'Зайдите на наш сервер Discord.'}\n2. Поставьте основной ник в Discord и в Steam.\n3. Роль рекрута бот выдаст сам в течение минуты. Чат рекрутов откроется в Discord и на сайте: ${SITE}\n\nПервые дни это испытательный срок, потом решаем о гражданстве.`
+const draft = (status, join, site) => (status === 'accepted'
+  ? `Здравствуйте! Ваша заявка в клан SPQR принята, добро пожаловать.\n\nЧто дальше:\n1. ${join ? `Зайдите на наш сервер Discord: ${join}` : 'Зайдите на наш сервер Discord.'}\n2. Поставьте основной ник в Discord и в Steam.\n3. Роль рекрута бот выдаст сам в течение минуты. Чат рекрутов откроется в Discord${site ? ` и на сайте: ${SITE}` : '.'}\n\nПервые дни это испытательный срок, потом решаем о гражданстве.`
   : 'Здравствуйте! Спасибо за заявку в клан SPQR. К сожалению, мы приняли решение отказать вам во вступлении. Удачи на вайпах!');
 
 async function deliver(id) {
@@ -126,7 +126,7 @@ async function deliver(id) {
 
 // Владелец видит точный текст и может его поправить до отправки
 function Decide({ a, status, st, onClose }) {
-  const [text, setText] = useState(draft(status, st.pub?.site?.join_url));
+  const [text, setText] = useState(draft(status, st.pub?.site?.join_url, st.settings?.site_links));
   const who = st.profiles.find((p) => p.id === a.profile_id);
   const member = who && st.discord_members.some((m) => m.id === who.discord_id);
   const yes = status === 'accepted';

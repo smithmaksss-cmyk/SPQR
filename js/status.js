@@ -33,9 +33,9 @@ export function StatusPanel({ st, member: m, isOwner, openStatus, onEnemy }) {
   </section>`;
 }
 
-const letter = (kind, links) => ({
-  recruit: `Привет! Тебя приняли в клан SPQR рекрутом. Это испытательный срок: сыграем вместе пару дней и решим.\nЧат рекрутов есть на нашем сервере Discord и на сайте: ${SITE}`,
-  citizen: `Привет! Тебе дали гражданство клана SPQR.${links?.tg_clan ? `\nЧат клана в Telegram: ${links.tg_clan}` : ''}\nБаза клана: ${SITE}`,
+const letter = (kind, links, site) => ({
+  recruit: `Привет! Тебя приняли в клан SPQR рекрутом. Это испытательный срок: сыграем вместе пару дней и решим.\nЧат рекрутов есть на нашем сервере Discord${site ? ` и на сайте: ${SITE}` : '.'}`,
+  citizen: `Привет! Тебе дали гражданство клана SPQR.${links?.tg_clan ? `\nЧат клана в Telegram: ${links.tg_clan}` : ''}${site ? `\nБаза клана: ${SITE}` : ''}`,
   reserve: `Привет! Тебя перевели в резерв клана SPQR. Когда появится время играть, напиши главам клана.${links?.tg_reserve ? `\nЧат резерва в Telegram: ${links.tg_reserve}` : ''}`,
   out: 'Привет! Тебя исключили из клана SPQR.',
 }[kind] || '');
@@ -46,7 +46,7 @@ export function StatusDialog({ st, target, onClose }) {
   const { kind, id } = target;
   const m = st.discord_members.find((x) => x.id === id);
   const [write, setWrite] = useState(['recruit', 'citizen', 'reserve'].includes(kind));
-  const [text, setText] = useState(() => letter(kind, st.links));
+  const [text, setText] = useState(() => letter(kind, st.links, st.settings.site_links));
   const [reason, setReason] = useState('');
   useEffect(() => { if (!m) onClose(); }, [!m]);
   if (!m) return null;
@@ -99,7 +99,7 @@ export function TierList({ st, kind, isOwner, openMember }) {
   const list = all.filter((m) => !t || m.nick.toLowerCase().includes(t) || m.username.toLowerCase().includes(t)).sort((a, b) => a.nick.localeCompare(b.nick, 'ru'));
   const give = roleOf(st, st.settings.citizen_role_id);
   const act = (m, to) => attempt(async () => {
-    const r = await store.setStatus({ kind: to, member: m.id, text: to === 'out' ? '' : letter(to, st.links), reason: '' });
+    const r = await store.setStatus({ kind: to, member: m.id, text: to === 'out' ? '' : letter(to, st.links, st.settings.site_links), reason: '' });
     const note = r.delivery === 'closed' ? ', но личка закрыта' : r.delivery === 'error' ? ', но сообщение не ушло' : r.delivery === 'sent' ? ', сообщение отправлено' : '';
     toast(`${m.nick}: ${DONE[to].toLowerCase()}${note}`, { undoText: 'Отменить', undo: () => attempt(() => store.setStatus({ kind, member: m.id, text: '', reason: 'Отмена' }), `${m.nick}: ${label.toLowerCase()}, как было`) });
   });

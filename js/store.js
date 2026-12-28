@@ -464,6 +464,7 @@ export class LiveStore extends Base {
   tgLink(who, discord_id) { return this.tgDo({ action: 'link', who, discord_id }); }
   tgSkip(p_id) { return this.run(this.db.rpc('tg_invite_skip', { p_id })); }
   tgMain(p_chat) { return this.run(this.db.rpc('tg_main', { p_chat })); }
+  setSiteLinks(p_on) { return this.run(this.db.rpc('set_site_links', { p_on }), 'settings'); }
   tgMe() { return this.run(this.db.rpc('tg_me')); }
   tgCode() { return this.run(this.db.rpc('tg_code')); }
   tgUnlink() { return this.run(this.db.rpc('tg_unlink')); }

@@ -24,7 +24,7 @@ export function NotifyPage({ st, sub, isOwner, openMember }) {
   return html`<section class="notify"><${PageHead} title="Рассылка" lead=${lead} nav=${nav} current=${page ? `notify/${page}` : 'notify'} />
     ${page === 'log' ? html`<${Log} st=${st} />` : !board ? html`<p class="muted">Загрузка…</p>`
       : page === 'chat' ? html`<${Chat} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`
-      : page === 'bot' ? html`<${Bot} b=${board} />` : html`<${Compose} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`}</section>`;
+      : page === 'bot' ? html`<${Bot} b=${board} st=${st} />` : html`<${Compose} st=${st} b=${board} isOwner=${isOwner} openMember=${openMember} />`}</section>`;
 }
 
 /* ---------- Новое уведомление ---------- */
@@ -55,7 +55,7 @@ function Compose({ st, b, isOwner, openMember }) {
   const usable = (via) => shown.map((x) => x.m.id).filter((id) => via === 'discord' || reach.has(id));
   const head = (via) => { const list = usable(via), n = list.filter((id) => pick[via].has(id)).length; return html`<th><label>${VIA[via]}<${Tick} on=${list.length > 0 && n === list.length} some=${n > 0} disabled=${!list.length} label=${`${VIA[via]}: отметить всех в списке`} onChange=${(on) => set(via, list, on)} /></label></th>`; };
   const ready = (text.trim() || pics.list.length) && text.length <= MAX && total > 0;
-  const lost = b.bot && !text ? shown.map((x) => x.m.id).filter((id) => !reach.has(id)) : [];
+  const lost = b.bot && !text && st.settings.site_links ? shown.map((x) => x.m.id).filter((id) => !reach.has(id)) : [];
   const call = () => {
     setText(`Привяжи Telegram, чтобы сборы и новости клана приходили туда.\n1. Открой свой профиль на сайте: ${location.origin}${location.pathname}#/me\n2. Нажми «Привязать Telegram», а в боте «Старт».`);
     setPick({ discord: new Set(lost), telegram: new Set() });
@@ -179,7 +179,8 @@ function Match({ st, b, r, onClose }) {
 
 /* ---------- Подключение ---------- */
 const FATHER = 'https://t.me/BotFather', SECRETS = 'https://supabase.com/dashboard/project/caevkajdjnblyrrhlvgp/functions/secrets';
-function Bot({ b }) {
+function Bot({ b, st }) {
+  const site = st.settings.site_links === true;
   const out = (href, t) => html`<a href=${href} target="_blank" rel="noopener noreferrer">${t}</a>`;
   const connect = () => attempt(async () => { await store.tgDo({ action: 'setup' }); await store.loadBoard(); }, 'Бот подключён');
   const choose = (id) => attempt(async () => { await store.tgMain(id); await store.tgDo({ action: 'check' }).catch(fail); await store.loadBoard(); }, 'Основной чат выбран');
@@ -191,7 +192,9 @@ function Bot({ b }) {
     <li class=${`panel ${right ? 'ok' : ''}`}><h2>2. Добавь бота в чат и сделай админом</h2><p>В основном чате открой участников, добавь ${b.bot ? `@${b.bot}` : 'бота'} и назначь админом. Нужны два права: «Блокировка участников» и «Пригласительные ссылки».</p>
       ${b.main && !right && html`<p class="notice">Прав пока не хватает: ${[!main?.can_ban && 'блокировка участников', !main?.can_invite && 'пригласительные ссылки'].filter(Boolean).join(', ')}.</p>`}</li>
     <li class=${`panel ${b.main ? 'ok' : ''}`}><h2>3. Выбери основной чат</h2>${b.chats.length ? html`<ul class="rows">${b.chats.map((c) => html`<li class="tg-row" key=${c.id}><strong>${c.title}</strong><span></span>${c.id === b.main ? html`<span class="muted">Основной</span>` : html`<${Confirm} ask="Сделать основным" sure="Да, этот чат" onYes=${() => choose(c.id)} />`}</li>`)}</ul>` : html`<p class="muted">Чат появится здесь, когда добавишь бота.</p>`}
-      <button class="btn btn-quiet" onClick=${() => store.loadBoard().catch(fail)}>Обновить список</button></li></ol>`;
+      <button class="btn btn-quiet" onClick=${() => store.loadBoard().catch(fail)}>Обновить список</button></li>
+    <li class="panel"><h2>Ссылки на сайт</h2><p>${site ? 'Боты дают людям ссылки на сайт: в ответах в Telegram и в письмах в Discord о приёме и гражданстве.' : 'Выключены. Ни Telegram, ни письма в Discord ссылок на сайт не содержат. Включи, когда будешь готов пускать людей.'}</p>
+      <${Confirm} ask=${site ? 'Выключить ссылки' : 'Включить ссылки'} sure=${site ? 'Точно выключить' : 'Точно включить'} cls="" onYes=${() => attempt(() => store.setSiteLinks(!site), site ? 'Ссылки на сайт выключены' : 'Ссылки на сайт включены')} /></li></ol>`;
 }
 
 /* ---------- Карточка участника: Telegram, который привязывает админ ---------- */

@@ -227,6 +227,7 @@ export class DemoStore extends Base {
   async tgPass() { return 'a'.repeat(32); }
   async tgLink(who, d) { this.board.room = this.board.room.map((r) => (r.tg_id === who ? { ...r, discord_id: d, how: 'admin', tier: 'citizen', on_server: true } : r)); this.tgHand = { ...this.tgHand, [d]: { id: who, name: '' } }; return { ok: true, started: false, known: false }; }
   async tgSkip(id) { this.board.invites = this.board.invites.filter((i) => i.id !== id); }
+  async setSiteLinks(on) { this.set({ settings: { ...this.state.settings, site_links: on } }); }
   async tgMain() {}
   async tgMe() { return { bot: 'spqr_example_bot', name: 'Маркус', username: 'markus', linked: !this.noTg, started: !this.noTg }; }
   async tgCode() { throw new AppError('В примере Telegram не привязывается.'); }

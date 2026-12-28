@@ -196,6 +196,7 @@ async function chatInfo(chat: any, me: any, old?: number) {
   known = null;
 }
 
+const consentLine = (s: any) => (s.site_links === true ? `\n\nПравила и согласие на обработку данных: ${SITE}#/consent` : "");
 // Сидит ли человек в основном чате прямо сейчас
 async function seatNow(s: any, user: any) {
   if (!s.main_chat) return;
@@ -239,9 +240,11 @@ async function onUpdate(u: any) {
   const start = String(m.text ?? "").match(/^\/start(?:@\w+)?(?:\s+([0-9a-f]{32}))?\s*$/);
   if (start) {
     const r = await sql("tg_start", { p_code: start[1] ?? null, p_tg: m.from.id, p_name: nameOf(m.from), p_username: m.from.username ?? null });
-    if (r.bad_code) return void await say(`Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me\nЕсли ссылку дал админ, попроси у него новую.`);
-    if (!r.on) return void await say(`Привет! Это бот клана SPQR. Чтобы получать уведомления, открой свой профиль на сайте и нажми «Привязать Telegram»: ${SITE}#/me\n\nИли отправь админу клана свой Telegram ID, он привяжет сам: ${m.from.id}`);
-    await say(`Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Отключить их можно командой /stop\n\nПравила и согласие на обработку данных: ${SITE}#/consent`);
+    // Пока сайт не открыт людям, ссылок на него бот не даёт
+    const site = s.site_links === true;
+    if (r.bad_code) return void await say(site ? `Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me\nЕсли ссылку дал админ, попроси у него новую.` : "Ссылка устарела. Попроси у админа клана новую.");
+    if (!r.on) return void await say(site ? `Привет! Это бот клана SPQR. Чтобы получать уведомления, открой свой профиль на сайте и нажми «Привязать Telegram»: ${SITE}#/me\n\nИли отправь админу клана свой Telegram ID, он привяжет сам: ${m.from.id}` : "Привет! Это бот клана SPQR. Уведомления подключает админ клана.");
+    await say(`Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Отключить их можно командой /stop${consentLine(s)}`);
     await seatNow(s, m.from);
     return;
   }
@@ -306,8 +309,9 @@ async function link(user: string, who: string, discord: string) {
   const open = !!chat && !!await tg("sendChatAction", { chat_id: Number(id), action: "typing" }).catch(missing);
   const r = await sql("tg_link", { p_user: user, p_tg: Number(id), p_discord: discord, p_name: chat ? nameOf(chat) : "", p_username: chat?.username ?? null, p_open: open });
   if (r.error) return reply({ error: r.error }, 409);
-  await seatNow(await state(), { id: Number(id), first_name: chat?.first_name, last_name: chat?.last_name, username: chat?.username });
-  if (r.started) await tg("sendMessage", { chat_id: Number(id), text: `Готово, ${r.nick}! Админ клана SPQR привязал твой Telegram, сюда будут приходить уведомления. Отключить их можно командой /stop\n\nПравила и согласие на обработку данных: ${SITE}#/consent` }).catch(() => {});
+  const s = await state();
+  await seatNow(s, { id: Number(id), first_name: chat?.first_name, last_name: chat?.last_name, username: chat?.username });
+  if (r.started) await tg("sendMessage", { chat_id: Number(id), text: `Готово, ${r.nick}! Админ клана SPQR привязал твой Telegram, сюда будут приходить уведомления. Отключить их можно командой /stop${consentLine(s)}` }).catch(() => {});
   return reply({ ok: true, started: r.started, known: !!chat });
 }
 
