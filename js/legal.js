@@ -72,8 +72,3 @@ export function AgreeGate({ st }) {
     <${Agree} ...${a} /><${Busy} class="btn btn-main" disabled=${!a.ok} onClick=${() => attempt(() => store.acceptTerms(TERMS))}>Продолжить</${Busy}>
     <p><button type="button" class="link" onClick=${() => store.signOut()}>Выйти</button></p></div></main>`;
 }
-
-export const MyConsent = ({ me }) => html`<section class="panel"><h2>Мои данные</h2>
-  <p>${me.agreed_at ? `Согласие дано ${fmtDay(me.agreed_at)}.` : 'Согласие не дано.'} Пока ты в клане, сайт записывает, на каких серверах Rust ты играешь и когда. Это видят только админы.</p>
-  <p class="card-links"><a href="#/rules">Правила</a><a href="#/consent">Согласие</a></p>
-<p class="muted">Хочешь отозвать согласие или узнать, что о тебе хранится? <a href="#/tickets/new/other">Создай тикет</a>.</p></section>`;

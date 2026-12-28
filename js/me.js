@@ -1,7 +1,6 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
 import { PlayerGames } from './games.js';
-import { MyConsent } from './legal.js';
 import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } from './logic.js';
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
@@ -66,7 +65,6 @@ export function MePage({ st, waiting }) {
         ${st.links.tg_clan && html`<p><a class="btn btn-main" href=${st.links.tg_clan} target="_blank" rel="noopener noreferrer">Чат клана SPQR</a></p>`}
         ${st.links.tg_senate && html`<p><a class="btn" href=${st.links.tg_senate} target="_blank" rel="noopener noreferrer">Чат сената</a></p>`}
         ${st.links.tg_reserve && html`<p><a class="btn" href=${st.links.tg_reserve} target="_blank" rel="noopener noreferrer">Чат резерва</a></p>`}</section>`}
-      ${me && html`<${MyConsent} me=${me} />`}
       ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section class="panel"><h2>Этот вайп</h2><dl class="facts">
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}
