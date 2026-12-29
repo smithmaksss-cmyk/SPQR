@@ -77,8 +77,7 @@ export function Agree({ value, onChange }) {
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.checked });
   return html`<div class="agree">
     <label class="check"><input type="checkbox" checked=${value.rules} onChange=${set('rules')} /><span>Принимаю ${doc('rules', 'правила сайта')}</span></label>
-    <label class="check"><input type="checkbox" checked=${value.data} onChange=${set('data')} /><span>Даю ${doc('consent', 'согласие на обработку персональных данных')}</span></label>
-    <p>Важно: администраторы клана увидят, на каких серверах Rust ты играешь, в какое время и сколько часов. Согласие включает и функции, которые появятся позже, их список есть в документе.</p></div>`;
+    <label class="check"><input type="checkbox" checked=${value.data} onChange=${set('data')} /><span>Даю ${doc('consent', 'согласие на обработку персональных данных')}</span></label></div>`;
 }
 export const useAgree = () => { const [value, onChange] = useState({ rules: false, data: false }); return { value, onChange, ok: value.rules && value.data }; };
 

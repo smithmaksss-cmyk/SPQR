@@ -349,7 +349,6 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .me-right a { margin-right: 18px; }
 @media (max-width: 900px) { .tickets { grid-template-columns: 1fr; } }
 .agree { display: grid; gap: 8px; }
-.agree p { padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--bar); }
 .legal > section { max-width: 78ch; margin: 0 auto; padding-top: 36px; padding-bottom: 60px; }
 .legal h2 { margin: 30px 0 10px; font-size: 22px; }
 .legal p + p { margin-top: 8px; }
