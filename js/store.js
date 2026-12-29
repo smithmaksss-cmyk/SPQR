@@ -7,7 +7,7 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null, plans: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -504,6 +504,14 @@ export class LiveStore extends Base {
   // id: отправить новым сообщением. Без него бот только поправит то, что уже в Discord
   async postOrder(id = null) { try { await this.hqDo({ action: 'post', id }); } finally { await this.loadHq().catch(() => {}); } }
   async closeOrder(p_id) { await this.run(this.db.rpc('order_close', { p_id })); await this.postOrder().catch(() => {}); await this.loadHq(); }
+  async setHome(p_square, p_note, p_place = null) { await this.run(this.db.rpc('home_set', { p_square, p_note, p_place })); await this.loadHq(); }
+  /* Доска планирования */
+  async loadPlans() { const n = (this.plansAt = (this.plansAt || 0) + 1), plans = await this.run(this.db.rpc('plans_board')); if (n === this.plansAt) this.merge({ plans }); }
+  async planDo(fn, args) { try { return await this.run(this.db.rpc(fn, args)); } finally { await this.loadPlans().catch(() => {}); } }
+  async addPlan(p_id, p_title, pic, map) {
+    const paths = pic ? await this.uploadPictures([pic]) : [];
+    try { return await this.planDo('plan_add', { p_id, p_title, p_picture: pic ? { path: paths[0] } : { url: map.image, sharp: map.sharp }, p_size: pic ? null : map.size }); } catch (e) { this.dropPictures(paths); throw e; }
+  }
   /* Сборы, склад, итоги вайпа */
   async loadMeets() { this.merge({ meets: await this.run(this.db.rpc('meets_board')) }); }
   async meetDo(fn, args) { const r = await this.run(this.db.rpc(fn, args)); await this.loadMeets(); return r; }

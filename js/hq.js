@@ -1,5 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, PageHead, Dialog, Busy, Cross, Linkify, copy } from './ui.js';
+import { PlanPage } from './hqplan.js';
 import { fmtMsk, fmtFull, ago, plural } from './logic.js';
 
 const NETS = ['Rustoria', 'Rustafied', 'Rusticated', 'Rustopia', 'Rusty Moose', 'Facepunch'];
@@ -24,7 +25,7 @@ const zone = () => new Date().getTimezoneOffset() !== -180;
 const pad = (n) => String(n).padStart(2, '0');
 const toInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export function HqPage({ st, sub }) {
+export function HqPage({ st, sub, third }) {
   useEffect(() => {
     store.loadHq().catch(fail);
     const t = setInterval(() => { if (!document.hidden) store.loadHq().catch(() => {}); }, 30_000);
@@ -32,11 +33,12 @@ export function HqPage({ st, sub }) {
   }, []);
   const h = st.hq, now = h?.now;
   useEffect(() => { if (now) { try { localStorage.setItem(SEEN, now.id); } catch { /* без сохранения */ } } }, [now?.id]);
-  const page = sub === 'old' ? 'old' : h?.can && (sub === 'new' || (sub === 'edit' && now)) ? sub : '';
-  const nav = [['hq', 'Указ'], ['hq/old', 'Прошлые']];
-  return html`<section class="hq"><${PageHead} title="Штаб" lead=${{ '': 'Где играем, какая цель и какие пароли.', old: 'На каких серверах играли раньше. Пароли из старых указов удалены.', new: 'Новый указ заменит нынешний. Бот отправит его в Discord.', edit: 'Правка появится и в сообщении Discord, повторного тега не будет.' }[page]} nav=${nav} current=${page === 'old' ? 'hq/old' : 'hq'}>
+  const page = sub === 'old' || sub === 'plan' ? sub : h?.can && (sub === 'new' || (sub === 'edit' && now)) ? sub : '';
+  const nav = [['hq', 'Указ'], ['hq/plan', 'План'], ['hq/old', 'Прошлые']];
+  return html`<section class="hq"><${PageHead} title="Штаб" lead=${{ plan: 'Выбираем на карте, где будем жить, ещё до вайпа.', '': 'Где играем, какая цель и какие пароли.', old: 'На каких серверах играли раньше. Пароли из старых указов удалены.', new: 'Новый указ заменит нынешний. Бот отправит его в Discord.', edit: 'Правка появится и в сообщении Discord, повторного тега не будет.' }[page]} nav=${nav} current=${page === 'old' || page === 'plan' ? `hq/${page}` : 'hq'}>
       ${h?.can && page === '' && html`<a class="btn btn-main" href="#/hq/new">Новый указ</a>`}</${PageHead}>
     ${!h ? html`<p class="muted">Загрузка…</p>`
+      : page === 'plan' ? html`<${PlanPage} st=${st} id=${third} />`
       : page === 'old' ? html`<${Old} list=${h.old} />`
       : page ? html`<${Form} key=${page} h=${h} order=${page === 'edit' ? now : null} />`
       : now ? html`<${Order} key=${now.id} o=${now} can=${h.can} />`
@@ -77,7 +79,8 @@ function Order({ o, can }) {
         ${o.server_addr && html`<p class="hq-connect"><code>client.connect ${o.server_addr}</code><button class="btn" onClick=${() => copy(`client.connect ${o.server_addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>Скопировать</button><a class="btn" href=${`steam://connect/${o.server_addr}`}>Зайти</a></p>`}
         ${start && html`<p class="hq-start"><b>${start > new Date() ? 'Начинаем' : 'Начали'} ${fmtMsk(start)}</b>${zone() && html` <span class="muted">у тебя ${start.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>`}</p>`}
         ${o.server_addr && (!d ? html`<p class="muted">Узнаю, что на сервере…</p>` : d.server ? html`<${Facts} s=${d.server} w=${d.map} />` : html`<p class="muted">Сервер сейчас не отвечает. Возможно, он вайпается.</p>`)}</section>
-      ${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый указ, исчезнут.</p></section>`}
+      <div class="hq-pair">${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый указ, исчезнут.</p></section>`}
+        <${Home} home=${o.home} can=${can} /></div>
       ${o.goal && html`<section class="panel hq-goal"><h2>Цель на вайп</h2><p>${o.goal}</p></section>`}
       ${o.body && html`<section class="panel"><h2>Игрокам</h2><p class="hq-body"><${Linkify} text=${o.body} /></p></section>`}
     </div>
@@ -93,6 +96,17 @@ function Order({ o, can }) {
 function Code({ x }) {
   const [on, setOn] = useState(false);
   return html`<li><span>${x.name || 'Пароль'}</span><button class="hq-code" aria-pressed=${on} onClick=${() => setOn(!on)} title=${on ? 'Скрыть' : 'Показать'}>${on ? x.code : 'Показать'}</button><button class="link" onClick=${() => copy(x.code, 'Пароль скопирован')}>Скопировать</button></li>`;
+}
+// Где живём. Правится прямо здесь, без формы указа, и в Discord не уходит
+function Home({ home, can }) {
+  const [f, setF] = useState(null);
+  const save = async (e) => { e.preventDefault(); if (await attempt(() => store.setHome(f.square, f.note, f.square === (home?.square || '') ? home?.place : null), 'Место жительства сохранено')) setF(null); };
+  return html`<section class="panel hq-home"><header><h2>Место жительства</h2>${can && !f && html`<button class="btn" onClick=${() => setF({ square: home?.square || '', note: home?.note || '' })}>${home ? 'Изменить' : 'Указать'}</button>`}</header>
+    ${f ? html`<form onSubmit=${save}><label class="field"><span>Квадрат</span><input autofocus maxlength="20" placeholder="K14" value=${f.square} onInput=${(e) => setF({ ...f, square: e.target.value })} /></label>
+        <label class="field"><span>Пояснение</span><textarea rows="3" maxlength="600" placeholder="У реки, со стороны супермаркета" value=${f.note} onInput=${(e) => setF({ ...f, note: e.target.value })}></textarea></label>
+        <div class="actions"><button type="button" class="btn" onClick=${() => setF(null)}>Отмена</button><button class="btn btn-main">Сохранить</button></div></form>`
+      : home ? html`${home.square && html`<p class="hq-square">${home.square}</p>`}${home.note && html`<p class="hq-body">${home.note}</p>`}<p class="muted">${home.by}, ${ago(home.at)}.${home.place && html` <a href="#/hq/plan">Показать на плане</a>`}</p>`
+      : html`<p class="muted">${can ? 'Пока не выбрали. Впиши квадрат или отметь место во вкладке «План».' : 'Пока не выбрали.'}</p>`}</section>`;
 }
 function MapCard({ m }) {
   const [broken, setBroken] = useState(false);

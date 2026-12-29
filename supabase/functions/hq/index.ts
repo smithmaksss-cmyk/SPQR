@@ -105,7 +105,8 @@ const page = async (url: string) => {
   if (!res.ok) throw new Error(`page ${res.status}`);
   return (await res.text()).replaceAll("\\", "");
 };
-type Card = { url: string | null; image: string | null; size: number | null; seed: number | null };
+// sharp: крупная картинка, которую Rust рисует сам, без значков и с полосой океана по краям
+type Card = { url: string | null; image: string | null; size: number | null; seed: number | null; sharp?: string | null };
 // Карта, которая стоит на сервере на самом деле. born: чей это вайп, чтобы не показать прошлую карту
 const real = (addr: string) => remember(`w${addr}`, 240_000, async (): Promise<{ map: Card; born: number } | null> => {
   const t = await page(`https://lagnetic.net/en/rust/servers/addr/${addr}`), rule = (k: string) => t.match(new RegExp(`"${k}":"([^"]*)"`))?.[1] ?? "";
@@ -116,9 +117,9 @@ const real = (addr: string) => remember(`w${addr}`, 240_000, async (): Promise<{
   const made = !level || /^https:\/\/files\.facepunch\.com\/rust\/maps\/[0-9a-f]{64}\/proceduralmap\./.test(level);
   const code = id ?? (made && /^\d{4}$/.test(String(size)) && /^\d{1,10}$/.test(rule("world.seed")) ? `${size}_${rule("world.seed")}` : null);
   const found: Card | null = code ? await card(code).catch(() => null) : null;
-  if (found?.size || (found && id)) return { map: { ...found!, image: found!.image ?? image, size: found!.size ?? size }, born };
-  if (id) return { map: { url: `https://rustmaps.com/map/${id}`, image, size, seed: null }, born };
-  return image ? { map: { url: null, image, size, seed: null }, born } : null;
+  if (found?.size || (found && id)) return { map: { ...found!, image: found!.image ?? image, size: found!.size ?? size, sharp: image }, born };
+  if (id) return { map: { url: `https://rustmaps.com/map/${id}`, image, size, seed: null, sharp: image }, born };
+  return image ? { map: { url: null, image, size, seed: null, sharp: image }, born } : null;
 });
 // Rustoria выбирает карту следующего вайпа голосованием, поэтому её видно заранее
 const vote = (name: string) => remember(`v${name}`, 240_000, async () => {
