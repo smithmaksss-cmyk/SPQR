@@ -1920,6 +1920,14 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .links .done .link-no { border-color: #47782f; background: #47782f; color: #fff; font: 700 17px/1 Golos, system-ui, sans-serif; }
 .links .done p { color: var(--text); }
 .links-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-help { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); max-width: 72ch; }
+.bot-help .actions { justify-content: flex-start; }
+.bot-help .actions > :first-child:not(:last-child) { margin-right: 0; }
+.links .bot-help { grid-column: 2 / -1; }
+.links .bot-help p { margin: 0; }
+.links .bot-help b { color: var(--text); }
+.bot-help code { font-size: 15px; overflow-wrap: anywhere; user-select: all; }
+.my-tg .bot-help { margin-top: 14px; }
 .new-login { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
 .new-login h2 { margin-bottom: 6px; }
 .new-login p { max-width: 68ch; }
@@ -1928,7 +1936,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 @media (max-width: 760px) {
   .links li { grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 16px 0; }
   .links .link-no { width: 34px; height: 34px; font-size: 18px; }
-  .links-act { grid-column: 1 / -1; }
+  .links-act, .links .bot-help { grid-column: 1 / -1; }
   .links-act .btn { flex: 1 1 150px; }
   .new-login { flex-direction: column; align-items: stretch; }
 }

@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Confirm } from './ui.js';
+import { store, attempt, Busy, Confirm, copy } from './ui.js';
 
 /* Вход и обязательные привязки. Что закрыто, решает база: здесь только подсказки и кнопки */
 // Без Discord профиль ни к чему не привязан, остальное нужно только при новом входе
@@ -8,23 +8,25 @@ export const needLinks = (st) => st.phase === 'pending' && !!st.logins && (!st.l
 const link = (provider) => attempt(() => store.linkLogin(provider));
 const LinkGoogle = ({ st }) => (st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён в Supabase.</p>` : html`<${Busy} class="btn btn-main" onClick=${() => link('google')}>Привязать Google</${Busy}>`);
 
-function TelegramLink({ off }) {
+/* Привязка Telegram. Обычно хватает кнопки, но «Старт» доходит до бота не у всех: на этот случай даём ту же команду текстом */
+export async function openBot() {
   // Вкладку открываем до запроса, иначе браузер примет её за рекламу
-  const go = () => {
-    const tab = open('about:blank', '_blank');
-    return attempt(async () => {
-      try {
-        const [me, code] = [await store.tgMe(), await store.tgCode()];
-        const url = `https://t.me/${me.bot}?start=${code}`;
-        if (tab) { tab.opener = null; tab.location.replace(url); } else location.href = url;
-      } catch (e) { tab?.close(); throw e; }
-    });
-  };
-  return html`<${Busy} class="btn btn-main" disabled=${off} onClick=${go}>Привязать Telegram</${Busy}>`;
+  const tab = open('about:blank', '_blank');
+  try {
+    const [me, code] = [await store.tgMe(), await store.tgCode()];
+    const url = `https://t.me/${me.bot}?start=${code}`;
+    if (tab) { tab.opener = null; tab.location.replace(url); } else location.href = url;
+    return { bot: me.bot, code };
+  } catch (e) { tab?.close(); throw e; }
 }
+export const BotHelp = ({ bot, code }) => html`<div class="bot-help"><p><b>Нажал «Старт», а бот молчит?</b> Отправь эту команду боту @${bot} обычным сообщением. Она действует 20 минут.</p>
+  <code>/start ${code}</code>
+  <div class="actions"><button type="button" class="btn" onClick=${() => copy(`/start ${code}`, 'Команда скопирована')}>Скопировать команду</button><a class="btn btn-quiet" href=${`tg://resolve?domain=${bot}&start=${code}`}>Открыть в приложении</a></div>
+  <p class="muted">Если рядом с сообщением висят часики, Telegram не может его отправить, дело в связи. Попробуй с телефона или через другой интернет. Не выходит совсем, попроси админа клана привязать тебя вручную.</p></div>`;
 
 export function LinksPanel({ st, lead }) {
   const l = st.logins;
+  const [tg, setTg] = useState(null);
   useEffect(() => {
     store.loadProviders();
     // Из Telegram человек возвращается на эту вкладку: сразу показываем результат
@@ -36,14 +38,14 @@ export function LinksPanel({ st, lead }) {
     ['Google', l.google, 'Привязан', 'Теперь на сайт входят через него. Профиль останется прежним.', html`<${LinkGoogle} st=${st} />`],
     ['Discord', l.discord, 'Привязан', 'По нему сайт узнаёт твою роль в клане. Пароль вводится на странице Discord.', html`<${Busy} class="btn btn-main" onClick=${() => link('discord')}>Привязать Discord</${Busy}>`],
     ['Steam', l.steam, 'Привязан', 'Отсюда берутся часы и статистика. Пароль вводится на странице Steam.', html`<${Busy} class="btn btn-main" disabled=${!l.discord} onClick=${() => attempt(async () => store.linkSteam())}>Привязать Steam</${Busy}>`],
-    ['Telegram', l.telegram, 'Привязан', 'Сюда приходят сборы и новости. Откроется бот, нажми в нём «Старт» и вернись сюда.', html`<${TelegramLink} off=${!l.discord} />`],
+    ['Telegram', l.telegram, 'Привязан', 'Сюда приходят сборы и новости. Откроется бот, нажми в нём «Старт» и вернись сюда.', html`<${Busy} class="btn btn-main" disabled=${!l.discord} onClick=${() => attempt(async () => setTg(await openBot()))}>Привязать Telegram</${Busy}>`, tg && html`<${BotHelp} ...${tg} />`],
   ];
   const list = l.on ? all : all.slice(1, 2), left = list.filter(([, ok]) => !ok).length;
   return html`<section class="panel links"><h2>${left > 1 ? 'Осталось привязать аккаунты' : 'Остался один шаг'}</h2>
     <p class="muted">${lead || (l.waits ? 'Доступ к базе у тебя есть, он откроется сразу после привязки.' : 'После этого база откроется сама, если у тебя есть роль клана.')} Пока работают YouTube, тикеты и профиль.</p>
     ${st.linkError && html`<p class="notice">${st.linkError}</p>`}
-    <ol>${list.map(([name, ok, done, why, act], i) => html`<li key=${name} class=${ok ? 'done' : ''}><span class="link-no" aria-hidden="true">${ok ? '✓' : i + 1}</span>
-      <div><h3>${name}</h3><p>${ok ? done : why}</p></div>${!ok && html`<div class="links-act">${act}</div>`}</li>`)}</ol></section>`;
+    <ol>${list.map(([name, ok, done, why, act, more], i) => html`<li key=${name} class=${ok ? 'done' : ''}><span class="link-no" aria-hidden="true">${ok ? '✓' : i + 1}</span>
+      <div><h3>${name}</h3><p>${ok ? done : why}</p></div>${!ok && html`<div class="links-act">${act}</div>`}${!ok && more}</li>`)}</ol></section>`;
 }
 
 /* Профиль: чем человек входит */

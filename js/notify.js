@@ -2,6 +2,7 @@ import { html, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm
 import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
 import { plural, people, fmtFull, ago } from './logic.js';
 import { clanStatus } from './status.js';
+import { openBot, BotHelp } from './links.js';
 import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
 
 const TIERS = [['Гражданин', 'Граждане'], ['Резерв', 'Резерв'], ['Рекрут', 'Рекруты']];
@@ -155,7 +156,7 @@ export function Chat({ st, b, isOwner, openMember }) {
   const nick = (id) => st.discord_members.find((m) => m.id === id);
   const chat = b.chats.find((c) => c.id === b.main);
   if (!b.bot || !b.main) return html`<p class="notice">${!b.bot ? 'Бот Telegram ещё не подключён.' : 'Основной чат ещё не выбран.'} ${isOwner ? html`<a href="#/telegram/bot">Настроить</a>` : 'Это делает владелец сайта.'}</p>`;
-  const leave = b.room.filter((r) => r.leave), stranger = b.room.filter((r) => !r.discord_id && !r.boss), known = b.room.filter((r) => r.discord_id && !r.leave);
+  const leave = b.room.filter((r) => r.leave), stranger = b.room.filter((r) => !r.discord_id), known = b.room.filter((r) => r.discord_id && !r.leave);
   const kick = (r) => store.tgDo({ action: 'kick', tg_id: r.tg_id });
   const kickAll = async () => {
     let n = 0;
@@ -262,18 +263,17 @@ export function MemberTelegram({ st, member: m }) {
 
 /* ---------- Профиль: привязать свой Telegram ---------- */
 export function MyTelegram() {
-  const [me, setMe] = useState(null);
+  const [me, setMe] = useState(null), [help, setHelp] = useState(null);
   const load = () => store.tgMe().then(setMe, () => setMe((x) => x || { error: true }));
   // Человек возвращается из Telegram на вкладку: сразу показываем результат
   useEffect(() => { load(); addEventListener('focus', load); return () => removeEventListener('focus', load); }, []);
   if (!me) return html`<p class="muted">Загрузка…</p>`;
   if (me.error) return html`<p class="muted">Не удалось узнать, привязан ли Telegram.</p><button class="btn" onClick=${load}>Проверить ещё раз</button>`;
   if (!me.bot) return html`<p class="muted">Привязать Telegram можно будет, когда владелец сайта подключит бота.</p>`;
-  // Вкладку открываем до запроса, иначе браузер примет её за рекламу
-  const link = () => { const tab = open('about:blank', '_blank'); return attempt(async () => { try { const url = `https://t.me/${me.bot}?start=${await store.tgCode()}`; if (tab) { tab.opener = null; tab.location.replace(url); } else location.href = url; } catch (e) { tab?.close(); throw e; } }); };
+  const link = () => attempt(async () => setHelp(await openBot()));
   const who = [me.name, at(me.username)].filter(Boolean).join(', ');
   return html`<div class="my-tg">${me.linked ? html`<dl class="facts">${who && html`<div><dt>Аккаунт</dt><dd>${who}</dd></div>`}<div><dt>Уведомления</dt><dd>${me.started ? 'Приходят' : 'Не приходят'}</dd></div></dl>` : ''}
     ${me.linked && me.started ? html`<${Confirm} ask="Отвязать" sure="Точно отвязать" onYes=${() => attempt(async () => { await store.tgUnlink(); await load(); }, 'Telegram отвязан')} />`
       : html`<p class="muted">${me.linked ? 'Telegram привязан, осталось включить уведомления.' : 'Привяжи Telegram, чтобы получать сборы и новости клана.'} Откроется бот, нажми в нём «Старт». Имя, ник и номер аккаунта увидят админы.</p>
-        <${Busy} class="btn btn-main" onClick=${link}>${me.linked ? 'Включить уведомления' : 'Привязать Telegram'}</${Busy}>`}</div>`;
+        <${Busy} class="btn btn-main" onClick=${link}>${me.linked ? 'Включить уведомления' : 'Привязать Telegram'}</${Busy}>${help && html`<${BotHelp} ...${help} />`}`}</div>`;
 }
