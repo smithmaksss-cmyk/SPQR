@@ -39,6 +39,13 @@ function loginError(q) {
   return /[а-я]/i.test(text) ? text : `Не получилось войти: ${text || code}`;
 }
 
+// Какие действия попадают в статистику. Считаем только удавшиеся, без имён и содержимого
+const ACTS = {
+  openTicket: 'ticket', replyTicket: 'reply', saveMeet: 'meet', answerMeet: 'answer', sendNotice: 'notice', saveOrder: 'order', setHome: 'house', addPlan: 'plan', setStock: 'stock', setStatus: 'status', ban: 'enemy',
+  refreshMe: 'steam', sendApplication: 'apply', planDo: (fn) => (fn === 'mark_put' ? 'mark' : null), chat: (body) => (body instanceof FormData ? 'message' : null),
+  saveEnemy: (e) => (e.id ? null : 'enemy'), insert: (table) => ({ chronicle: 'entry', chronicle_comments: 'comment' })[table] || null,
+};
+
 // Что уже открывали на YouTube. При первом заходе новым считаем вышедшее за три дня
 function tubeMarks() {
   const old = recall('spqr-tube');
@@ -66,6 +73,7 @@ export class Base {
     this.set({ seen });
   }
   set(patch) { this.state = { ...this.state, ...patch }; this.listeners.forEach((f) => f()); }
+  count() {}
 }
 
 export class LiveStore extends Base {
@@ -73,7 +81,33 @@ export class LiveStore extends Base {
     super();
     this.db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
     this.timers = {};
+    this.clicks = {};
+    for (const [name, mark] of Object.entries(ACTS)) {
+      const run = this[name];
+      this[name] = async (...args) => { const r = await run.apply(this, args), k = typeof mark === 'string' ? mark : mark(...args); if (k) this.count(`act/${k}`); return r; };
+    }
+    addEventListener('visibilitychange', () => { if (document.hidden) this.pushClicks(); });
   }
+
+  // Статистика: клики копим на странице и отправляем пачкой раз в минуту или при уходе со страницы
+  count(part) {
+    if (!part || !this.uid) return;
+    // Устройство отмечаем раз в день: по этой отметке считаем, сколько людей заходило
+    const day = new Date().toDateString();
+    if (this.seated !== day) { this.seated = day; this.count(matchMedia('(max-width: 760px)').matches ? 'dev/phone' : 'dev/desk'); }
+    this.clicks[part] = (this.clicks[part] || 0) + 1;
+    this.timers.clicks ||= setTimeout(() => this.pushClicks(), 60_000);
+  }
+  pushClicks() {
+    clearTimeout(this.timers.clicks);
+    this.timers.clicks = null;
+    const p = this.clicks;
+    this.clicks = {};
+    if (!this.token || !Object.keys(p).length) return;
+    // keepalive: запрос дойдёт, даже если вкладку закрыли
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/usage_push`, { method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) }).catch(() => {});
+  }
+  usageBoard() { this.pushClicks(); return this.run(this.db.rpc('usage_board')); }
 
   async loadPublic() {
     try {
@@ -119,6 +153,7 @@ export class LiveStore extends Base {
     this.back = loginError(q);
     this.loadPublic();
     this.db.auth.onAuthStateChange((event, session) => {
+      this.token = session?.access_token || null;
       // Внутри этого обработчика нельзя ждать другие вызовы клиента
       if (event === 'SIGNED_OUT') setTimeout(() => this.leave());
       else if (session && session.user.id !== this.uid) { this.uid = session.user.id; setTimeout(() => this.enter()); }

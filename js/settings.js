@@ -5,9 +5,10 @@ import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
 import { StatusSettings, clanStatus } from './status.js';
 import { NewLogin, useMissing } from './links.js';
+import { UsagePage } from './usage.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
-const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка']];
+const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка'], ['settings/usage', 'Статистика']];
 // Личные данные кандидатов и доступ к чатам: только владелец
 const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
 
@@ -21,6 +22,7 @@ export function SettingsPage({ st, area, isOwner, sub }) {
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
     ${current === 'settings/ranks' && html`<${Ranks} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/status' && html`<${StatusSettings} key=${st.links ? 'ready' : 'wait'} st=${st} isOwner=${isOwner} />`}
+    ${current === 'settings/usage' && html`<${UsagePage} />`}
     ${current === 'settings/home' && st.pub?.site && html`<${HomeEditor} st=${st} />`}
     ${current === 'settings/upkeep' && html`<${Upkeep} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />`}
   </section>`;

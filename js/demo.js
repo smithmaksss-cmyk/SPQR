@@ -125,6 +125,17 @@ export class DemoStore extends Base {
   async loadProviders() {}
   async linkLogin(p) { this.set({ logins: { ...this.state.logins, [p]: true } }); }
   async setNewLogin(on) { this.set({ logins: { ...this.state.logins, on } }); }
+  async usageBoard() {
+    const W = { hq: 40, discord: 34, wipe: 26, players: 18, home: 22, raid: 14, meets: 12, chronicle: 9, youtube: 8, me: 6, tickets: 3, genes: 2 }, S = { hq: ['main', 'plan', 'old'], raid: ['main', 'stock', 'eco'], wipe: ['main', 'cs', 'recap'], discord: ['main', 'members'], meets: ['main', 'send'] };
+    const A = { message: 21, answer: 9, mark: 7, stock: 6, comment: 3, meet: 1 }, rows = [], day = (n) => new Date(Date.now() - n * 864e5 + 3 * 36e5).toISOString().slice(0, 10);
+    for (let n = 39; n >= 0; n--) {
+      const k = 0.55 + 0.45 * Math.abs(Math.sin(n * 0.7)) + (n % 7 === 4 ? 0.5 : 0), put = (part, c, p) => { if (Math.round(c)) rows.push([day(n), part, Math.round(c), Math.max(1, Math.round(p))]); };
+      for (const [s, w] of Object.entries(W)) { const list = S[s] || ['main'], parts = list.map((t, i) => [t, w * k * [0.6, 0.3, 0.1][i] / (list.length === 1 ? 0.6 : 1)]); put(s, parts.reduce((a, [, c]) => a + Math.round(c), 0), 14 * k * (w / 40)); parts.forEach(([t, c], i) => put(`${s}/${t}`, c, (14 * k * (w / 40)) / (i + 1))); }
+      for (const [a, w] of Object.entries(A)) put(`act/${a}`, w * k, w * k * 0.4);
+      put('dev', 24 * k, 14 * k); put('dev/desk', 15 * k, 9 * k); put('dev/phone', 9 * k, 6 * k);
+    }
+    return { today: day(0), since: day(39), rows };
+  }
   async linksBoard() { return { u3: ['google', 'telegram'], u4: ['google', 'steam', 'telegram'] }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {
