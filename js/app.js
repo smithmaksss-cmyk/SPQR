@@ -20,7 +20,7 @@ import { MeetsPage, meetNews } from './meets.js';
 import { TgPage } from './tg.js';
 import { HqPage, hqNews } from './hq.js';
 import { TicketsPage, ticketNews } from './tickets.js';
-import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate } from './legal.js';
+import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate, newLogin } from './legal.js';
 
 function Gate({ children }) {
   return html`<main class="gate"><div class="gate-panel panel"><${Wordmark} />${children}</div></main>`;
@@ -31,7 +31,7 @@ function SignIn({ st }) {
     <h1>База клана</h1>
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}
     ${st.discordReady === false ? html`<p>Вход через Discord ещё не подключён.</p>`
-      : html`<p>Войди через Discord. Если у тебя есть роль клана, база откроется сразу. Иначе заявку одобрит админ.</p>
+      : html`<p>${newLogin(st) ? 'Войди, а потом привяжи Discord, Steam и Telegram. Если у тебя есть роль клана, база откроется сама.' : 'Войди через Discord. Если у тебя есть роль клана, база откроется сразу. Иначе заявку одобрит админ.'}</p>
         <${SignInButton} />`}
     <p>Ещё не в клане? <a href="#/apply">Подай заявку</a></p>
   </${Gate}>`;
@@ -40,7 +40,7 @@ function SignIn({ st }) {
 function Pending({ st, route }) {
   const n = ticketNews(st);
   return html`<header class="top"><div class="top-in"><${Wordmark} />
-      <div class="me me-right"><a href="#/me">Мой профиль</a><a href="#/tickets">Тикеты${n > 0 && html`<span class="badge">${n}</span>`}</a><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
+      <div class="me me-right"><a href="#/me">Профиль</a><a href="#/tickets">Тикеты${n > 0 && html`<span class="badge">${n}</span>`}</a><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
@@ -98,7 +98,7 @@ function App() {
   // Рассылка переехала в «Сборы»: старые закладки ведут туда же
   useEffect(() => { if (route[0] === 'notify') location.replace(`#/meets/${route[1] || 'send'}`); }, [route]);
   useEffect(() => { if (route[0] === 'meets' && ['chat', 'bot'].includes(route[1])) location.replace(route[1] === 'bot' ? '#/telegram/bot' : '#/telegram/main'); }, [route]);
-  // После входа через Discord ведём сразу в базу, а не на главную
+  // После входа ведём сразу в базу, а не на главную
   useEffect(() => {
     if (!['ready', 'pending'].includes(st.phase)) return;
     let back;

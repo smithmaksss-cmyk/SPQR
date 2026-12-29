@@ -4,6 +4,7 @@ import { NeedRights } from './discord.js';
 import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
 import { StatusSettings, clanStatus } from './status.js';
+import { NewLogin, useMissing } from './links.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
 const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка']];
@@ -33,22 +34,25 @@ const limited = (st, p) => {
   const s = m && clanStatus(st, m);
   return s === 'Рекрут' || s === 'Резерв' ? s : null;
 };
-export const isWaiting = (st, p) => p.access === 'pending' && !p.manual && !limited(st, p);
+// Решения ждёт тот, кто уже всё привязал. Остальным сначала нужно закончить привязку
+export const isWaiting = (st, p) => p.access === 'pending' && !p.manual && !p.held && !limited(st, p) && !(st.logins?.on && !(p.discord_id && p.steam_id));
 
 function AccessList({ st, isOwner }) {
   const order = (p) => (isWaiting(st, p) ? 0 : { owner: 1, admin: 2, viewer: 3, pending: 4 }[p.access]);
+  const missing = useMissing(st);
   const list = [...st.profiles].sort((a, b) => order(a) - order(b) || a.display_name.localeCompare(b.display_name, 'ru'));
   const change = (p, v) => attempt(() => store.setAccess(p.id, v), v === 'auto' ? `${p.display_name}: доступ по роли Discord` : `${p.display_name}: ${ACCESS[v].toLowerCase()}`);
   return html`<div class="block">
+    ${isOwner && html`<${NewLogin} st=${st} />`}
     <p class="muted">Здесь все, кто входил на сайт. Участник смотрит, админ редактирует. Доступ по роли меняется вместе с Discord, выставленный вручную остаётся как есть.</p>
     <ul class="rows panel list-panel">${list.map((p) => {
       const fixed = p.access === 'owner' || p.id === st.me.id || (!isOwner && p.access === 'admin');
       return html`<li key=${p.id} class="row access-row">
-        <span class="who who-static"><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span><span class="who-sub">${isWaiting(st, p) ? 'Ждёт одобрения' : { Рекрут: 'Рекрут: только свой чат', Резерв: 'Резерв: свой чат и летопись' }[limited(st, p)] || ACCESS[p.access]}${p.access !== 'owner' && !isWaiting(st, p) ? (p.manual ? ', вручную' : ', по роли Discord') : ''}</span></span></span>
+        <span class="who who-static"><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span><span class="who-sub">${p.held ? `${ACCESS[p.held]}, ждёт привязок` : isWaiting(st, p) ? 'Ждёт одобрения' : { Рекрут: 'Рекрут: только свой чат', Резерв: 'Резерв: свой чат и летопись' }[limited(st, p)] || ACCESS[p.access]}${p.access !== 'owner' && !p.held && !isWaiting(st, p) ? (p.manual ? ', вручную' : ', по роли Discord') : ''}</span>${missing(p.id) && html`<span class="who-miss">Нет: ${missing(p.id)}</span>`}</span></span>
         ${!fixed && isWaiting(st, p) && html`<${Busy} class="btn btn-main" onClick=${() => change(p, 'viewer')}>Одобрить</${Busy}>`}
-        ${!fixed && html`<select aria-label=${`Доступ: ${p.display_name}`} value=${p.manual ? p.access : 'auto'} onChange=${async (e) => {
+        ${!fixed && html`<select aria-label=${`Доступ: ${p.display_name}`} value=${p.manual ? p.held || p.access : 'auto'} onChange=${async (e) => {
             const el = e.target;
-            if (!await change(p, el.value)) el.value = p.manual ? p.access : 'auto';
+            if (!await change(p, el.value)) el.value = p.manual ? p.held || p.access : 'auto';
           }}>
             <option value="auto">По роли Discord</option><option value="viewer">Участник</option>
             ${isOwner && html`<option value="admin">Админ</option>`}

@@ -10,7 +10,7 @@ export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
 if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
-  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve'].includes(params.get('demo')) ? params.get('demo') : 'owner')
+  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve', 'new'].includes(params.get('demo')) ? params.get('demo') : 'owner')
   : new LiveStore();
 
 export const byName = (a, b) => playerName(a).localeCompare(playerName(b), 'ru');
@@ -121,11 +121,11 @@ export function Busy({ onClick, children, ...rest }) {
   }}>${children}</button>`;
 }
 
-export function Confirm({ ask, sure, onYes, cls = 'btn-quiet' }) {
+export function Confirm({ ask, sure, onYes, cls = 'btn-quiet', disabled }) {
   const [asking, setAsking] = useState(false);
   return asking
     ? html`<${Busy} class="btn btn-danger" onClick=${async () => { await onYes(); setAsking(false); }}>${sure}</${Busy}>`
-    : html`<button type="button" class=${`btn ${cls}`} onClick=${() => setAsking(true)}>${ask}</button>`;
+    : html`<button type="button" class=${`btn ${cls}`} disabled=${disabled} onClick=${() => setAsking(true)}>${ask}</button>`;
 }
 
 export function Avatar({ src, name }) {

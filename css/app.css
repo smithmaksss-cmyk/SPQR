@@ -1906,3 +1906,39 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 @media (max-width: 760px) { .enemy-add { justify-self: stretch; } }
 .tg-people .who-sub { display: block; text-overflow: ellipsis; }
 @media (max-width: 760px) { .enemy-reason { -webkit-line-clamp: 5; } }
+
+/* Вход и привязки */
+.where { display: grid; gap: 8px; width: 100%; }
+.where p { font-weight: 600; }
+.where .segments { width: 100%; }
+.where .segments button { flex: 1; }
+.login-ways { display: grid; gap: 10px; width: 100%; }
+.old-way { font-size: 14px; }
+.links { display: grid; gap: 14px; margin-bottom: 20px; }
+.links > p { max-width: 72ch; }
+.links .notice { margin: 0; }
+.links ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.links li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 18px 0; border-top: 1px solid var(--line); }
+.links h3 { font-size: 22px; }
+.links li p { color: var(--dim); margin-top: 2px; }
+.links .link-no { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--gold); color: var(--gold); font: 700 20px/1 var(--display); }
+.links .done .link-no { border-color: #47782f; background: #47782f; color: #fff; font: 700 17px/1 Golos, system-ui, sans-serif; }
+.links .done p { color: var(--text); }
+.links-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.new-login { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+.new-login h2 { margin-bottom: 6px; }
+.new-login p { max-width: 68ch; }
+.new-login .notice { margin: 12px 0 0; }
+.who-miss { color: var(--red-text); font-size: 14px; white-space: normal; }
+@media (max-width: 760px) {
+  .links li { grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 16px 0; }
+  .links .link-no { width: 34px; height: 34px; font-size: 18px; }
+  .links-act { grid-column: 1 / -1; }
+  .links-act .btn { flex: 1 1 150px; }
+  .new-login { flex-direction: column; align-items: stretch; }
+}
+.me-right > * { white-space: nowrap; }
+@media (max-width: 420px) { .me.me-right { gap: 10px; font-size: 15px; } .me.me-right a { margin-right: 0; } .me-right .badge { margin-left: 4px; } }
+.page.apply .links ol { padding: 0; margin-left: 0; }
+@media (max-width: 760px) { .page.apply > .links.panel { padding: 18px 16px; margin-inline: 0; } }
+@media (max-width: 345px) { .me.me-right { gap: 7px; font-size: 14px; } .top-in:has(.me-right) { gap: 10px; } }

@@ -19,12 +19,24 @@ export class AppError extends Error {}
 function explain(error) {
   if (!error) return null;
   const msg = error.message || '';
+  if (/manual linking is disabled/i.test(msg)) return new AppError('Привязка входа ещё не включена. Напиши главе клана.');
+  if (/provider is not enabled|unsupported provider|custom provider/i.test(msg)) return new AppError('Этот способ входа ещё не подключён.');
   if (/failed to fetch|networkerror|load failed/i.test(msg)) return new AppError('Нет связи с базой. Проверь интернет или VPN и повтори.');
   if (error.code === '23505') return new AppError('Такая запись уже есть.');
   if (error.code === '42501') return new AppError(/[а-я]/i.test(msg) ? msg : 'Недостаточно прав для этого действия.');
   if (error.code === '23514') return new AppError('Проверь введённые данные: формат не подходит.');
   if (/[а-я]/i.test(msg)) return new AppError(msg);
   return new AppError(`Не получилось: ${msg || 'неизвестная ошибка'}`);
+}
+
+// С чем человек вернулся со страницы Яндекса, Google или Discord. Текст там английский, поэтому объясняем сами
+function loginError(q) {
+  const code = q.get('error_code') || q.get('error');
+  if (!code) return null;
+  if (code === 'identity_already_exists') return 'Этот аккаунт уже привязан к другому профилю на сайте. Если это твой прежний вход, выйди и выбери «Раньше входил через Discord».';
+  if (code === 'access_denied') return 'Вход отменён. Можно попробовать ещё раз.';
+  const text = q.get('error_description') || '';
+  return /[а-я]/i.test(text) ? text : `Не получилось войти: ${text || code}`;
 }
 
 // Что уже открывали на YouTube. При первом заходе новым считаем вышедшее за три дня
@@ -103,6 +115,8 @@ export class LiveStore extends Base {
 
   async start() {
     this.recall();
+    const q = new URLSearchParams(location.search + '&' + location.hash.slice(1));
+    this.back = loginError(q);
     this.loadPublic();
     this.db.auth.onAuthStateChange((event, session) => {
       // Внутри этого обработчика нельзя ждать другие вызовы клиента
@@ -112,6 +126,9 @@ export class LiveStore extends Base {
     setInterval(() => { if (!document.hidden) this.loadPublic(); }, 600_000);
     const { data } = await this.db.auth.getSession();
     if (!data.session) this.showSignIn();
+    // Уже вошёл и привязывал ещё один способ входа: показываем, что помешало
+    else if (this.back) { this.set({ linkError: this.back }); this.back = null; }
+    if (q.has('error')) history.replaceState(null, '', location.pathname + (location.hash.startsWith('#/') ? location.hash : ''));
     // Изменения приходят сами, поэтому полную сверку делаем только после долгого отсутствия
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && Date.now() - (this.pubAt || 0) > 600_000) this.loadPublic();
@@ -130,14 +147,13 @@ export class LiveStore extends Base {
   }
 
   async showSignIn() {
-    const q = new URLSearchParams(location.search + '&' + location.hash.slice(1));
-    const signInError = q.get('error_description');
-    if (q.has('error')) history.replaceState(null, '', location.pathname);
+    const signInError = this.back || null;
+    this.back = null;
     this.set({ phase: 'signin', me: null, ...EMPTY, signInError, discordReady: true });
     try {
       const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
       const s = await r.json();
-      this.set({ discordReady: !!s?.external?.discord });
+      this.set({ discordReady: !!s?.external?.discord, googleOff: !s?.external?.google });
     } catch { this.set({ signInError: signInError || 'Нет связи с базой. Проверь интернет или VPN.' }); }
   }
 
@@ -156,7 +172,7 @@ export class LiveStore extends Base {
     if (this.cached && this.cached !== this.uid) { forget(); this.rooms.clear(); this.set({ ...EMPTY, phase: 'loading', me: null }); }
     this.cached = null;
     try {
-      const { me, my_chats, links, ...tables } = await this.run(this.db.rpc('bootstrap'));
+      const { me, my_chats, links, logins, ...tables } = await this.run(this.db.rpc('bootstrap'));
       this.entered = Date.now();
       this.pushSeen(0);
       let terms = null;
@@ -168,14 +184,14 @@ export class LiveStore extends Base {
       if (me) this.loadTickets().catch(() => {});
       if (!me || me.access === 'pending') {
         forget();
-        this.set({ ...EMPTY, phase: 'pending', me, links, tier: tables.tier || null, guild: tables.guild || null, myChats: my_chats || [], chronicle: tables.chronicle || [], chronicle_comments: tables.chronicle_comments || [] });
+        this.set({ ...EMPTY, phase: 'pending', me, links, logins, tier: tables.tier || null, guild: tables.guild || null, myChats: my_chats || [], chronicle: tables.chronicle || [], chronicle_comments: tables.chronicle_comments || [] });
         this.loadMine().catch(() => {});
         if (tables.tier) this.warmChats();
         // У кого есть клановая роль, тому доступ может открыться сразу
         if (me && !quiet) this.syncDiscord().catch(() => {});
         return;
       }
-      this.merge({ ...tables, links, myChats: my_chats, me, phase: 'ready' });
+      this.merge({ ...tables, links, logins, myChats: my_chats, me, phase: 'ready' });
       this.remember();
       this.syncSteam();
       // Топ готовим заранее, когда страница уже показана
@@ -247,14 +263,28 @@ export class LiveStore extends Base {
     return data;
   }
 
-  // back: куда вернуть человека после Discord
+  // back: куда вернуть человека после входа
   // terms: редакция правил и согласия, которую человек отметил перед входом
-  signIn(back, terms) {
+  signIn(provider, back, terms) {
     try { sessionStorage.setItem('spqr-enter', back || '1'); if (terms) sessionStorage.setItem('spqr-agree', terms); } catch { /* хранилище закрыто */ }
-    return this.run(this.db.auth.signInWithOAuth({
-      provider: 'discord', options: { redirectTo: location.origin + location.pathname, scopes: 'identify' },
-    }));
+    return this.run(this.db.auth.signInWithOAuth({ provider, options: this.loginOptions(provider) }));
   }
+  loginOptions(provider) { return { redirectTo: location.origin + location.pathname, ...(provider === 'discord' ? { scopes: 'identify' } : {}) }; }
+  // Ещё один способ входа к тому же профилю
+  linkLogin(provider) {
+    try { sessionStorage.setItem('spqr-enter', location.hash.startsWith('#/apply') ? '#/apply' : '#/me'); } catch { /* хранилище закрыто */ }
+    this.set({ linkError: null });
+    return this.run(this.db.auth.linkIdentity({ provider, options: this.loginOptions(provider) }));
+  }
+  async loadProviders() {
+    if (this.state.googleOff !== undefined) return;
+    try {
+      const s = await (await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })).json();
+      this.set({ googleOff: !s?.external?.google });
+    } catch { /* покажем обе кнопки */ }
+  }
+  async setNewLogin(p_on) { await this.run(this.db.rpc('set_new_login', { p_on })); await Promise.all([this.enter(true), this.loadPublic()]); }
+  linksBoard() { return this.run(this.db.rpc('links_board')); }
   async signOut() { await this.db.auth.signOut({ scope: 'local' }); }
   async acceptTerms(version) {
     const at = await this.run(this.db.rpc('accept_terms', { p_version: version }));

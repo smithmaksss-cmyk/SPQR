@@ -58,7 +58,7 @@ export class DemoStore extends Base {
       { id: 'h2', title: 'Пример: короткий вайп перед праздниками', body: 'Играли вчетвером, без спешки. Поставили маленькую базу у маяка, выбили чертежи и проверили новую схему ловушек.\n\nСхема сработала дважды.', author_id: 'u1', author_name: 'Ты', author_avatar: null, created_at: back(780), edited_at: null }].reverse();
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-30', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
+    const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-31', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
     const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
@@ -78,6 +78,13 @@ export class DemoStore extends Base {
     this.loadTickets();
     this.loadMeets();
     this.loadHq();
+    this.set({ logins: { on: true, ok: true, waits: false, yandex: true, google: false, discord: true, steam: true, telegram: true } });
+    // Только что вошёл и ещё не всё привязал
+    if (this.access === 'new') {
+      this.set({ phase: 'pending', tier: null, guild: null, myChats: [], me: { ...me, display_name: 'novichok', access: 'pending', manual: false, steam_id: null, discord_id: null }, mine: {}, settings: null,
+        logins: { on: true, ok: false, waits: false, yandex: true, google: false, discord: false, steam: false, telegram: false },
+        links: { tg_clan: null, tg_reserve: null, tg_senate: null }, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', 'chronicle', 'chronicle_comments'].map((k) => [k, []])) });
+    }
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
     if (['recruit', 'reserve'].includes(this.access)) {
       const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
@@ -114,6 +121,11 @@ export class DemoStore extends Base {
   }
   async loadPublic() {}
   async signIn() { location.href = './'; }
+  async enter() {}
+  async loadProviders() {}
+  async linkLogin(p) { this.set({ logins: { ...this.state.logins, [{ 'custom:yandex': 'yandex' }[p] || p]: true } }); }
+  async setNewLogin(on) { this.set({ logins: { ...this.state.logins, on } }); }
+  async linksBoard() { return { u3: ['login', 'telegram'], u4: ['login', 'steam', 'telegram'] }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {
     const now = new Date().toISOString();

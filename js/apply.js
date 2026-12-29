@@ -1,4 +1,5 @@
-import { SignInButton } from './legal.js';
+import { SignInButton, newLogin } from './legal.js';
+import { LinksPanel, needLinks } from './links.js';
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, Wordmark, copy } from './ui.js';
 import { parseSteam, fmtFull } from './logic.js';
@@ -28,8 +29,9 @@ const RULES = [
   'Если вы уходите с вайпа, просьба покинуть сервер Rust, на котором играет клан, во избежание конфликта интересов. Вернуться можно через несколько дней, если снова захотите поиграть с кланом.',
 ];
 
-function ApplyForm({ onSent }) {
-  const [form, setForm] = useState({});
+function ApplyForm({ onSent, steam }) {
+  // Steam уже подтверждён привязкой: вписываем сами
+  const [form, setForm] = useState(steam ? { steam_id: steam, steam_url: `https://steamcommunity.com/profiles/${steam}` } : {});
   const [rules, setRules] = useState({});
   const [privacy, setPrivacy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,10 +95,13 @@ export function ApplyPage({ st }) {
   else if (st.phase === 'error') body = html`<h1>Заявка на вступление</h1><p class="notice">${st.error}</p>`;
   else if (!inside) body = html`<h1>Заявка на вступление</h1>
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}
-    <p>Сначала войдите через Discord. По нему мы пришлём вам ответ, а вы всегда сможете посмотреть решение на этой странице.</p>
-    <p class="muted">При входе Discord передаст сайту имя, аватар и ID. Пароль вводится на странице Discord.</p>
+    ${newLogin(st) ? html`<p>Сначала войдите, потом привяжите Discord, Steam и Telegram. Ответ пришлём в Discord, и он всегда будет виден на этой странице.</p>
+      <p class="muted">Яндекс передаст сайту логин и номер аккаунта, Google ещё имя и почту. Пароль вводится на их странице.</p>`
+    : html`<p>Сначала войдите через Discord. По нему мы пришлём вам ответ, а вы всегда сможете посмотреть решение на этой странице.</p>
+    <p class="muted">При входе Discord передаст сайту имя, аватар и ID. Пароль вводится на странице Discord.</p>`}
     <${SignInButton} back="#/apply" big />`;
-  else if (!mine || again) body = html`<${ApplyForm} onSent=${load} />`;
+  else if ((!mine || again) && needLinks(st)) body = html`<h1>Заявка на вступление</h1><${LinksPanel} st=${st} lead="После этого откроется анкета." />`;
+  else if (!mine || again) body = html`<${ApplyForm} onSent=${load} steam=${st.me?.steam_id} />`;
   else if (mine.status === 'new') body = html`<h1>Заявка отправлена</h1><p>${fmtFull(mine.created_at)}. Глава клана её ещё не рассмотрел.</p>
     <p>Решение пришлёт бот в личные сообщения Discord. Ещё оно появится на этой странице.</p>
     <${JoinServer} st=${st} why="Чтобы бот смог вам написать, зайдите на наш сервер." />`;
