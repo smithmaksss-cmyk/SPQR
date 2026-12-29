@@ -91,7 +91,8 @@ export class LiveStore extends Base {
 
   // Статистика: клики копим на странице и отправляем пачкой раз в минуту или при уходе со страницы
   count(part) {
-    if (!part || !this.uid) return;
+    // Владельца и админов не считаем, база их клики тоже не примет
+    if (!part || !this.uid || ['admin', 'owner'].includes(this.state.me?.access)) return;
     // Устройство отмечаем раз в день: по этой отметке считаем, сколько людей заходило
     const day = new Date().toDateString();
     if (this.seated !== day) { this.seated = day; this.count(matchMedia('(max-width: 760px)').matches ? 'dev/phone' : 'dev/desk'); }

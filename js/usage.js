@@ -78,7 +78,7 @@ export function UsagePage() {
   const total = v.days.reduce((n, x) => n + x.clicks, 0), folk = v.days.reduce((n, x) => n + x.people, 0) / v.days.length;
   const phone = v.sum['dev/phone']?.clicks || 0, desk = v.sum['dev/desk']?.clicks || 0;
   const top = Math.max(1, ...v.sections.map((r) => r.clicks)), actTop = Math.max(1, ...v.acts.map((r) => r.clicks));
-  const idle = Object.keys(NAMES).filter((k) => !v.sum[k] && !['apply', 'chat'].includes(k)).map((k) => NAMES[k]);
+  const idle = Object.keys(NAMES).filter((k) => !v.sum[k] && !['apply', 'chat', 'telegram', 'settings'].includes(k)).map((k) => NAMES[k]);
   return html`<div class="block usage">
     <div class="use-top"><div class="segments" role="group" aria-label="Период">${SPANS.map(([n, label]) => html`<button key=${n} aria-pressed=${span === n} onClick=${() => setSpan(n)}>${label}</button>`)}</div></div>
     ${!total ? html`<div class="empty"><p>${d.since ? 'За этот период на сайт никто не заходил.' : 'Сбор только начался. Первые числа появятся через минуту после того, как кто-нибудь походит по разделам.'}</p></div>` : html`
@@ -93,6 +93,6 @@ export function UsagePage() {
       })}
       ${idle.length > 0 && html`<p class="muted use-idle">Не открывали: ${idle.join(', ')}.</p>`}</section>
     <section class="panel use-list"><h2>Действия</h2>${v.acts.length ? html`<${Head} what="Что сделали" />${v.acts.map((r) => html`<div class="use-row" key=${r.part}><${Line} name=${ACTS[r.part.slice(4)]} r=${r} top=${actTop} /></div>`)}` : html`<p class="muted">За этот период действий не было.</p>`}</section>`}
-    <p class="muted">Имён здесь нет: видно, сколько раз и сколько людей, но не кто именно. Клики за сегодня копятся в очереди, в 00:05 МСК итоги дня переезжают в базу, а очередь стирается.</p>
+    <p class="muted">Имён здесь нет: видно, сколько раз и сколько людей, но не кто именно. Клики админов и владельца не считаются. Клики за сегодня копятся в очереди, в 00:05 МСК итоги дня переезжают в базу, а очередь стирается.</p>
   </div>`;
 }
