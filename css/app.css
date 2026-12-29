@@ -844,6 +844,21 @@ dialog::backdrop { background: rgb(8 9 12 / .76); }
 .join-steps li::before { content: counter(step); grid-row: span 2; font: 900 76px/.76 var(--display); color: var(--gold); padding-top: 4px; min-width: .5em; }
 .join-steps h3 { font: 700 28px/1.05 var(--display); }
 .join-steps p { color: var(--dim); }
+.saga { display: grid; gap: 26px; }
+.saga-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.saga-in { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr); gap: 18px; align-items: stretch; }
+.saga-top { display: grid; overflow: hidden; padding: 0; color: var(--text); text-decoration: none; }
+.saga-top.pic-on { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.saga-top:hover { color: var(--text); border-color: var(--edge); }
+.saga-top:hover h3 { color: var(--gold); }
+.saga-cover { min-height: 300px; background: var(--field); position: relative; }
+.saga-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.saga-text { display: grid; gap: 12px; align-content: center; padding: 30px; min-width: 0; }
+.saga-text time { color: var(--dim); font-size: 15px; }
+.saga-text h3 { font: 700 34px/1.05 var(--display); overflow-wrap: anywhere; }
+.saga-cut { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .saga-in { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .saga-top.pic-on { grid-template-columns: minmax(0, 1fr); } .saga-cover { min-height: 200px; } }
 .news { display: grid; gap: 14px; }
 .news h2 { margin-bottom: 12px; }
 .news article { display: grid; grid-template-columns: 170px minmax(0, 72ch); gap: 24px; }

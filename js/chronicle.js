@@ -86,6 +86,23 @@ export function ChronicleSide({ st, isAdmin }) {
     ${list.length ? html`<${Feed} list=${list} talks=${talks} />` : html`<p class="muted">Здесь появятся записи о вайпах. <a href="#/chronicle">Написать первую</a></p>`}</aside>`;
 }
 
+/* Главная страница. Показывает вызывающий: только резерву и выше, остальным записи не отдаёт и сама база */
+function Cover({ path }) {
+  const [url, setUrl] = useState(() => store.knownPictures([path])[path]);
+  useEffect(() => { let off = false; store.pictures([path]).then((u) => { if (!off) setUrl(u[path]); }, () => {}); return () => { off = true; }; }, [path]);
+  return html`<div class="saga-cover">${url && html`<img src=${url} alt="" loading="lazy" />`}</div>`;
+}
+export function HomeChronicle({ st }) {
+  const talks = useMemo(() => byEntry(st.chronicle_comments), [st.chronicle_comments]);
+  const [top, ...rest] = latest(st);
+  if (!top) return null;
+  return html`<section class="saga"><div class="saga-head"><h2>Летопись</h2><a class="btn" href="#/chronicle">Все записи</a></div>
+    <div class=${rest.length ? 'saga-in' : ''}>
+      <a class=${`panel saga-top ${top.pictures?.length ? 'pic-on' : ''}`} href=${`#/chronicle/${top.id}`}>${top.pictures?.length > 0 && html`<${Cover} key=${top.pictures[0]} path=${top.pictures[0]} />`}
+        <div class="saga-text"><time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut">${top.body}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></div></a>
+      ${rest.length > 0 && html`<div class="panel"><${Feed} list=${rest.slice(0, 4)} talks=${talks} /></div>`}</div></section>`;
+}
+
 export function ChroniclePage({ st, isAdmin, sub }) {
   const [edit, setEdit] = useState(null);
   const talks = useMemo(() => byEntry(st.chronicle_comments), [st.chronicle_comments]);

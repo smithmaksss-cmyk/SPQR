@@ -3,6 +3,7 @@ import { Linkify, Wordmark } from './ui.js';
 import { Video, ChannelHead, Dot, tubeNews, forHome } from './youtube.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
+import { HomeChronicle } from './chronicle.js';
 
 // Абзацы и ссылки из обычного текста
 export function Text({ children }) {
@@ -39,6 +40,7 @@ export function Home({ st }) {
     </header>
     <main class="home-body">
       ${pub?.error && html`<p class="notice">Новости и видео не загрузились. ${pub.error}</p>`}
+      ${(st.phase === 'ready' || st.tier === 'reserve') && html`<${HomeChronicle} st=${st} />`}
       <section class="creed"><${Standard} url=${site.banner_url} key=${site.banner_url} />
         ${site.manifest ? html`<div class="creed-text"><h2>Манифест</h2><${Text}>${site.manifest}</${Text}></div>`
           : html`<div class="creed-text"><h2>Сенат и народ Рима</h2><p>SPQR, Senatus Populusque Romanus. Этими четырьмя буквами римляне подписывали монеты и общественные постройки. Теперь под ними играет наш клан.</p></div>`}</section>
