@@ -38,7 +38,7 @@ export function LinksPanel({ st, lead }) {
     ['Google', l.google, 'Привязан', 'Теперь на сайт входят через него. Профиль останется прежним.', html`<${LinkGoogle} st=${st} />`],
     ['Discord', l.discord, 'Привязан', 'По нему сайт узнаёт твою роль в клане. Пароль вводится на странице Discord.', html`<${Busy} class="btn btn-main" onClick=${() => link('discord')}>Привязать Discord</${Busy}>`],
     ['Steam', l.steam, 'Привязан', 'Отсюда берутся часы и статистика. Пароль вводится на странице Steam.', html`<${Busy} class="btn btn-main" disabled=${!l.discord} onClick=${() => attempt(async () => store.linkSteam())}>Привязать Steam</${Busy}>`],
-    ['Telegram', l.telegram, 'Привязан', 'Сюда приходят сборы и новости. Откроется бот, нажми в нём «Старт» и вернись сюда.', html`<${Busy} class="btn btn-main" disabled=${!l.discord} onClick=${() => attempt(async () => setTg(await openBot()))}>Привязать Telegram</${Busy}>`, tg && html`<${BotHelp} ...${tg} />`],
+    ['Telegram', l.telegram || l.no_telegram, l.telegram ? 'Привязан' : 'Не нужен: владелец пустил тебя без него', 'Сюда приходят сборы и новости. Откроется бот, нажми в нём «Старт» и вернись сюда.', html`<${Busy} class="btn btn-main" disabled=${!l.discord} onClick=${() => attempt(async () => setTg(await openBot()))}>Привязать Telegram</${Busy}>`, tg && html`<${BotHelp} ...${tg} />`],
   ];
   const list = l.on ? all : all.slice(1, 2), left = list.filter(([, ok]) => !ok).length;
   return html`<section class="panel links"><h2>${left > 1 ? 'Осталось привязать аккаунты' : 'Остался один шаг'}</h2>
@@ -64,7 +64,7 @@ export function MyLogins({ st }) {
 export function NewLogin({ st }) {
   const on = st.logins?.on === true, ready = st.logins?.google;
   return html`<section class="panel new-login"><div><h2>Вход через Google</h2>
-      <p class="muted">${on ? 'Включён. Пока не привязаны Discord, Steam и Telegram, открыты только YouTube, тикеты и профиль.'
+      <p class="muted">${on ? 'Включён. Пока не привязаны Discord, Steam и Telegram, открыты только YouTube, тикеты и профиль. Если у кого-то не работает Telegram, его можно пустить без него кнопкой в списке ниже.'
       : 'Выключен, все входят через Discord. Когда включишь, для доступа к базе понадобятся Google, Discord, Steam и Telegram. У кого чего-то нет, видно в списке ниже. Тебя это не закроет.'}</p>
       ${!on && !ready && html`<p class="notice">Сначала привяжи Google <a href="#/me">в своём профиле</a>: так проверим, что вход работает.</p>`}</div>
     <${Confirm} cls="" ask=${on ? 'Выключить' : 'Включить'} sure=${on ? 'Точно выключить' : 'Точно включить'} disabled=${!on && !ready} onYes=${() => attempt(() => store.setNewLogin(!on), on ? 'Новый вход выключен' : 'Новый вход включён')} /></section>`;
@@ -73,6 +73,7 @@ export function NewLogin({ st }) {
 const MISS = { google: 'Google', discord: 'Discord', steam: 'Steam', telegram: 'Telegram' };
 export function useMissing(st) {
   const [miss, setMiss] = useState({});
-  useEffect(() => { store.linksBoard().then(setMiss, () => {}); }, [st.profiles, st.logins]);
-  return (id) => (miss[id] || []).map((k) => MISS[k]).join(', ');
+  const load = () => store.linksBoard().then(setMiss, () => {});
+  useEffect(() => { load(); }, [st.profiles, st.logins]);
+  return { load, of: (id) => miss[id] || [], names: (id) => (miss[id] || []).map((k) => MISS[k]).filter(Boolean).join(', ') };
 }

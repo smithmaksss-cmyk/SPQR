@@ -329,6 +329,7 @@ export class LiveStore extends Base {
   }
   async setNewLogin(p_on) { await this.run(this.db.rpc('set_new_login', { p_on })); await Promise.all([this.enter(true), this.loadPublic()]); }
   linksBoard() { return this.run(this.db.rpc('links_board')); }
+  setNoTelegram(p_who, p_on) { return this.run(this.db.rpc('set_no_telegram', { p_who, p_on }), 'profiles'); }
   async signOut() { await this.db.auth.signOut({ scope: 'local' }); }
   async acceptTerms(version) {
     const at = await this.run(this.db.rpc('accept_terms', { p_version: version }));

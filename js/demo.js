@@ -143,7 +143,8 @@ export class DemoStore extends Base {
       make('u5', 'Тит', 0.8, 5, { 'hq/main': 7, 'discord/main': 10, 'players/main': 6, 'raid/main': 4, 'raid/stock': 6, 'chronicle/main': 3, 'act/message': 11, 'act/stock': 4, 'dev/phone': 6 }),
       make('u6', 'Секст', 0.5, 27, { 'wipe/main': 9, 'wipe/cs': 5, 'youtube/main': 4, 'me/main': 3, 'act/answer': 3, 'dev/desk': 4 })];
   }
-  async linksBoard() { return { u3: ['google', 'telegram'], u4: ['google', 'steam', 'telegram'] }; }
+  async linksBoard() { const free = this.noTelegram || {}, put = (id, list) => list.map((k) => (k === 'telegram' && free[id] ? 'no_telegram' : k)); return { u3: put('u3', ['telegram']), u4: put('u4', ['google', 'steam', 'telegram']) }; }
+  async setNoTelegram(id, on) { this.noTelegram = { ...this.noTelegram, [id]: on }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {
     const now = new Date().toISOString();
