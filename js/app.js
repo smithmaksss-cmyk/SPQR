@@ -44,8 +44,9 @@ function Pending({ st, route }) {
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], ['players', 'Игроки'], ['youtube', 'YouTube']];
-// «Управление» видят админы. Остальным гражданам отвечать на сборы надо, поэтому «Сборы» у них лежат в «Ещё»
+const PLAYERS = ['players', 'Игроки'];
+const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
+// «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const AREA = [['meets', 'Сборы'], ['telegram', 'Telegram'], ['settings', 'Настройки']];
 const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
@@ -137,10 +138,10 @@ function App() {
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [...chatTabs, ...TABS, ...(isAdmin ? AREA : AREA.slice(0, 1)), ...EXTRA];
+      : [...chatTabs, ...(isAdmin ? [...TABS, ...AREA] : [...TABS.map((t) => (t[0] === 'players' ? AREA[0] : t)), PLAYERS]), ...EXTRA];
     const full = st.tier !== 'recruit' && st.tier !== 'reserve';
     const area = isAdmin && full ? AREA : null;
-    const hidden = full ? [...(area ? [] : AREA.slice(0, 1)), ...EXTRA] : [];
+    const hidden = full ? [...(area ? [] : [PLAYERS]), ...EXTRA] : [];
     const line = tabs.filter((t) => ![...hidden, ...(area || [])].some(([k]) => k === t[0]));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
     const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'players' : tabs[0][0];
@@ -159,7 +160,7 @@ function App() {
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый указ', tickets: 'Новые сообщения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый указ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
