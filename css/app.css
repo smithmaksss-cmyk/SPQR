@@ -1642,3 +1642,72 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .plan-board:fullscreen { border: 0; border-radius: 0; }
 .plan-board:fullscreen .plan-stage, .plan-board:fullscreen .plan-side { height: auto; max-height: none; min-height: 0; }
 @media (max-width: 1000px) { .plan-body { grid-template-columns: minmax(0, 1fr); } .plan-side { border-left: 0; max-height: none; } .plan-tools button { min-width: 56px; } }
+
+/* Монументы на карте: на экране одного размера, поэтому при приближении не закрывают карту */
+.plan-marks { position: absolute; pointer-events: none; }
+.mark { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #b8402f; border: 1.5px solid #14161b; font-style: normal; pointer-events: auto; }
+.mark svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mark span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); display: none; color: #fff; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 2px #000; pointer-events: none; }
+.mark:hover { z-index: 2; }
+.mark:hover span { display: block; }
+.mark.mark-safe { background: #3f8f4c; }
+.mark-small { background: #2f7fb0; }
+.mark-tiny { background: #59606e; }
+.mark-cave { background: #3a3027; }
+.mark-land { background: #2c7a78; }
+.mark-power { background: #a5801c; }
+.mark-rock { background: #7b6f62; }
+.mark:not(.mark-big) { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-width: 1px; }
+.mark-small:not(.mark-big) { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
+.mark:not(.mark-big) svg { display: none; }
+.mark-small svg { width: 11px; height: 11px; }
+.mark.mark-small svg { display: block; }
+.near .mark:not(.mark-big) { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
+.near .mark:not(.mark-big) svg { display: block; width: 13px; height: 13px; }
+.near .mark-small:not(.mark-big) { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.near .mark-big span, .near .mark-small span, .close .mark-tiny span, .close .mark-cave span, .close .mark-land span { display: block; }
+.plan-stage:not(.tool-hand) .mark { pointer-events: none; }
+.plan-layers { position: relative; }
+.plan-menu { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; display: grid; gap: 10px; width: 280px; padding: 16px; background: var(--raised); }
+.plan-menu .check { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
+.plan-menu .check small { color: var(--dim); }
+
+/* Telegram: люди в чатах */
+.tg-people { display: grid; gap: 18px; padding-bottom: 80px; }
+.tg-chats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.tg-card { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 18px; color: var(--text); text-align: left; }
+.tg-card strong { align-self: center; overflow-wrap: anywhere; }
+.tg-card b { font: 800 30px/1 var(--display); }
+.tg-card small { grid-column: 1 / -1; color: var(--dim); }
+.tg-card:hover { border-color: var(--edge); }
+.tg-card[aria-pressed=true] { border-color: var(--gold); }
+.tg-card[aria-pressed=true] b { color: var(--gold); }
+.tg-hint { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.tg-hint p { max-width: 78ch; }
+.tg-hint .btn { flex: none; }
+.tg-list table { width: 100%; border-collapse: collapse; }
+.tg-list th { padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 14px; font-weight: 500; text-align: left; }
+.tg-list td { padding: 9px 16px; border-bottom: 1px solid var(--line); }
+.tg-list tr:last-child td { border-bottom: 0; }
+.tg-list th:first-child, .tg-list td:first-child { width: 52px; padding-right: 0; }
+.tg-list td:last-child { text-align: right; }
+.tg-list tr.on td { background: var(--raised); }
+.tg-odd { color: #ff8d7a; }
+.tg-in { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-in span { padding: 3px 10px; background: var(--field); border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+.tg-in .on { border-color: var(--gold); }
+.tg-find { display: flex; align-items: end; gap: 12px; }
+.tg-find .field { flex: 1; max-width: 420px; }
+.tg-bar { position: sticky; bottom: 18px; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: var(--raised); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 10px 34px rgb(0 0 0 / .5); }
+.tg-bar span { flex: 1; min-width: 0; color: var(--dim); }
+.tg-bar b { margin-right: 8px; color: var(--text); }
+.tg-from { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.tg-from legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.tg-from input[type=radio] { width: 20px; height: 20px; margin: 2px; accent-color: var(--gold); }
+.tg-bad { display: grid; gap: 8px; }
+.tg-log li { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; }
+.tg-log small { display: block; color: var(--dim); }
+.tg-log time { flex: none; font-size: 14px; }
+/* У админа вкладок больше всего: на узком окне поджимаем их */
+@media (min-width: 761px) and (max-width: 1100px) { .tabs a, .tabs button { padding-inline: 4px; font-size: 14px; } }
+@media (min-width: 761px) and (max-width: 980px) { .tabs a, .tabs button { padding-inline: 2px; font-size: 13px; } }

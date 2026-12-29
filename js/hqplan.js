@@ -1,5 +1,6 @@
-import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Dialog, Busy } from './ui.js';
+import { MARKS, LAYERS, glyph } from './marks.js';
 import { usePictures, PickButton, Picked } from './pictures.js';
 
 export const INK = { a: ['#ff5a48', 'Красный'], b: ['#ffc53d', 'Жёлтый'], c: ['#62dc6c', 'Зелёный'], d: ['#4db8ff', 'Синий'], e: ['#ff86dc', 'Розовый'], f: ['#ffffff', 'Белый'] };
@@ -25,6 +26,29 @@ function thin(p, eps) {
     if (d > far) { far = d; at = i; }
   }
   return far <= eps ? [p[0], p[p.length - 1]] : [...thin(p.slice(0, at + 1), eps).slice(0, -1), ...thin(p.slice(at), eps)];
+}
+
+const SHOWN = 'spqr-map-layers', BASIC = ['big', 'small', 'tiny', 'cave', 'power', 'land'];
+const savedLayers = () => { try { const x = JSON.parse(localStorage.getItem(SHOWN)); return Array.isArray(x) ? x.filter((k) => LAYERS.some(([l]) => l === k)) : BASIC; } catch { return BASIC; } };
+// Точки стоят в долях карты, поэтому при движении и приближении их не перерисовываем. Размер значка на экране не растёт
+function Points({ points, layers }) {
+  return useMemo(() => {
+    const order = ['rock', 'power', 'tiny', 'land', 'cave', 'small', 'big'];
+    return [...points].filter(([k]) => MARKS[k] && layers.includes(MARKS[k][1])).sort((a, b) => order.indexOf(MARKS[a[0]][1]) - order.indexOf(MARKS[b[0]][1])).map(([k, x, y]) => html`<i key=${`${k}${x}${y}`} class=${`mark mark-${MARKS[k][1]} ${MARKS[k][3] ? 'mark-safe' : ''}`} title=${MARKS[k][0]} style=${{ left: `${x * 100}%`, top: `${y * 100}%` }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${glyph(k)} /></svg><span>${MARKS[k][0]}</span></i>`);
+  }, [points, layers]);
+}
+function LayerMenu({ points, layers, setLayers }) {
+  const [open, setOpen] = useState(false), box = useRef();
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false); }, esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const count = (l) => points.filter(([k]) => MARKS[k]?.[1] === l).length;
+  const flip = (l, on) => { const next = on ? [...layers, l] : layers.filter((x) => x !== l); setLayers(next); try { localStorage.setItem(SHOWN, JSON.stringify(next)); } catch { /* без сохранения */ } };
+  return html`<div class="plan-layers" ref=${box}><button type="button" class="btn" aria-expanded=${open} onClick=${() => setOpen(!open)}>Монументы</button>
+    ${open && html`<div class="panel plan-menu">${LAYERS.filter(([l]) => count(l)).map(([l, name]) => html`<label class="check" key=${l}><input type="checkbox" checked=${layers.includes(l)} onChange=${(e) => flip(l, e.target.checked)} /><span>${name}</span><small>${count(l)}</small></label>`)}</div>`}</div>`;
 }
 
 export function PlanPage({ st, id }) {
@@ -74,6 +98,9 @@ function Board({ plan, can, order }) {
   const [tool, setTool] = useState('hand');
   const [ink, setInk] = useState('a');
   const [icons, setIcons] = useState(true);
+  const [points, setPoints] = useState(plan.picture.world ? undefined : null);
+  const [layers, setLayers] = useState(savedLayers);
+  useEffect(() => { if (plan.picture.world) store.planPoints(plan).then(setPoints, () => setPoints(null)); }, []);
   const [grid, setGrid] = useState(true);
   const [over, setOver] = useState('');
   const [, redraw] = useState(0);
@@ -86,9 +113,11 @@ function Board({ plan, can, order }) {
   const url = store.knownPictures ? plan.picture.url || store.knownPictures([plan.picture.path])[plan.picture.path] : null;
   const [src, setSrc] = useState(url);
   const isMap = !!plan.picture.url, own = /files\.facepunch\.com/.test(plan.picture.url || '');
-  const sharp = plan.picture.sharp && (!icons || own) ? plan.picture.sharp : null;
+  // Свои значки вместо вписанных в картинку: те при приближении растут вместе с ней
+  const live0 = points !== null, plainMap = (u) => u?.replace(/map_icons\.png$/, 'map_raw_normalized.webp');
+  const sharp = plan.picture.sharp && (live0 || !icons || own) ? plan.picture.sharp : null;
   useEffect(() => { if (plan.picture.path && !src) store.pictures([plan.picture.path]).then((u) => { if (u[plan.picture.path]) setSrc(u[plan.picture.path]); else setBad(true); }, () => setBad(true)); }, []);
-  const file = sharp || (own ? plan.picture.url : src);
+  const file = sharp || (own ? plan.picture.url : live0 && isMap ? plainMap(src) : src);
   // Картинка самой игры захватывает по километру океана с каждой стороны. Обрезаем, чтобы пометки совпали с картой RustMaps
   const game = /files\.facepunch\.com/.test(file || ''), edge = game && pic?.src === file && plan.size && Math.abs(pic.w - (plan.size + 2000) / 2) <= 2 ? 1000 / plan.size : 0;
   const squares = plan.size && isMap && (!game || edge > 0);
@@ -245,16 +274,18 @@ function Board({ plan, can, order }) {
         <button type="button" class="btn" disabled=${!undo} title="Ctrl+Z" onClick=${back}>Отменить</button>`}
       <span class="plan-gap"></span>
       ${squares && html`<label class="check"><input type="checkbox" checked=${grid} onChange=${(e) => setGrid(e.target.checked)} /><span>Квадраты</span></label>`}
-      ${isMap && !own && html`<label class="check"><input type="checkbox" checked=${icons} onChange=${(e) => setIcons(e.target.checked)} /><span>Монументы</span></label>`}
+      ${points && html`<${LayerMenu} points=${points} layers=${layers} setLayers=${setLayers} />`}
+      ${isMap && !own && points === null && html`<label class="check"><input type="checkbox" checked=${icons} onChange=${(e) => setIcons(e.target.checked)} /><span>Монументы</span></label>`}
       <button type="button" class="btn" onClick=${full}>На весь экран</button></div>
     <div class="plan-body">
       <div class=${`plan-stage tool-${can ? tool : 'hand'} ${isMap ? '' : 'plain'}`} ref=${stage} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${() => setOver('')} onAuxClick=${(e) => e.preventDefault()}>
         <div class="plan-world" style=${{ left: `${now.left}px`, top: `${now.top}px`, width: `${now.w}px`, height: `${now.h}px` }}>
-          ${file && !bad && html`<img key=${file} src=${file} alt=${`Карта: ${plan.title}`} draggable="false" class=${pic?.src === file ? 'on' : ''} style=${{ width: `${(1 + 2 * edge) * 100}%`, left: `${-edge * 100}%`, top: `${-edge * 100}%` }} onLoad=${(e) => setPic({ src: file, w: e.target.naturalWidth, h: e.target.naturalHeight })} onError=${() => (sharp && !own ? setIcons(true) : setBad(true))} />`}
+          ${file && !bad && html`<img key=${file} src=${file} alt=${`Карта: ${plan.title}`} draggable="false" class=${pic?.src === file ? 'on' : ''} style=${{ width: `${(1 + 2 * edge) * 100}%`, left: `${-edge * 100}%`, top: `${-edge * 100}%` }} onLoad=${(e) => setPic({ src: file, w: e.target.naturalWidth, h: e.target.naturalHeight })} onError=${() => { if (points && !own) setPoints(null); else if (sharp && !own) setIcons(true); else setBad(true); }} />`}
           <svg viewBox=${`0 0 1000 ${H}`} preserveAspectRatio="none">
             ${grid && n > 0 && html`<path class="plan-grid" vector-effect="non-scaling-stroke" d=${Array.from({ length: n + 1 }, (_, i) => { const v = (i * 1000 / n).toFixed(2); return `M${v} 0V1000M0 ${v}H1000`; }).join('')} />`}
             ${plan.marks.map((m) => (['line', 'arrow', 'circle'].includes(m.kind) ? draw(m) : null))}
             ${d && d.pts.length > 1 && draw({ kind: d.kind, c: d.c, p: d.pts.flat() }, true)}</svg></div>
+        ${points && squares && html`<div class=${`plan-marks ${now.w / plan.size > 0.42 ? 'near' : ''} ${now.w / plan.size > 0.8 ? 'close' : ''}`} style=${{ left: `${now.left}px`, top: `${now.top}px`, width: `${now.w}px`, height: `${now.h}px` }}><${Points} points=${points} layers=${layers} /></div>`}
         ${names.length > 0 && html`<div class="plan-names">${names}</div>`}
         ${plan.marks.filter((m) => m.kind === 'text').map((m) => html`<span key=${m.id} class="plan-text" data-mark=${m.id} style=${{ ...spot(m.p), color: INK[m.c]?.[0] }}>${m.t}</span>`)}
         ${pins.map((m) => html`<button type="button" key=${m.id} class=${`plan-pin ${pick === m.id || edit?.id === m.id ? 'on' : ''}`} data-id=${m.id} data-mark=${m.fresh ? null : m.id} style=${{ ...spot(m.p), '--ink': INK[m.c]?.[0] }} aria-label=${`Место ${number(m)}: ${m.t}`} onClick=${() => { if (tool !== 'wipe') setPick(m.id); }}><b>${number(m)}</b><span>${m.t}${m.square ? `, ${m.square}` : ''}</span></button>`)}

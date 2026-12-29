@@ -1,4 +1,4 @@
-// Бот Telegram: привязка людей, учёт основного чата, удаление и приглашения по решению админа,
+// Бот Telegram: привязка людей, учёт людей в чатах клана, удаление и приглашения по решению админа,
 // рассылка уведомлений в личку и чаты Telegram и Discord, ответы на сборы кнопками. Тексты сообщений из чата не читает и не хранит.
 // Ключи лежат в секретах TELEGRAM_BOT_TOKEN и DISCORD_BOT_TOKEN и в браузер не попадают.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -218,6 +218,7 @@ async function work() {
 const nameOf = (u: any) => [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || String(u.id);
 const seat = (u: any, inside: boolean, more: Record<string, unknown> = {}) => ({ tg_id: u.id, name: nameOf(u), username: u.username ?? null, inside, ...more });
 const isIn = (m: any) => ["creator", "administrator", "member"].includes(m?.status) || (m?.status === "restricted" && m.is_member === true);
+const isOut = (m: any) => m?.status === "kicked";
 const isBoss = (m: any) => ["creator", "administrator"].includes(m?.status);
 
 let known: { at: number; value: any } | null = null;
@@ -225,7 +226,8 @@ async function state(fresh = false) {
   if (!known || fresh || Date.now() - known.at > 30_000) known = { at: Date.now(), value: await sql("tg_state") };
   return known.value;
 }
-const recent = new Map<number, number>();
+const recent = new Map<string, number>();
+const isRoom = (s: any, chat: unknown) => String(chat) === s.main_chat || (s.rooms ?? []).includes(String(chat));
 
 async function chatInfo(chat: any, me: any, old?: number) {
   await sql("tg_chat_seen", {
@@ -261,8 +263,8 @@ async function onUpdate(u: any) {
   const s = await state();
   if (u.chat_member) {
     const { chat, new_chat_member: m, invite_link } = u.chat_member;
-    if (String(chat.id) !== s.main_chat || m.user.is_bot) return;
-    await sql("tg_seen", { p_chat: chat.id, p_rows: [seat(m.user, isIn(m), { boss: isBoss(m), link: invite_link?.name ?? null })] });
+    if (!isRoom(s, chat.id) || m.user.is_bot) return;
+    await sql("tg_seen", { p_chat: chat.id, p_rows: [seat(m.user, isIn(m), { boss: isBoss(m), link: invite_link?.name ?? null, banned: isOut(m) })] });
     return;
   }
   const m = u.message;
@@ -274,11 +276,11 @@ async function onUpdate(u: any) {
     return;
   }
   if (m.chat.type !== "private") {
-    if (String(m.chat.id) !== s.main_chat) return;
+    if (!isRoom(s, m.chat.id)) return;
     const rows = (m.new_chat_members ?? []).filter((x: any) => !x.is_bot).map((x: any) => seat(x, true));
     if (m.left_chat_member && !m.left_chat_member.is_bot) rows.push(seat(m.left_chat_member, false));
     // Написал в чат, значит, сидит в нём. Самого текста не касаемся
-    else if (m.from && !m.from.is_bot && !m.sender_chat && Date.now() - (recent.get(m.from.id) ?? 0) > 600_000) { recent.set(m.from.id, Date.now()); rows.push(seat(m.from, true)); }
+    else if (m.from && !m.from.is_bot && !m.sender_chat && Date.now() - (recent.get(`${m.chat.id}:${m.from.id}`) ?? 0) > 600_000) { recent.set(`${m.chat.id}:${m.from.id}`, Date.now()); rows.push(seat(m.from, true)); }
     if (rows.length) await sql("tg_seen", { p_chat: m.chat.id, p_rows: rows });
     return;
   }
@@ -320,23 +322,42 @@ async function setup() {
   return reply({ ok: true, bot: me.username });
 }
 
-// Сверить чат: права бота, админы чата и все, кого уже знаем
-async function check() {
-  const s = await state(true);
-  if (!s.main_chat) return reply({ error: "Основной чат ещё не выбран" }, 409);
-  const chat = await tg("getChat", { chat_id: s.main_chat });
-  await chatInfo(chat, await tg("getChatMember", { chat_id: s.main_chat, user_id: Number(s.bot_id) }));
-  const rows = (await tg("getChatAdministrators", { chat_id: s.main_chat })).filter((a: any) => !a.user.is_bot).map((a: any) => seat(a.user, true, { boss: true }));
-  const done = new Set(rows.map((r: any) => String(r.tg_id)));
-  for (const { tg_id } of await sql("tg_linked") ?? []) {
-    if (done.has(tg_id)) continue;
-    const m = await tg("getChatMember", { chat_id: s.main_chat, user_id: Number(tg_id) }).catch((e) => { if (e.code === 400) return null; throw e; });
-    if (m) rows.push(seat(m.user, isIn(m), { boss: isBoss(m) }));
-    await sleep(40);
-  }
-  await sql("tg_seen", { p_chat: s.main_chat, p_rows: rows });
-  const total = await tg("getChatMemberCount", { chat_id: s.main_chat }).catch(() => null);
+// Сверить чат: права бота, админы и все, кого бот уже встречал. Списка участников Telegram ботам не даёт
+async function check(id: string) {
+  const s = await state(true), me = Number(s.bot_id);
+  if (!id) return reply({ error: "Основной чат ещё не выбран" }, 409);
+  if (!isRoom(s, id)) return reply({ error: "Бота нет в этом чате" }, 404);
+  const chat = await tg("getChat", { chat_id: id });
+  await chatInfo(chat, await tg("getChatMember", { chat_id: id, user_id: me }));
+  const rows = (await tg("getChatAdministrators", { chat_id: id })).filter((a: any) => !a.user.is_bot).map((a: any) => seat(a.user, true, { boss: true }));
+  const done = new Set(rows.map((r: any) => String(r.tg_id))), left = ((await sql("tg_known")) ?? []).filter((x: string) => !done.has(x)), until = Date.now() + 60_000;
+  const one = async () => {
+    for (let x = left.pop(); x && Date.now() < until; x = left.pop()) {
+      const m = await tg("getChatMember", { chat_id: id, user_id: Number(x) }).catch((e) => { if (e.code === 400) return null; throw e; });
+      if (m && !m.user.is_bot) rows.push(seat(m.user, isIn(m), { boss: isBoss(m), banned: isOut(m) }));
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]);
+  await sql("tg_seen", { p_chat: id, p_rows: rows });
+  // Бота в числе людей не считаем
+  const total = await tg("getChatMemberCount", { chat_id: id }).then((n: number) => n - 1, () => null);
+  await sql("tg_checked", { p_chat: id, p_total: total });
   return reply({ ok: true, total });
+}
+// Найти человека по ID или нику во всех чатах, если бот его ещё не видел
+async function find(who: string) {
+  const id = /^\d+$/.test(who) ? who : await sql("tg_by_name", { p_username: who.replace(/^@/, "") });
+  if (!id) return reply({ error: "Этого ника бот ещё не встречал. Telegram разрешает искать по числовому ID" }, 404);
+  const s = await state(true);
+  let name = "", here = 0;
+  for (const chat of s.rooms ?? []) {
+    const m = await tg("getChatMember", { chat_id: chat, user_id: Number(id) }).catch((e) => { if (e.code === 400) return null; throw e; });
+    if (!m || m.user.is_bot) continue;
+    name = nameOf(m.user);
+    if (isIn(m)) here++;
+    await sql("tg_seen", { p_chat: chat, p_rows: [seat(m.user, isIn(m), { boss: isBoss(m), banned: isOut(m) })] });
+  }
+  return here ? reply({ ok: true, name, here }) : reply({ error: "В чатах клана такого человека нет" }, 404);
 }
 
 const RIGHTS = "Боту не хватает прав в чате. Сделай его админом чата с правами «Блокировка участников» и «Пригласительные ссылки»";
@@ -349,6 +370,36 @@ async function kick(user: string, id: number) {
   if (!c.ok) return reply({ error: "Этого человека удалять уже не нужно: обнови список" }, 409);
   try { await tg("banChatMember", { chat_id: c.chat, user_id: id }); } catch (e) { return reply({ error: rightsOr(e, "Telegram не дал удалить этого человека") }, 502); }
   await sql("tg_kicked", { p_tg: id, p_by: c.by });
+  return reply({ ok: true });
+}
+
+// Исключить из выбранных чатов. back: человек сможет вернуться по ссылке
+async function out(user: string, id: number, chats: number[], back: boolean, reason: string) {
+  const c = await sql("tg_out_check", { p_user: user, p_tg: id, p_chats: chats });
+  if (!c) return reply({ error: "Бот не знает этого человека: обнови список" }, 404);
+  const done: string[] = [], bad: string[] = [];
+  for (const chat of c.chats) {
+    if (chat.boss) { bad.push(`${chat.title}: админа чата Telegram исключить не даст, сначала сними с него права`); continue; }
+    if (!chat.inside) { bad.push(`${chat.title}: человека там уже нет`); continue; }
+    try {
+      await tg("banChatMember", { chat_id: chat.id, user_id: id });
+      // В обычной группе запрета на вход нет, снимать нечего
+      let kind = chat.locks ? "ban" : "out";
+      if (back && chat.locks) {
+        // Исключён, но снять запрет не вышло: так и запишем, чтобы его было видно в списке
+        kind = await tg("unbanChatMember", { chat_id: chat.id, user_id: id, only_if_banned: true }).then(() => "out", () => "ban");
+      }
+      await sql("tg_out_done", { p_tg: id, p_chat: chat.id, p_kind: kind, p_by: c.by, p_reason: reason });
+      done.push(chat.title);
+    } catch (e) { bad.push(`${chat.title}: ${rightsOr(e, "Telegram не дал исключить")}`); }
+  }
+  return reply({ ok: done.length > 0, name: c.name, done, bad });
+}
+async function letBack(user: string, id: number, chat: number) {
+  const c = await sql("tg_out_check", { p_user: user, p_tg: id, p_chats: [chat] });
+  if (!c?.chats?.[0]?.banned) return reply({ error: "Запрета уже нет: обнови список" }, 409);
+  await tg("unbanChatMember", { chat_id: chat, user_id: id, only_if_banned: true });
+  await sql("tg_out_done", { p_tg: id, p_chat: chat, p_kind: "back", p_by: c.by, p_reason: "" });
   return reply({ ok: true });
 }
 
@@ -408,7 +459,9 @@ Deno.serve(async (req) => {
   const cron = req.headers.get("x-cron-token");
   if (cron) {
     if (await sql("discord_cron_ok", { token: cron }).catch(() => false) !== true) return reply({ error: "Нет доступа" }, 403);
-    later(work());
+    // По отдельной просьбе расписания сверяем чаты, обычно разносим рассылку
+    const job = await req.json().catch(() => null);
+    later(job?.action === "check" ? (async () => { for (const id of (await state(true)).rooms ?? []) await check(id); })() : work());
     return reply({ ok: true });
   }
 
@@ -424,7 +477,11 @@ Deno.serve(async (req) => {
     if (body?.action === "work") { later(work()); return reply({ ok: true }); }
     if (!token()) return reply({ no_token: true });
     if (body?.action === "setup") return access === "owner" ? await setup() : reply({ error: "Бота подключает владелец сайта" }, 403);
-    if (body?.action === "check") return await check();
+    const isId = (x: unknown) => /^-?\d{1,16}$/.test(String(x));
+    if (body?.action === "check") return await check(isId(body.chat) ? String(body.chat) : (await state(true)).main_chat);
+    if (body?.action === "find" && /^(\d{3,16}|@?[A-Za-z]\w{3,31})$/.test(String(body.who))) return await find(String(body.who));
+    if (body?.action === "out" && /^\d{1,16}$/.test(String(body.tg_id)) && Array.isArray(body.chats) && body.chats.length > 0 && body.chats.length <= 20 && body.chats.every(isId)) return await out(auth.user.id, Number(body.tg_id), body.chats.map(Number), body.back === true, String(body.reason ?? "").slice(0, 300));
+    if (body?.action === "back" && /^\d{1,16}$/.test(String(body.tg_id)) && isId(body.chat)) return await letBack(auth.user.id, Number(body.tg_id), Number(body.chat));
     if (body?.action === "kick" && /^\d{1,16}$/.test(String(body.tg_id))) return await kick(auth.user.id, Number(body.tg_id));
     if (body?.action === "link" && /^(\d{3,16}|@?[A-Za-z]\w{3,31})$/.test(String(body.who)) && /^\d{5,25}$/.test(String(body.discord_id))) return await link(auth.user.id, String(body.who), String(body.discord_id));
     if (body?.action === "invite" && /^[0-9a-f-]{36}$/.test(String(body.id))) return await invite(auth.user.id, body.id);

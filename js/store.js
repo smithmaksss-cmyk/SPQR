@@ -7,7 +7,7 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null, plans: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null, plans: null, rooms: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -458,6 +458,7 @@ export class LiveStore extends Base {
     return data;
   }
   /* Рассылка и бот Telegram */
+  async loadRooms() { this.merge({ rooms: await this.run(this.db.rpc('tg_rooms')) }); this.loadTodo(); }
   async loadBoard() { const tg = await this.run(this.db.rpc('tg_board')); this.set({ tg }); this.loadTodo(); }
   loadTodo() { if (['admin', 'owner'].includes(this.state.me?.access)) this.db.rpc('tg_todo').then(({ data }) => { if (typeof data === 'number') this.set({ tgTodo: data }); }, () => {}); }
   tgMatch(p_tg, p_discord) { return this.run(this.db.rpc('tg_match', { p_tg, p_discord })); }
@@ -508,9 +509,20 @@ export class LiveStore extends Base {
   /* Доска планирования */
   async loadPlans() { const n = (this.plansAt = (this.plansAt || 0) + 1), plans = await this.run(this.db.rpc('plans_board')); if (n === this.plansAt) this.merge({ plans }); }
   async planDo(fn, args) { try { return await this.run(this.db.rpc(fn, args)); } finally { await this.loadPlans().catch(() => {}); } }
+  async readMap(plan) { const { data, error } = await this.db.functions.invoke('monuments', { body: { plan } }); if (error) throw new AppError('Монументы прочитать не вышло'); return data.points; }
+  // Монументы: готовые из базы, а в первый раз функция читает файл карты
+  planPoints(plan) {
+    this.points ||= new Map();
+    const w = plan.picture.world;
+    if (!this.points.has(w)) {
+      const get = (async () => (await this.run(this.db.rpc('plan_points', { p_plan: plan.id }))) || (await this.readMap(plan.id)))();
+      this.points.set(w, get); get.catch(() => this.points.delete(w));
+    }
+    return this.points.get(w);
+  }
   async addPlan(p_id, p_title, pic, map) {
     const paths = pic ? await this.uploadPictures([pic]) : [];
-    try { return await this.planDo('plan_add', { p_id, p_title, p_picture: pic ? { path: paths[0] } : { url: map.image, sharp: map.sharp }, p_size: pic ? null : map.size }); } catch (e) { this.dropPictures(paths); throw e; }
+    try { return await this.planDo('plan_add', { p_id, p_title, p_picture: pic ? { path: paths[0] } : { url: map.image, sharp: map.sharp, world: map.world }, p_size: pic ? null : map.size }); } catch (e) { this.dropPictures(paths); throw e; }
   }
   /* Сборы, склад, итоги вайпа */
   async loadMeets() { this.merge({ meets: await this.run(this.db.rpc('meets_board')) }); }

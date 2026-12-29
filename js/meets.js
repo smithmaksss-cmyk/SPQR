@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, SendKind, MessageForm, Log, Chat, Bot } from './notify.js';
+import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, SendKind, MessageForm, Log } from './notify.js';
 import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify } from './ui.js';
 import { plural, people, fmtMsk, fmtFull } from './logic.js';
 import { clanStatus } from './status.js';
@@ -29,16 +29,15 @@ const nickOf = (st, id) => st.discord_members.find((m) => m.id === id);
 
 const LEAD = { '': 'Когда играем и кто будет. Ответить можно здесь или кнопкой под сообщением бота.', past: 'Что было и кто пришёл.', came: 'Кто ходит на сборы, а кто только обещает. Видят админы.',
   new: 'Назначь сбор и отметь, кого позвать: каждого отдельно, всех сразу или только чат.', send: 'Сообщение от бота клана каждому, кого отметишь, и в чаты.', edit: 'Поправь сбор и отметь, кому об этом сообщить.', call: 'Отметь, кого позвать ещё.',
-  chat: 'Кого убрать из основного чата и кого позвать. Без твоего решения бот ничего не делает.', log: 'Последние 20 отправок и что дошло: сборы, напоминания, сообщения.', bot: 'Подключение бота Telegram.' };
+  log: 'Последние 20 отправок и что дошло: сборы, напоминания, сообщения.' };
 export function MeetsPage({ st, isAdmin, isOwner, sub, third, openMember }) {
   useEffect(() => {
     store.loadMeets().catch(fail);
     const t = setInterval(() => { if (!document.hidden) store.loadMeets().catch(() => {}); }, 30_000);
     return () => clearInterval(t);
   }, []);
-  const page = sub === 'past' || (isAdmin && ['came', 'new', 'send', 'edit', 'call', 'chat', 'log'].includes(sub)) || (isOwner && sub === 'bot') ? sub : '';
-  const todo = st.tgTodo || 0;
-  const nav = [['meets', 'Ближайшие'], ['meets/past', 'Прошедшие'], ...(isAdmin ? [['meets/came', 'Явка'], ['meets/send', 'Рассылка'], ['meets/log', 'История'], ['meets/chat', todo ? `Чат Telegram (${todo})` : 'Чат Telegram']] : []), ...(isOwner ? [['meets/bot', 'Бот']] : [])];
+  const page = sub === 'past' || (isAdmin && ['came', 'new', 'send', 'edit', 'call', 'log'].includes(sub)) ? sub : '';
+  const nav = [['meets', 'Ближайшие'], ['meets/past', 'Прошедшие'], ...(isAdmin ? [['meets/came', 'Явка'], ['meets/send', 'Рассылка'], ['meets/log', 'История']] : [])];
   const list = st.meets?.list;
   const soon = (list || []).filter((m) => isLive(m)), past = (list || []).filter((m) => !isLive(m)).reverse();
   const cards = (l) => html`<div class="meets">${l.map((m) => html`<${Meet} key=${m.id} st=${st} m=${m} isAdmin=${isAdmin} openMember=${openMember} />`)}</div>`;
@@ -47,7 +46,7 @@ export function MeetsPage({ st, isAdmin, isOwner, sub, third, openMember }) {
   return html`<section class="notify">
     <${PageHead} title="Сборы" lead=${LEAD[page]} nav=${nav} current=${{ '': 'meets', new: 'meets/send', edit: 'meets', call: 'meets' }[page] || `meets/${page}`}>
       ${isAdmin && ['', 'past', 'came'].includes(page) && fresh}</${PageHead}>
-    ${page === 'log' ? html`<${Log} st=${st} />` : ['chat', 'bot', 'send'].includes(page) ? html`<${WithBoard} page=${page} st=${st} isOwner=${isOwner} openMember=${openMember} />`
+    ${page === 'log' ? html`<${Log} st=${st} />` : page === 'send' ? html`<${WithBoard} st=${st} isOwner=${isOwner} openMember=${openMember} />`
       : !list ? html`<p class="muted">Загрузка…</p>`
       : page === 'new' ? html`<${MeetForm} key="new" st=${st} openMember=${openMember} />`
       : page === 'edit' || page === 'call' ? (one ? html`<${MeetForm} key=${`${page}${one.id}`} st=${st} meet=${one} more=${page === 'call'} openMember=${openMember} />` : html`<p class="muted">Этот сбор уже прошёл или отменён. <a href="#/meets">К сборам</a></p>`)
@@ -57,11 +56,11 @@ export function MeetsPage({ st, isAdmin, isOwner, sub, third, openMember }) {
       : html`<div class="empty"><p>${isAdmin ? 'Ближайших сборов нет. Назначь время, и бот позовёт людей.' : 'Ближайших сборов нет. Когда админ назначит, сбор появится здесь.'}</p>${isAdmin && fresh}</div>`}
   </section>`;
 }
-// Этим вкладкам нужны данные бота Telegram
-function WithBoard({ page, ...props }) {
+// Рассылке нужны данные бота Telegram
+function WithBoard(props) {
   const b = useBoard(props.st);
   if (!b || !props.st.meets) return html`<p class="muted">Загрузка…</p>`;
-  return page === 'chat' ? html`<${Chat} b=${b} ...${props} />` : page === 'bot' ? html`<${Bot} b=${b} ...${props} />` : html`<${MessageForm} b=${b} ...${props} />`;
+  return html`<${MessageForm} b=${b} ...${props} />`;
 }
 
 const Face = ({ st, id, openMember, note }) => { const m = nickOf(st, id); return html`<button class="face" onClick=${() => m && openMember(id)} title=${m ? 'Открыть карточку' : 'Нет на сервере'}><${Avatar} src=${m?.avatar_url} name=${m?.nick || '?'} key=${m?.avatar_url} /><span>${m?.nick || 'Участник'}${note && html`<small>${note}</small>`}</span></button>`; };

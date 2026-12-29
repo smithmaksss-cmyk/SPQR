@@ -223,6 +223,14 @@ export class DemoStore extends Base {
     this.set({ tg: { ...this.board }, tgTodo: this.board.room.filter((r) => r.leave).length + this.board.invites.length });
   }
   loadTodo() {}
+  async loadRooms() {
+    await this.loadBoard();
+    const c = (id, title, locks, total) => ({ id, title, can_ban: true, locks, total, checked_at: new Date().toISOString() }), put = (r, l) => ({ ...r, in: l.map(([chat, boss]) => ({ chat, boss: !!boss })) });
+    this.tgRooms ||= { bot: 'spqr_example_bot', main: '-100', chats: [c('-100', 'Граждане SPQR', true, 58), c('-300', 'Резерв клана', false, 12), c('-200', 'Сенат', true, 9)], banned: [], log: [],
+      people: this.board.room.map((r, i) => put(r, i === 0 ? [['-100', 1], ['-200', 1]] : i < 3 ? [['-100'], ['-200']] : i === 4 ? [['-100'], ['-300']] : [['-100']])) };
+    this.set({ rooms: structuredClone(this.tgRooms) });
+  }
+  async planPoints() { return [['airfield', 0.62, 0.55], ['launch', 0.3, 0.72], ['outpost', 0.5, 0.36], ['harbor', 0.86, 0.62], ['oil', 0.95, 0.1], ['gas', 0.42, 0.28], ['market', 0.7, 0.44], ['q_sulfur', 0.33, 0.6], ['fishing', 0.18, 0.4], ['well', 0.4, 0.4], ['metro', 0.55, 0.62], ['cave', 0.66, 0.25], ['sub_big', 0.48, 0.5], ['pylon', 0.52, 0.52], ['lake', 0.58, 0.8], ['rock', 0.37, 0.37], ['rock', 0.72, 0.7]]; }
   async tgMatch(tg, d) { if (!d) { const i = Number(tg) - 500, k = Object.keys(this.tgHand || {}).find((x) => this.tgHand[x]?.id === tg) || this.state.discord_members[i]?.id; this.tgHand = { ...this.tgHand, [k]: null }; } this.board.room = this.board.room.map((r) => (r.tg_id === tg ? { ...r, discord_id: d, how: d ? 'admin' : null, tier: 'citizen', on_server: true } : r)); }
   async loadHq() {
     const at = (h) => new Date(Date.now() + h * 36e5).toISOString(), can = ['admin', 'owner'].includes(this.access);
@@ -241,7 +249,7 @@ export class DemoStore extends Base {
   async loadPlans() {
     // Нарисованный остров вместо настоящей карты
     const isle = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="2000" height="2000"><path fill="#0c3a4c" d="M0 0h1000v1000H0z"/><path fill="#5d6b34" stroke="#a89f74" stroke-width="14" d="M170 210q120-120 290-80t290-10q130 90 120 270t10 280q-60 180-230 190t-300-10q-190-30-210-190t10-240-20-210z"/><path fill="#e8eef0" d="M200 640q190-80 330 0t180 200q-140 40-270 10-190-30-240-210z"/><path fill="none" stroke="#1d5268" stroke-width="16" d="M150 480q140-60 220 20t190-10 170 30 160-20"/><path fill="none" stroke="#3c3a30" stroke-width="5" d="M250 250q200 60 260 200t60 330M510 450q150-90 280-60"/></svg>')}`;
-    this.plans ||= [{ id: 'p1', title: 'Вайп четверга', picture: { url: isle }, size: 4250, by: 'Децим', at: new Date().toISOString(), marks: [
+    this.plans ||= [{ id: 'p1', title: 'Вайп четверга', picture: { url: isle, world: 'demo' }, size: 4250, by: 'Децим', at: new Date().toISOString(), marks: [
       { id: 'k1', kind: 'place', by: 'Децим', c: 'a', p: [0.36, 0.43], t: 'У реки', square: 'K12', note: 'Вода рядом, до карьера два квадрата. Главный вариант.' }, { id: 'k2', kind: 'place', by: 'Тит', c: 'd', p: [0.68, 0.32], t: 'Восточный холм', square: 'T9', note: 'Высоко и мало соседей, но далеко до переработчика.' }, { id: 'k3', kind: 'place', by: 'Тит', c: 'b', p: [0.5, 0.72], t: 'Снег', square: 'O20', note: 'Запасной: много серы, холодно.' },
       { id: 'k4', kind: 'circle', by: 'Децим', c: 'a', p: [0.3, 0.36, 0.43, 0.5] }, { id: 'k5', kind: 'arrow', by: 'Децим', c: 'f', p: [0.44, 0.45, 0.56, 0.56] }, { id: 'k6', kind: 'text', by: 'Децим', c: 'f', p: [0.57, 0.55], t: 'Сюда за серой' }] }];
     this.set({ plans: { can: ['admin', 'owner'].includes(this.access), list: structuredClone(this.plans) } });
@@ -308,6 +316,15 @@ export class DemoStore extends Base {
   async tgCode() { throw new AppError('В примере Telegram не привязывается.'); }
   async tgUnlink() { this.noTg = true; }
   async tgDo(b) {
+    const R = this.tgRooms;
+    if (b.action === 'out') {
+      const p = R.people.find((x) => x.tg_id === b.tg_id), t = (id) => R.chats.find((x) => x.id === id), at = new Date().toISOString();
+      for (const id of b.chats) { const ban = !b.back && t(id).locks; if (ban) R.banned.unshift({ ...p, chat: id, by: 'Ты', at }); R.log.unshift({ id: Math.random(), name: p.name, chat: t(id).title, kind: ban ? 'ban' : 'out', reason: b.reason, by_name: 'Ты', at }); }
+      p.in = p.in.filter((x) => !b.chats.includes(x.chat)); R.people = R.people.filter((x) => x.in.length);
+      return { ok: true, name: p.name, done: b.chats.map((id) => t(id).title), bad: [] };
+    }
+    if (b.action === 'back') { const p = R.banned.find((x) => x.tg_id === b.tg_id && x.chat === b.chat); R.banned = R.banned.filter((x) => x !== p); R.log.unshift({ id: Math.random(), name: p.name, chat: R.chats.find((x) => x.id === b.chat).title, kind: 'back', reason: '', by_name: 'Ты', at: new Date().toISOString() }); return { ok: true }; }
+    if (b.action === 'find') throw new AppError('В чатах клана такого человека нет');
     if (b.action === 'kick') this.board.room = this.board.room.filter((r) => r.tg_id !== b.tg_id);
     if (b.action === 'invite') { await this.tgSkip(b.id); return b.id === 'i2' ? { ok: true, via: 'manual', link: 'https://t.me/+example' } : { ok: true, via: 'telegram' }; }
     return { ok: true, total: 58 };

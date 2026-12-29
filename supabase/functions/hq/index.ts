@@ -1,5 +1,5 @@
 // Штаб: поиск серверов Rust, сведения о сервере и карте, публикация указа в Discord.
-// Серверы ищем в Steam. Каждый сервер Rust сам объявляет файл своей карты, этот ответ показывает lagnetic.net. Картинку даёт RustMaps.
+// Серверы ищем в Steam. Каждый сервер Rust сам объявляет файл своей карты, этот ответ показывает lagnetic.net. Картинки: RustMaps и сама игра.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RUST = 252490;
@@ -80,6 +80,12 @@ async function live(addr: string) {
 }
 /* ---------- Карта ---------- */
 const mapId = (t: string) => t.match(/^(?:https?:\/\/)?(?:www\.)?rustmaps\.com\/map\/([0-9a-f]{32}|\d{4}_\d{1,10})(?:[/?#].*)?$/i)?.[1]?.toLowerCase() ?? null;
+// Картинка с подписанными монументами
+async function signed(base: string): Promise<string | null> {
+  const h = await fetch(`${base}map_icons.png`, { method: "HEAD", signal: AbortSignal.timeout(6_000) }).catch(() => null);
+  return h?.ok && Number(h.headers.get("content-length") ?? 0) < 9_000_000 ? `${base}map_icons.png` : null;
+}
+// Ссылка, которую человек вставил сам: один раз смотрим, что по ней
 const card = (id: string) => remember(`m${id}`, 900_000, async () => {
   const url = `https://rustmaps.com/map/${id}`;
   let res: Response;
@@ -90,13 +96,7 @@ const card = (id: string) => remember(`m${id}`, 900_000, async () => {
   const meta = (name: string) => page.match(new RegExp(`<meta property="${name}" content="([^"]*)"`))?.[1] ?? "";
   const t = meta("og:title").match(/Size (\d{4}) \| Seed (\d{1,10})/);
   const base = meta("og:image").match(/^https:\/\/content\.rustmaps\.com\/maps\/\d{1,6}\/[0-9a-f]{32}\//)?.[0];
-  let image: string | null = base ? meta("og:image") : null;
-  // На этой картинке подписаны монументы
-  if (base) {
-    const signed = `${base}map_icons.png`;
-    const h = await fetch(signed, { method: "HEAD", signal: AbortSignal.timeout(6_000) }).catch(() => null);
-    if (h?.ok && Number(h.headers.get("content-length") ?? 0) < 9_000_000) image = signed;
-  }
+  const image: string | null = base ? await signed(base) ?? meta("og:image") : null;
   return { url, image, size: t ? Number(t[1]) : null, seed: t ? Number(t[2]) : null };
 });
 
@@ -105,8 +105,8 @@ const page = async (url: string) => {
   if (!res.ok) throw new Error(`page ${res.status}`);
   return (await res.text()).replaceAll("\\", "");
 };
-// sharp: крупная картинка, которую Rust рисует сам, без значков и с полосой океана по краям
-type Card = { url: string | null; image: string | null; size: number | null; seed: number | null; sharp?: string | null };
+// world: файл карты для монументов. sharp: крупная картинка, которую Rust рисует сам, без значков и с полосой океана по краям
+type Card = { url: string | null; image: string | null; size: number | null; seed: number | null; sharp?: string | null; world?: string | null };
 // Карта, которая стоит на сервере на самом деле. born: чей это вайп, чтобы не показать прошлую карту
 const real = (addr: string) => remember(`w${addr}`, 240_000, async (): Promise<{ map: Card; born: number } | null> => {
   const t = await page(`https://lagnetic.net/en/rust/servers/addr/${addr}`), rule = (k: string) => t.match(new RegExp(`"${k}":"([^"]*)"`))?.[1] ?? "";
@@ -115,11 +115,12 @@ const real = (addr: string) => remember(`w${addr}`, 240_000, async (): Promise<{
   const image = rule("map_image_url").match(/^https:\/\/files\.facepunch\.com\/rust\/map-images\/[0-9a-f]{64}\/[\w.-]{1,250}\.(?:jpg|png)$/)?.[0] ?? null;
   // Seed верен, только когда карту создал сам сервер. У готового файла карты там случайное число
   const made = !level || /^https:\/\/files\.facepunch\.com\/rust\/maps\/[0-9a-f]{64}\/proceduralmap\./.test(level);
-  const code = id ?? (made && /^\d{4}$/.test(String(size)) && /^\d{1,10}$/.test(rule("world.seed")) ? `${size}_${rule("world.seed")}` : null);
-  const found: Card | null = code ? await card(code).catch(() => null) : null;
-  if (found?.size || (found && id)) return { map: { ...found!, image: found!.image ?? image, size: found!.size ?? size, sharp: image }, born };
-  if (id) return { map: { url: `https://rustmaps.com/map/${id}`, image, size, seed: null, sharp: image }, born };
-  return image ? { map: { url: null, image, size, seed: null, sharp: image }, born } : null;
+  const world = /^https:\/\/([a-z0-9-]{1,60}\.){1,4}[a-z]{2,20}\/[\w.\/%-]+\.map$/.test(level) ? level : null, more = { size, sharp: image, world };
+  // Страницы RustMaps сами не открываем: хватает ссылки и адреса картинки из имени файла
+  if (id) { const pic = level.match(/^https:\/\/maps\.rustmaps\.com\/(\d{1,6})\//)![1]; return { map: { url: `https://rustmaps.com/map/${id}`, image: await signed(`https://content.rustmaps.com/maps/${pic}/${id}/`) ?? image, seed: null, ...more }, born }; }
+  const seed = made && /^\d{4}$/.test(String(size)) && /^\d{1,10}$/.test(rule("world.seed")) ? Number(rule("world.seed")) : null;
+  if (seed !== null) return { map: { url: `https://rustmaps.com/map/${size}_${seed}`, image, seed, ...more }, born };
+  return image ? { map: { url: null, image, seed: null, ...more }, born } : null;
 });
 // Rustoria выбирает карту следующего вайпа голосованием, поэтому её видно заранее
 const vote = (name: string) => remember(`v${name}`, 240_000, async () => {
@@ -128,7 +129,8 @@ const vote = (name: string) => remember(`v${name}`, 240_000, async () => {
   const url = `https://rustoria.co/maps/${id}`, t = await page(url), at = t.indexOf('"votingOpen":');
   if (at < 0) return null;
   const part = t.slice(at), date = (k: string) => part.match(new RegExp(`"${k}":"(\\d{4}-[0-9T:.-]+Z)"`))?.[1] ?? null;
-  const maps = [...part.matchAll(/"rustMapsUrl":"https:\/\/rustmaps\.com\/map\/([0-9a-f]{32})","rustMapsLevelUrl":"[^"]*","votes":(\d+)/g)].map((m) => ({ id: m[1], votes: Number(m[2]) })).sort((a, b) => b.votes - a.votes);
+  const maps = [...part.matchAll(/"rustMapsUrl":"https:\/\/rustmaps\.com\/map\/([0-9a-f]{32})","rustMapsLevelUrl":"(https:\/\/maps\.rustmaps\.com\/(\d{1,6})\/[0-9a-f]{32}\/[\w.-]+\.map)?[^"]*","votes":(\d+)/g)]
+    .map((m) => ({ id: m[1], world: m[2] ?? null, ver: m[3], size: Number(m[2]?.match(/_(\d{4})_/)?.[1]) || null, votes: Number(m[4]) })).sort((a, b) => b.votes - a.votes);
   return { url, open: part.startsWith('"votingOpen":true'), starts: date("starts"), ends: date("ends"), maps };
 });
 async function look(addr: string) {
@@ -140,7 +142,7 @@ async function look(addr: string) {
   if (v) {
     // Итог, подведённый до последнего вайпа, это уже нынешняя карта
     const top = v.maps[0]?.votes && (v.open || Date.parse(v.ends ?? "") > wiped) ? v.maps[0] : null;
-    const shown = top ? await card(top.id).catch(() => null) : null;
+    const shown = top ? { url: `https://rustmaps.com/map/${top.id}`, image: top.ver ? await signed(`https://content.rustmaps.com/maps/${top.ver}/${top.id}/`) : null, size: top.size, seed: null, world: top.world } : null;
     if (shown || (!v.open && Date.parse(v.starts ?? "") > Date.now())) next = { url: v.url, open: v.open, starts: v.starts, ends: v.ends, map: shown, votes: top?.votes ?? 0, total: v.maps.reduce((a, m) => a + m.votes, 0) };
   }
   return { server, map, next };
