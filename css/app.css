@@ -97,6 +97,8 @@ button { cursor: pointer; }
 .band-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 18px 28px; padding-bottom: 28px; }
 .band-text { flex: 1 1 340px; }
 .band h1 { text-transform: uppercase; }
+.band-title { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 26px; }
+.band-title .segments a { gap: 8px; }
 .band-lead { color: var(--dim); margin-top: 8px; max-width: 64ch; }
 .head-count { color: var(--gold); }
 .head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -1576,9 +1578,9 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 /* План: доска с картой */
 .page > section > .plan { grid-column: 1 / -1; display: grid; gap: 16px; width: 100%; max-width: 1680px; margin: 0 auto; padding: 0 var(--gap); }
 .plan-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.plan-tabs .segments a { display: flex; align-items: center; padding: 0 16px; min-height: 36px; border-radius: 3px; color: var(--dim); font-weight: 500; text-decoration: none; }
-.plan-tabs .segments a:hover { color: var(--text); }
-.plan-tabs .segments a[aria-current] { background: var(--raised); color: var(--gold); }
+.segments a { display: flex; align-items: center; padding: 0 16px; min-height: 36px; border-radius: 3px; color: var(--dim); font-weight: 500; text-decoration: none; }
+.segments a:hover { color: var(--text); }
+.segments a[aria-current] { background: var(--raised); color: var(--gold); }
 .plan-board { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .plan-tools, .plan-inks { display: flex; }

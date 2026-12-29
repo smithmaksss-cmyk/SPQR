@@ -61,7 +61,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   const wipe = (!ever && st.wipes.find((w) => w.id === id)) || cur;
   useEffect(() => { store.syncStats().catch(() => {}); }, []);
   useEffect(() => { if (wipe && !st.stats[wipe.id]) store.loadStats(wipe.id).catch(fail); }, [wipe?.id]);
-  if (!wipe) return html`<section><${PageHead} title="Вайп" /><p class="muted">Вайп ещё не начат.</p></section>`;
+  if (!wipe) return html`<section><${PageHead} title="Топ" /><p class="muted">Вайп ещё не начат.</p></section>`;
   const isNow = wipe.id === cur?.id;
   const byId = new Map((st.stats[wipe.id] || []).map((r) => [r.player_id, r]));
   // Несколько аккаунтов одного человека складываем в одну строку
@@ -80,7 +80,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   const missed = last > new Date(cur.started_at).getTime();
   const due = isAdmin && recapDue(st);
   return html`<section>
-    <${PageHead} title="Вайп" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
+    <${PageHead} title="Топ" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
     ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a href=${`#/wipe/recap/${due.id}`}>Посмотреть и опубликовать</a></p>`}

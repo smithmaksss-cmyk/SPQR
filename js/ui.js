@@ -221,9 +221,10 @@ export const Icon = ({ name, size = 20 }) => html`<svg class="icon" viewBox="0 0
 export const Wordmark = () => html`<a class="wordmark" href="#/" aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;
 
 // Шапка страницы: название, пояснение, действия справа, подразделы снизу
-export function PageHead({ title, count, lead, children, nav, current }) {
+// area: страница входит в «Управление», рядом с названием стоит выбор раздела
+export function PageHead({ title, count, lead, children, nav, current, area }) {
   return html`<header class="band"><div class="band-in">
-      <div class="band-row"><div class="band-text"><h1>${title}${count != null && html` <span class="head-count">${count}</span>`}</h1>${lead && html`<p class="band-lead">${lead}</p>`}</div>
+      <div class="band-row"><div class="band-text"><div class="band-title"><h1>${area ? 'Управление' : title}${count != null && html` <span class="head-count">${count}</span>`}</h1>${area && html`<nav class="segments" aria-label="Разделы управления">${area.items.map(([k, label, n]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === area.current ? 'page' : null}>${label}${n > 0 && html`<span class="badge" title="Ждут твоего решения">${n}</span>`}</a>`)}</nav>`}</div>${lead && html`<p class="band-lead">${lead}</p>`}</div>
         ${children && html`<div class="head-actions">${children}</div>`}</div>
       ${nav && html`<${SubNav} items=${nav} current=${current} />`}
     </div></header>`;

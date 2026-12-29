@@ -10,11 +10,11 @@ const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы
 // Личные данные кандидатов и доступ к чатам: только владелец
 const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
 
-export function SettingsPage({ st, isOwner, sub }) {
+export function SettingsPage({ st, area, isOwner, sub }) {
   const pages = isOwner ? [PAGES[0], ...OWNER, ...PAGES.slice(1)] : PAGES;
   const current = pages.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
   return html`<section class="settings">
-    <${PageHead} title="Настройки" nav=${pages} current=${current} />
+    <${PageHead} title="Настройки" area=${area} nav=${pages} current=${current} />
     ${current === 'settings' && html`<${AccessList} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/applications' && html`<${Applications} st=${st} />`}
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}

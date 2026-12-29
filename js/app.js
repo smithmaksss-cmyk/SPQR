@@ -44,9 +44,10 @@ function Pending({ st, route }) {
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
-const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['meets', 'Сборы'], ['players', 'Игроки'], ['discord', 'Discord'], ['telegram', 'Telegram'], ['wipe', 'Вайп'], ['youtube', 'YouTube'], ['tickets', 'Тикеты'], ['settings', 'Настройки'], ['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация']];
-// На компьютере эти разделы убраны в «Ещё»
-const HIDDEN = new Set(['settings', 'raid', 'genes', 'recycle', 'cams', 'enemies', 'auth']);
+const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], ['players', 'Игроки'], ['youtube', 'YouTube']];
+// «Управление» видят админы. Остальным гражданам отвечать на сборы надо, поэтому «Сборы» у них лежат в «Ещё»
+const AREA = [['meets', 'Сборы'], ['telegram', 'Telegram'], ['settings', 'Настройки']];
+const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -63,7 +64,7 @@ function More({ items, tab, badges }) {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
   const here = items.some(([k]) => k === tab);
-  return html`<div class="tab-more" ref=${box}><button type="button" class=${here ? 'on' : ''} aria-expanded=${open} onClick=${() => setOpen(!open)}>Ещё${sum > 0 && html`<span class="badge" title="Ждут решения">${sum}</span>`}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>${here && html`<i class="line"></i>`}</button>
+  return html`<div class="tab-more" ref=${box}><button type="button" class=${here ? 'on' : ''} aria-expanded=${open} onClick=${() => setOpen(!open)}>Ещё${sum > 0 && html`<span class="badge" title="Новое">${sum}</span>`}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>${here && html`<i class="line"></i>`}</button>
     ${open && html`<div class="tab-menu">${items.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}>${label}${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`)}</div>`}</div>`;
 }
 
@@ -136,15 +137,20 @@ function App() {
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [...chatTabs, ...TABS].filter(([k]) => !['settings', 'telegram'].includes(k) || isAdmin);
-    const hidden = tabs.filter(([k]) => HIDDEN.has(k));
+      : [...chatTabs, ...TABS, ...(isAdmin ? AREA : AREA.slice(0, 1)), ...EXTRA];
+    const full = st.tier !== 'recruit' && st.tier !== 'reserve';
+    const area = isAdmin && full ? AREA : null;
+    const hidden = full ? [...(area ? [] : AREA.slice(0, 1)), ...EXTRA] : [];
+    const line = tabs.filter((t) => ![...hidden, ...(area || [])].some(([k]) => k === t[0]));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
     const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'players' : tabs[0][0];
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
     const badges = { settings: waiting, hq: tab === 'hq' ? 0 : hqNews(st), youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), meets: tab === 'meets' ? 0 : meetNews(st), telegram: tab === 'telegram' || !isAdmin ? 0 : st.tgTodo || 0 };
+    const inArea = area?.some(([k]) => k === tab), todo = (area || []).reduce((n, [k]) => n + (badges[k] || 0), 0);
     const page = {
+      area: area && { items: area.map(([k, label]) => [k, label, badges[k] || 0]), current: tab },
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
@@ -152,8 +158,9 @@ function App() {
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
-        <nav class="tabs" aria-label="Разделы">${tabs.filter(([k]) => !HIDDEN.has(k)).map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ settings: 'Ждут ответа', hq: 'Новый указ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа', telegram: 'Ждут твоего решения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
+        <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый указ', tickets: 'Новые сообщения' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
+          Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>

@@ -30,7 +30,7 @@ const nickOf = (st, id) => st.discord_members.find((m) => m.id === id);
 const LEAD = { '': 'Когда играем и кто будет. Ответить можно здесь или кнопкой под сообщением бота.', past: 'Что было и кто пришёл.', came: 'Кто ходит на сборы, а кто только обещает. Видят админы.',
   new: 'Назначь сбор и отметь, кого позвать: каждого отдельно, всех сразу или только чат.', send: 'Сообщение от бота клана каждому, кого отметишь, и в чаты.', edit: 'Поправь сбор и отметь, кому об этом сообщить.', call: 'Отметь, кого позвать ещё.',
   log: 'Последние 20 отправок и что дошло: сборы, напоминания, сообщения.' };
-export function MeetsPage({ st, isAdmin, isOwner, sub, third, openMember }) {
+export function MeetsPage({ st, area, isAdmin, isOwner, sub, third, openMember }) {
   useEffect(() => {
     store.loadMeets().catch(fail);
     const t = setInterval(() => { if (!document.hidden) store.loadMeets().catch(() => {}); }, 30_000);
@@ -44,7 +44,7 @@ export function MeetsPage({ st, isAdmin, isOwner, sub, third, openMember }) {
   const one = soon.find((m) => m.id === third);
   const fresh = html`<a class="btn btn-main" href="#/meets/new">Новый сбор</a>`;
   return html`<section class="notify">
-    <${PageHead} title="Сборы" lead=${LEAD[page]} nav=${nav} current=${{ '': 'meets', new: 'meets/send', edit: 'meets', call: 'meets' }[page] || `meets/${page}`}>
+    <${PageHead} title="Сборы" area=${area} lead=${LEAD[page]} nav=${nav} current=${{ '': 'meets', new: 'meets/send', edit: 'meets', call: 'meets' }[page] || `meets/${page}`}>
       ${isAdmin && ['', 'past', 'came'].includes(page) && fresh}</${PageHead}>
     ${page === 'log' ? html`<${Log} st=${st} />` : page === 'send' ? html`<${WithBoard} st=${st} isOwner=${isOwner} openMember=${openMember} />`
       : !list ? html`<p class="muted">Загрузка…</p>`
