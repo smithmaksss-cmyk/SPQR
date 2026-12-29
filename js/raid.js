@@ -34,7 +34,7 @@ function Boom({ st }) {
   const { plan, put, clear } = usePlan();
   const count = (id) => plan.find(([x]) => x === id)?.[1] || 0;
   return html`<section>
-    <${PageHead} title="Рейд" lead="Сколько взрывчатки и серы нужно. Нажимай на цели слева." nav=${NAV} current="raid" />
+    <${PageHead} title="Рейд" lead="Сколько взрывчатки и серы нужно. Нажимай на цели." nav=${NAV} current="raid" />
     <div class="raid">
       <div class="raid-targets">${GROUPS.map((g) => html`<section key=${g}><h2>${g}</h2><div class="tiles">
         ${TARGETS.filter((t) => t.group === g).map((t) => html`<button type="button" key=${t.id} class=${`tile ${count(t.id) ? 'tile-on' : ''}`} disabled=${count(t.id) >= 99} onClick=${() => put(t.id, count(t.id) + 1)}>

@@ -113,7 +113,7 @@ export function MessageForm({ st, b, isOwner, openMember }) {
       <div class="compose-foot"><${PickButton} pics=${pics} cls="btn" text="Картинка" /><span class=${text.length > MAX ? 'gone' : 'muted'}>${text.length} из ${MAX}</span></div>
       ${!b.bot && html`<p class="notice">Бот Telegram ещё не подключён, пока можно отправлять только в Discord.${isOwner ? html` <a href="#/telegram/bot">Подключить</a>` : ''}</p>`}
       <button class="btn btn-main btn-big" disabled=${!ready} onClick=${() => setAsking(true)}>Отправить сообщение</button>
-      <p class="muted">${p.total ? pickLine(p) : 'Отметь справа, кому и куда отправить.'}</p></div>
+      <p class="muted">${p.total ? pickLine(p) : 'Отметь, кому и куда отправить.'}</p></div>
     <div>${lost.length > 0 && html`<p class="to-call"><span class="muted">Граждан без Telegram: ${lost.length}</span><button type="button" class="btn" onClick=${call}>Позвать их привязать Telegram</button></p>`}
       <${Recipients} st=${st} p=${p} openMember=${openMember} /></div>
     ${asking && html`<${Dialog} title="Отправить сообщение?" onClose=${() => setAsking(false)}>

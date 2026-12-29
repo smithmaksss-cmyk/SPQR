@@ -26,7 +26,7 @@ export function RecyclePage() {
             <td><input type="number" inputmode="numeric" min="0" max="99999" placeholder="0" aria-label=${p.name} value=${list[p.id] || ''} onInput=${(e) => put(p.id, e.target.value)} /></td>
             <td class="recycle-gives">${Object.entries(p.gives).map(([k, v]) => html`<span key=${k} title=${OUT[k][0]}><${Pic} src=${OUT[k][1]} name=${OUT[k][0]} />${num((v * r.rate) / 100)}</span>`)}</td></tr>`)}</tbody></table></div></div>
       <aside class="panel recycle-out"><header><h2>Выйдет</h2>${any && html`<button class="link" onClick=${() => save({})}>Очистить</button>`}</header>
-        ${rows.length ? html`<dl>${rows.map((k) => html`<div key=${k}><dt><${Pic} src=${OUT[k][1]} name=${OUT[k][0]} />${OUT[k][0]}</dt><dd>${num(got[k])}</dd></div>`)}</dl>` : html`<p class="muted">Впиши количество в таблице слева.</p>`}
+        ${rows.length ? html`<dl>${rows.map((k) => html`<div key=${k}><dt><${Pic} src=${OUT[k][1]} name=${OUT[k][0]} />${OUT[k][0]}</dt><dd>${num(got[k])}</dd></div>`)}</dl>` : html`<p class="muted">Впиши количество в таблицу.</p>`}
         <label class="check"><input type="checkbox" checked=${again} onChange=${(e) => setAgain(e.target.checked)} /><span>Микросхемы и верёвку, которые выпадут, тоже переработать</span></label>
         <p class="muted">Это среднее. Дробь означает шанс: 1,5 это одна штука точно и вторая в половине случаев. Сломанные вещи дают меньше.</p></aside></div>
     <p class="muted raid-foot">Цифры для обычного сервера после августовского обновления 2026 года, проверено ${CHECKED}. Картинки предметов принадлежат Facepunch Studios, сайт неофициальный.</p>

@@ -21,6 +21,8 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const [q, setQ] = useState('');
   const [card, setCard] = useState(null);
   const [fresh, setFresh] = useState(0);
+  // На телефоне форма длиннее списка, поэтому открываем её по кнопке
+  const [adding, setAdding] = useState(() => !matchMedia('(max-width: 1180px)').matches);
   const t = low(q.trim());
   const id = parseSteam(q)?.id;
   const shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at))
@@ -29,7 +31,8 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   return html`<section>
     <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа." />
     <div class=${isAdmin ? 'with-side' : ''}>
-    ${isAdmin && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
+    ${isAdmin && !adding && html`<button type="button" class="btn btn-main enemy-add" onClick=${() => setAdding(true)}>Новая карточка</button>`}
+    ${isAdmin && adding && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
       <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
         aside=${html`<button type="button" class="link" onClick=${() => openBan({})}>Выбрать из игроков или Discord</button>`} /></div>`}
     <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
@@ -37,7 +40,7 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
       : html`<div class="panel list-panel"><ul class="rows people enemies">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
           <button class="who" title="Открыть карточку" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
-            <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${[nicks(e), e.accounts.length && `ещё аккаунтов: ${e.accounts.length}`].filter(Boolean).join(', ')}</span></span></button>
+            <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${[nicks(e), e.accounts.length && `ещё аккаунтов:\u00a0${e.accounts.length}`].filter(Boolean).join(', ')}</span></span></button>
           <span class="enemy-reason">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Без заметок</span>`}</span>
           <${Links} e=${e} /><span class="muted enemy-date">${fmtFull(e.banned_at)}</span></li>`)}</ul></div>`}</div></div>
     ${current && html`<${EnemyCard} key=${current.id} e=${current} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
@@ -68,7 +71,7 @@ function EnemyForm({ e, label, onSave, onCancel, aside }) {
   });
   return html`<div class="enemy-form">
     <label class="field field-full"><span>Ник</span><input maxlength="80" value=${name} onInput=${(x) => setName(x.target.value)} /></label>
-    ${list.map((a, i) => html`<fieldset class="account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
+    ${list.map((a, i) => html`<fieldset class="enemy-account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
       <label class="field"><span>Ссылка на Steam</span><input inputmode="url" placeholder="https://steamcommunity.com/id/…" value=${a.steam} onInput=${(x) => edit(a.key, { steam: x.target.value })} /></label>
       <label class="field"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/…" value=${a.bm} onInput=${(x) => edit(a.key, { bm: x.target.value })} /></label>
       ${i > 0 && html`<button type="button" class="link muted-link" onClick=${() => setList(list.filter((y) => y.key !== a.key))}>Убрать аккаунт</button>`}</fieldset>`)}

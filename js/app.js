@@ -70,17 +70,18 @@ function More({ items, tab, badges }) {
 }
 
 // Телефон: четыре раздела под пальцем, остальное в «Ещё»
-function Dock({ tabs, tab, badges }) {
+function Dock({ tabs, tab, badges, area }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [tab]);
   const few = tabs.length < 4;
-  const main = few ? [...tabs, ['me', 'Профиль']] : tabs.slice(0, 4), rest = few ? [] : [...tabs.slice(4), ['me', 'Мой профиль']];
+  const main = few ? [...tabs, ['me', 'Профиль']] : tabs.slice(0, 4), rest = few ? [] : tabs.slice(4);
   const badge = rest.reduce((n, [k]) => n + (badges[k] || 0), 0);
-  const inRest = rest.some(([k]) => k === tab);
+  const inRest = tab === 'me' || rest.some(([k]) => k === tab);
   const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
   return html`<div class="dock-wrap">
     ${open && html`<button class="dock-shade" aria-label="Закрыть меню" onClick=${() => setOpen(false)}></button>
-      <nav class="dock-more" aria-label="Остальные разделы">${rest.map((t) => link(t))}
+      <nav class="dock-more" aria-label="Остальные разделы">${rest.filter((t) => !area?.includes(t)).map((t) => link(t))}
+        ${area && rest.length > 0 && html`<h2>Управление</h2>${area.map((t) => link(t))}<h2>Аккаунт</h2>`}${rest.length > 0 && link(['me', 'Мой профиль'])}
         <button onClick=${() => store.signOut()}><${Icon} name="out" size=${22} /><span>${demo ? 'Закрыть пример' : 'Выйти'}</span></button></nav>`}
     <nav class="dock" aria-label="Разделы">${main.map((t) => link(t))}
       ${rest.length > 0 && html`<button aria-expanded=${open} class=${inRest || open ? 'on' : ''} onClick=${() => setOpen(!open)}><${Icon} name="more" size=${22} /><span>Ещё</span>${badge > 0 && !open && html`<span class="badge">${badge}</span>`}</button>`}</nav></div>`;
@@ -116,7 +117,7 @@ function App() {
     attempt(() => store.finishSteam(steamBack), 'Steam привязан');
   }, [st.phase, st.me?.agreed_version]);
 
-  const demoBar = demo && html`<p class="demo-bar">Это пример с вымышленными людьми. Изменения пропадут после обновления страницы. <a href="./">Открыть настоящий сайт</a></p>`;
+  const demoBar = demo && html`<p class="demo-bar">Пример с вымышленными людьми, изменения не сохраняются. <a href="./">Открыть настоящий сайт</a></p>`;
   let body;
   if (!route[0]) body = html`${demoBar}<${Home} st=${st} />`;
   else if (isDoc(route[0])) body = html`<${LegalPage} kind=${route[0]} />`;
@@ -165,7 +166,7 @@ function App() {
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
-      <${Dock} tabs=${tabs} tab=${tab} badges=${badges} />
+      <${Dock} tabs=${tabs} tab=${tab} badges=${badges} area=${area} />
       ${demoBar}
       <main class="page"><${Page} key=${tab} ...${page} id=${tab.startsWith('chat/') ? tab.slice(5) : route[1]} waiting=${tab === 'me' && st.phase === 'pending'} /></main>
       ${card && (card.member
@@ -177,4 +178,6 @@ function App() {
   return html`${body}<${Toasts} />`;
 }
 
-render(html`<${App} />`, document.getElementById('app'));
+// Чужая страница могла открыть сайт в невидимой рамке и подставить клик под нужную кнопку. В рамке не работаем
+if (window.top === window.self) render(html`<${App} />`, document.getElementById('app'));
+else document.getElementById('app').textContent = 'Открой сайт в отдельной вкладке.';

@@ -146,8 +146,8 @@ export function plural(n, one, few, many) {
 }
 export const people = (n) => `${n} ${plural(n, 'человек', 'человека', 'человек')}`;
 export const fmt = (n) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-export const fmtDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-export const fmtFull = (d) => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const fmtDay = (d) => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(' г.', '\u00a0г.');
+export const fmtFull = (d) => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(' г. в ', '\u00a0г. в\u00a0');
 export const fmtDate = (d) => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /* Глобальный вайп: первый четверг месяца. Обновление Facepunch выходит в 19:00 по Лондону,

@@ -179,8 +179,16 @@ function Board({ plan, can, order }) {
     return () => removeEventListener('keydown', key);
   }, []);
 
+  // Два пальца: приближаем и двигаем разом, начатый первым пальцем рисунок отменяем
+  const touches = useRef(new Map());
+  const pinch = () => { const [a, b] = [...touches.current.values()], q = stage.current.getBoundingClientRect(); return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2 - q.left, y: (a[1] + b[1]) / 2 - q.top }; };
   const down = (e) => {
     if (e.target.closest('.plan-ui') || e.button === 2) return;
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.current.size === 2) { stage.current.setPointerCapture(e.pointerId); const s = pinch(); if (act.current?.t === 'place') { setEdit(null); setTool('place'); } act.current = { t: 'pinch', d: s.d, k: now.k, mx: (s.x - now.left) / now.w, my: (s.y - now.top) / now.h }; draft.current = null; setTyping(null); redraw((n) => n + 1); return; }
+      if (touches.current.size > 2) return;
+    }
     const p = at(e), pin = e.target.closest('.plan-pin')?.dataset.id, t = e.button === 1 ? 'hand' : tool;
     stage.current.setPointerCapture(e.pointerId);
     if (typing) { finishText(); return; }
@@ -188,12 +196,19 @@ function Board({ plan, can, order }) {
     else if (!can) return;
     else if (t === 'wipe') { const id = pin || e.target.closest('[data-mark]')?.dataset.mark; if (id) hide([id]); act.current = { t: 'wipe' }; }
     else if (!inside(p)) return;
-    else if (t === 'place') { startPlace(p); }
+    else if (t === 'place') { act.current = { t: 'place' }; startPlace(p); }
     else if (t === 'text') setTimeout(() => setTyping({ p, t: '' }));
     else { act.current = { t }; draft.current = { kind: t, c: ink, pts: [p] }; redraw((n) => n + 1); }
   };
   const move = (e) => {
     const p = at(e), a = act.current;
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (a?.t === 'pinch') {
+      if (touches.current.size !== 2) return;
+      const s = pinch(), k = clamp(a.k * s.d / a.d, 1, 12), w = fit * k, h = w * ratio;
+      setView({ k, x: a.mx + (rw / 2 - s.x) / w, y: a.my + (rh / 2 - s.y) / h });
+      return;
+    }
     setOver(squares && inside(p) ? squareAt(plan.size, ...p) : '');
     if (!a) return;
     if (a.t === 'pan' || a.t === 'move') {
@@ -211,7 +226,9 @@ function Board({ plan, can, order }) {
       redraw((n) => n + 1);
     }
   };
-  const up = () => {
+  const up = (e) => {
+    touches.current.delete(e?.pointerId);
+    if (act.current?.t === 'pinch') { if (!touches.current.size) act.current = null; return; }
     const a = act.current, d = draft.current;
     act.current = null; draft.current = null;
     if (a?.t === 'move') {
@@ -260,15 +277,30 @@ function Board({ plan, can, order }) {
     // Крупно подписан каждый квадрат, на общем виде только буквы и числа по краям
     if (cell > 56) for (let i = X[0]; i < X[1]; i++) for (let j = Y[0]; j < Y[1]; j++) tag(`${i}_${j}`, now.left + i * cell, now.top + j * cell, letter(i) + j);
     else {
-      for (let i = X[0]; i < X[1]; i++) tag(`x${i}`, now.left + (i + 0.5) * cell, Math.max(0, now.top), letter(i), 'edge-x');
-      for (let j = Y[0]; j < Y[1]; j++) tag(`y${j}`, Math.max(0, now.left), now.top + (j + 0.5) * cell, j, 'edge-y');
+      // На маленьком экране подписи слипаются: ставим через одну
+      const gap = Math.max(1, Math.ceil(15 / cell));
+      for (let i = X[0]; i < X[1]; i++) if (i % gap === 0) tag(`x${i}`, now.left + (i + 0.5) * cell, Math.max(0, now.top), letter(i), 'edge-x');
+      for (let j = Y[0]; j < Y[1]; j++) if (j % gap === 0) tag(`y${j}`, Math.max(0, now.left), now.top + (j + 0.5) * cell, j, 'edge-y');
     }
   }
   const spot = (p) => ({ left: `${now.left + p[0] * now.w}px`, top: `${now.top + p[1] * now.h}px` });
   const drawn = plan.marks.filter((m) => m.kind !== 'place').map((m) => m.id);
-  const full = () => (document.fullscreenElement ? document.exitFullscreen() : box.current.requestFullscreen()).catch(() => toast('Браузер не дал развернуть доску', { error: true }));
+  // iPhone не разворачивает отдельный блок, поэтому на телефоне раскрываем доску поверх страницы сами
+  const [wide, setWide] = useState(false);
+  const full = () => {
+    if (wide) return setWide(false);
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (matchMedia('(max-width: 900px)').matches || !box.current.requestFullscreen) return setWide(true);
+    return box.current.requestFullscreen().catch(() => setWide(true));
+  };
+  useEffect(() => {
+    if (!wide) return undefined;
+    const esc = (e) => { if (e.key === 'Escape') setWide(false); };
+    document.documentElement.style.overflow = 'hidden'; addEventListener('keydown', esc);
+    return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', esc); };
+  }, [wide]);
 
-  return html`<div class="plan-board" ref=${box}>
+  return html`<div class=${`plan-board ${wide ? 'plan-wide' : ''}`} ref=${box}>
     <div class="plan-bar">${can && html`<div class="plan-tools" role="group" aria-label="Инструменты">${TOOLS.map(([k, name, path]) => html`<button type="button" key=${k} aria-pressed=${tool === k} title=${HINT[k]} onClick=${() => { setTool(k); setTyping(null); }}><${Glyph} d=${path} /><span>${name}</span></button>`)}</div>
         <div class="plan-inks" role="group" aria-label="Цвет">${Object.entries(INK).map(([k, [c, name]]) => html`<button type="button" key=${k} aria-pressed=${ink === k} aria-label=${name} title=${name} onClick=${() => { setInk(k); if (edit) setEdit({ ...edit, c: k }); }}><i style=${{ background: c }}></i></button>`)}</div>
         <button type="button" class="btn" disabled=${!undo} title="Ctrl+Z" onClick=${back}>Отменить</button>`}
@@ -276,9 +308,9 @@ function Board({ plan, can, order }) {
       ${squares && html`<label class="check"><input type="checkbox" checked=${grid} onChange=${(e) => setGrid(e.target.checked)} /><span>Квадраты</span></label>`}
       ${points && html`<${LayerMenu} points=${points} layers=${layers} setLayers=${setLayers} />`}
       ${isMap && !own && points === null && html`<label class="check"><input type="checkbox" checked=${icons} onChange=${(e) => setIcons(e.target.checked)} /><span>Монументы</span></label>`}
-      <button type="button" class="btn" onClick=${full}>На весь экран</button></div>
+      <button type="button" class="btn" onClick=${full}>${wide ? 'Свернуть' : html`<span class="plan-long">На весь экран</span><span class="plan-brief">Развернуть</span>`}</button></div>
     <div class="plan-body">
-      <div class=${`plan-stage tool-${can ? tool : 'hand'} ${isMap ? '' : 'plain'}`} ref=${stage} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${() => setOver('')} onAuxClick=${(e) => e.preventDefault()}>
+      <div class=${`plan-stage tool-${can ? tool : 'hand'} ${isMap ? '' : 'plain'} ${now.k === 1 && !wide ? 'whole' : ''}`} ref=${stage} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${() => setOver('')} onAuxClick=${(e) => e.preventDefault()}>
         <div class="plan-world" style=${{ left: `${now.left}px`, top: `${now.top}px`, width: `${now.w}px`, height: `${now.h}px` }}>
           ${file && !bad && html`<img key=${file} src=${file} alt=${`Карта: ${plan.title}`} draggable="false" class=${pic?.src === file ? 'on' : ''} style=${{ width: `${(1 + 2 * edge) * 100}%`, left: `${-edge * 100}%`, top: `${-edge * 100}%` }} onLoad=${(e) => setPic({ src: file, w: e.target.naturalWidth, h: e.target.naturalHeight })} onError=${() => { if (points && !own) setPoints(null); else if (sharp && !own) setIcons(true); else setBad(true); }} />`}
           <svg viewBox=${`0 0 1000 ${H}`} preserveAspectRatio="none">

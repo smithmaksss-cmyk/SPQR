@@ -176,7 +176,7 @@ export function Search({ value, onInput, label, autofocus }) {
     autocomplete="off" spellcheck="false" autofocus=${autofocus} onInput=${(e) => onInput(e.target.value)} />`;
 }
 
-export const hours = (n) => (n == null ? '' : `${fmt(n)} ч`);
+export const hours = (n) => (n == null ? '' : `${fmt(n)}\u00a0ч`);
 export const copy = (text, ok = 'SteamID скопирован') => navigator.clipboard.writeText(text)
   .then(() => toast(ok), () => toast('Браузер не дал скопировать', { error: true }));
 

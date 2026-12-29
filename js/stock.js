@@ -91,7 +91,7 @@ function Plan({ p, stock, can, dep }) {
   if (!p.plan.length) return html`<aside class="panel depot-goal"><h2>План рейда</h2><p class="muted">Выбери стены и двери во вкладке <a href="#/raid">«Взрывчатка»</a>. Они сами появятся здесь, и сайт скажет, хватит ли склада.</p></aside>`;
   return html`<aside class="panel depot-goal"><header><h2>План рейда</h2><a href="#/raid">Добавить цели</a></header>
     <ul class="plan-list plan-short">${p.plan.map(([id, k]) => html`<li key=${id}><${Pic} src=${targetOf(id).img} name=${targetOf(id).name} /><span>${targetOf(id).name}</span><${Step} value=${k} label=${targetOf(id).name} onChange=${(v) => p.put(id, v)} /></li>`)}</ul>
-    ${r === undefined ? html`<p class="muted">Считаю…</p>` : !r ? html`<p class="notice">Отметь слева хотя бы одну взрывчатку, которую умеете крафтить.</p>` : html`
+    ${r === undefined ? html`<p class="muted">Считаю…</p>` : !r ? html`<p class="notice">Отметь хотя бы одну взрывчатку, которую умеете крафтить.</p>` : html`
       <p class=${`depot-verdict ${r.ok ? 'enough' : 'lack'}`}>${r.ok ? 'Склада хватает' : 'Склада не хватает'}</p>
       ${any(r.take) && html`<h3>Возьми готовое</h3><${Kit} set=${r.take} />`}
       ${any(r.craft) && html`<h3>${r.ok ? 'Скрафти' : 'Осталось скрафтить'}</h3><${Kit} set=${r.craft} />

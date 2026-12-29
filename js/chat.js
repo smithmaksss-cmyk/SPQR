@@ -58,21 +58,23 @@ function Files({ list, voice }) {
   return list.map((f) => {
     if (f.kind === 'video') { const s = fit(f); return html`<video key=${f.id} class="dc-video" controls preload="metadata" playsinline src=${f.url} style=${{ width: `${s.w}px`, aspectRatio: `${s.w} / ${s.h}` }}></video>`; }
     if (f.kind === 'audio') return html`<div key=${f.id} class="dc-file"><span>${voice ? 'Голосовое сообщение' : f.name}</span><audio controls preload="none" src=${f.url}></audio></div>`;
-    return html`<a key=${f.id} class="dc-file" href=${f.url} target="_blank" rel="noopener noreferrer"><${Ic} n="file" size=${28} /><span><strong>${f.name}</strong><small>${size(f.size)}</small></span></a>`;
+    return html`<a key=${f.id} class="dc-file" href=${web(f.url)} target="_blank" rel="noopener noreferrer"><${Ic} n="file" size=${28} /><span><strong>${f.name}</strong><small>${size(f.size)}</small></span></a>`;
   });
 }
+// Адреса приходят из чужих сообщений: открываем только обычные веб-ссылки
+const web = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
 const toFile = (m, name) => ({ url: m.url, proxy: m.proxy, w: m.w, h: m.h, name });
 function Embed({ e, ctx }) {
   // Голая картинка или гифка по ссылке
   if (e.type === 'image' && (e.thumb || e.image)) return html`<${Shots} files=${[toFile(e.thumb || e.image, '')]} />`;
   if (e.type === 'gifv' && e.video) { const s = fit(e.video, 400, 300); return html`<video class="dc-video" autoplay loop muted playsinline src=${e.video.proxy || e.video.url} style=${{ width: `${s.w}px`, aspectRatio: `${s.w} / ${s.h}` }}></video>`; }
-  const isVideo = e.type === 'video' && e.thumb && e.url;
+  const isVideo = e.type === 'video' && e.thumb && web(e.url);
   const small = !isVideo && e.thumb && !e.image && e.type !== 'article';
   const wide = e.image || (e.type === 'article' && e.thumb);
   return html`<div class="dc-embed" style=${e.color != null ? { borderColor: `#${e.color.toString(16).padStart(6, '0')}` } : null}>
     <div class="dc-embed-in">${e.provider && html`<p class="dc-embed-from">${e.provider}</p>`}
-      ${e.author && html`<p class="dc-embed-by">${e.author.icon && html`<img src=${e.author.icon} alt="" width="22" height="22" />`}${e.author.url ? html`<a href=${e.author.url} target="_blank" rel="noopener noreferrer">${e.author.name}</a>` : e.author.name}</p>`}
-      ${e.title && html`<p class="dc-embed-title">${e.url ? html`<a href=${e.url} target="_blank" rel="noopener noreferrer">${flat(e.title, ctx)}</a>` : html`<${Rich} text=${e.title} ctx=${ctx} />`}</p>`}
+      ${e.author && html`<p class="dc-embed-by">${e.author.icon && html`<img src=${e.author.icon} alt="" width="22" height="22" />`}${web(e.author.url) ? html`<a href=${e.author.url} target="_blank" rel="noopener noreferrer">${e.author.name}</a>` : e.author.name}</p>`}
+      ${e.title && html`<p class="dc-embed-title">${web(e.url) ? html`<a href=${e.url} target="_blank" rel="noopener noreferrer">${flat(e.title, ctx)}</a>` : html`<${Rich} text=${e.title} ctx=${ctx} />`}</p>`}
       ${e.text && !isVideo && html`<${Rich} text=${e.text} ctx=${ctx} />`}
       ${e.fields.length > 0 && html`<dl class="dc-fields">${e.fields.map((f, i) => html`<div key=${i} class=${f.inline ? '' : 'full'}><dt>${flat(f.name, ctx)}</dt><dd><${Rich} text=${f.value} ctx=${ctx} /></dd></div>`)}</dl>`}
       ${isVideo && html`<a class="dc-play" href=${e.url} target="_blank" rel="noopener noreferrer" aria-label=${`Смотреть: ${e.title || 'видео'}`}><img src=${thumb(e.thumb, 420)} alt="" loading="lazy" /><i></i></a>`}

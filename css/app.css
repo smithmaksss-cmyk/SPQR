@@ -99,7 +99,7 @@ button { cursor: pointer; }
 .band h1 { text-transform: uppercase; }
 .band-title { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 26px; }
 .band-title .segments a { gap: 8px; }
-.band-lead { color: var(--dim); margin-top: 8px; max-width: 64ch; }
+.band-lead { color: var(--dim); margin-top: 8px; max-width: 64ch; text-wrap: balance; }
 .head-count { color: var(--gold); }
 .head-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 18px; }
@@ -198,14 +198,17 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .enemy-reason { flex: 1.5; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .enemy-links { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 15px; }
 .enemies .enemy-links { width: 106px; }
-.enemy-date { width: 134px; text-align: right; font-size: 14px; }
+.enemy-date { width: 134px; text-align: right; font-size: 14px; text-wrap: balance; }
+.enemies .who-sub { white-space: normal; }
+.enemy-add { justify-self: start; }
+@media (min-width: 1181px) { .enemy-add { display: none; } }
 .enemy-form { display: grid; gap: 18px; justify-items: start; }
 .enemy-form .field, .enemy-form .actions { width: 100%; }
 .enemy-new .actions { justify-content: flex-start; }
 .enemy-new .actions .btn-main { flex: 1 1 100%; }
-.account { border: 0; margin: 0; padding: 0; width: 100%; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; justify-items: start; }
-.enemy-new .account { grid-template-columns: 1fr; }
-.account legend { padding: 0; margin-bottom: 8px; color: var(--dim); }
+.enemy-account { border: 0; margin: 0; padding: 0; width: 100%; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; justify-items: start; }
+.enemy-new .enemy-account { grid-template-columns: 1fr; }
+.enemy-account legend { padding: 0; margin-bottom: 8px; color: var(--dim); }
 .alts { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 18px; }
 .alts li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 4px 0; }
 .alts li > span:first-child { color: var(--dim); }
@@ -1159,7 +1162,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .roster-head > :last-child, .roster .steamid { display: none; }
   .split, .with-side { grid-template-columns: minmax(0, 1fr); }
   .with-side > .side-main, .with-side > .enemy-new { grid-area: auto; }
-  .enemy-new .account { grid-template-columns: 1fr 1fr; }
+  .enemy-new .enemy-account { grid-template-columns: 1fr 1fr; }
   .enemy-new .actions .btn-main { flex: none; }
   .dc-people { position: absolute; inset: 0 0 0 auto; width: 270px; z-index: 5; }
   .dc[data-pane=people] .dc-people { display: block; }
@@ -1264,7 +1267,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .filters-hint { margin: 0; }
   .segments { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .segments button { flex: 1 0 auto; padding: 0 13px; min-height: 40px; }
-  .account, .enemy-new .account, .answers > div { grid-template-columns: 1fr; gap: 12px; }
+  .enemy-account, .enemy-new .enemy-account, .answers > div { grid-template-columns: 1fr; gap: 12px; }
   .answers > div { gap: 2px; }
   .enemy-new .actions .btn-main { flex: 1 1 100%; }
 
@@ -1303,7 +1306,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .building-list { flex-direction: row; overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; }
   .building-list a { flex: none; max-width: 230px; background: var(--panel); }
   .building-list .btn { margin: 0; flex: none; white-space: nowrap; align-self: center; }
-  .building .head-actions { margin-left: -18px; }
+  .building .head-actions { margin-left: -16px; }
   .tax-number { font-size: 72px; }
   .seat { width: 42px; height: 42px; }
 
@@ -1728,3 +1731,178 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 /* У админа вкладок больше всего: на узком окне поджимаем их */
 @media (min-width: 761px) and (max-width: 1100px) { .tabs a, .tabs button { padding-inline: 4px; font-size: 14px; } }
 @media (min-width: 761px) and (max-width: 980px) { .tabs a, .tabs button { padding-inline: 2px; font-size: 13px; } }
+
+/* Телефон: разделы, которые появились позже */
+/* Карта целиком на экране: палец листает страницу, а не держит её */
+.plan-stage.whole.tool-hand { touch-action: pan-y; }
+.plan-brief { display: none; }
+.plan-wide { position: fixed; inset: 0; z-index: 30; border: 0; border-radius: 0; }
+.plan-wide .plan-stage, .plan-wide .plan-side { height: auto; max-height: none; min-height: 0; }
+.dock-more h2 { grid-column: 1 / -1; padding: 10px 6px 2px; color: var(--dim); font: 500 14px/1.3 Golos, sans-serif; }
+@media (max-width: 900px) {
+  .dock-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-height: calc(100dvh - 62px - env(safe-area-inset-bottom) - 40px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 10px; }
+  .dock-more > a, .dock-more > button { position: relative; flex-direction: column; justify-content: center; gap: 7px; min-height: 78px; padding: 8px 4px; font-size: 14px; line-height: 1.2; text-align: center; }
+  .dock-more .badge { position: absolute; top: 7px; left: calc(50% + 8px); margin: 0; }
+  .plan-wide .plan-side { display: none; }
+  .plan-wide .plan-side:has(form) { display: grid; max-height: 56dvh; }
+  .plan-wide .plan-body { grid-template-rows: minmax(0, 1fr) auto; }
+}
+@media (max-width: 760px) {
+  .band-title { gap: 14px; }
+  .band-title .segments { width: 100%; }
+  .segments a { flex: 1 1 auto; justify-content: center; min-height: 40px; }
+  .band-title .segments a { gap: 6px; padding: 0 6px; font-size: 15px; }
+  .demo-bar { font-size: 13px; padding-block: 7px; }
+
+  /* Летопись на главной */
+  .saga-top.panel:not(.list-panel) { padding: 0; }
+  .saga-text { padding: 20px 18px 22px; }
+  .saga-text h3 { font-size: 30px; }
+
+  /* Сборы */
+  .meet { gap: 18px; }
+  .meet-date { display: flex; align-items: baseline; gap: 10px; height: auto; padding: 10px 14px; border-top: 0; border-left: 4px solid var(--red); }
+  .meet-date b { font-size: 44px; }
+  .meet-date span { margin: 0; }
+  .meet-main header { display: grid; gap: 12px; }
+  .meet-main header > .btn { width: 100%; }
+  .meet-tools { gap: 4px; }
+  .meet-tools .btn { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
+  .meet-answers { display: grid; grid-template-columns: 1fr 1.35fr 1.1fr; gap: 8px; }
+  .meet-say { justify-content: center; gap: 7px; min-height: 50px; padding: 0 4px; font-size: 15px; white-space: nowrap; }
+  .meet-say b { font-size: 22px; }
+  .came-table th, .came-table td { padding: 9px 8px; }
+  .came-table th { line-height: 1.25; }
+  .came-table td { white-space: nowrap; }
+  .came-table th:first-child, .came-table td:first-child { padding-left: 14px; }
+  .recap-totals { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+  .recap-totals div { padding-left: 12px; }
+  .recap-totals dd { font-size: 36px; }
+
+  /* Кому отправить */
+  .to .segments { flex-wrap: nowrap; width: 100%; }
+  .to .segments button { padding: 0 5px; font-size: 14px; }
+  .to .filters .search { flex-basis: 100%; max-width: none; }
+  .to-list table { table-layout: fixed; }
+  .to-list th, .to-list td { padding-inline: 12px; }
+  .to-list thead label { flex-direction: column; gap: 5px; padding: 9px 0; }
+  .to-room { flex: 1 1 44%; }
+
+  /* Telegram */
+  .tg-people { grid-template-columns: minmax(0, 1fr); }
+  .tg-chats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tg-card.panel:not(.list-panel) { padding: 12px 14px; }
+  .tg-hint { flex-direction: column; align-items: stretch; gap: 14px; }
+  .tg-list table, .tg-list tbody { display: block; }
+  .tg-list thead tr { display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .tg-list thead { display: block; }
+  .tg-list thead th { padding: 12px 0; border: 0; width: auto !important; }
+  .tg-list thead th:nth-child(n + 3) { display: none; }
+  .tg-list tbody tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; padding: 14px; border-bottom: 1px solid var(--line); }
+  .tg-list tbody tr:last-child { border-bottom: 0; }
+  .tg-list tbody tr.on { background: var(--raised); }
+  .tg-list tbody td, .tg-list td:first-child { width: auto; padding: 0; border: 0; }
+  .tg-list td:nth-child(5) { grid-area: 1 / 3; }
+  .tg-list td:nth-child(3) { grid-area: 2 / 2 / 3 / 4; font-size: 14px; }
+  .tg-list td:nth-child(4) { grid-area: 3 / 2 / 4 / 4; }
+  .tg-list .btn { padding-inline: 14px; }
+  .tg-find { flex-direction: column; align-items: stretch; }
+  .tg-bar { bottom: calc(72px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .tg-bar span { flex-basis: 100%; }
+  .tg-bar .btn { flex: 1; }
+  .tg-log li { gap: 14px; }
+
+  /* Штаб */
+  .hq-link .field, .hq-link .btn { flex: 1 1 100%; }
+  .plan-tabs > .segments { width: 100%; }
+  .plan-bar { gap: 8px; padding: 8px 10px; }
+  .plan-tools { width: 100%; }
+  .plan-tools button { flex: 1; min-width: 0; min-height: 44px; place-content: center; }
+  .plan-tools button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .plan-inks { flex: 1 1 200px; }
+  .plan-inks button { flex: 1; min-height: 44px; display: grid; place-items: center; padding: 0; }
+  .plan-gap { display: none; }
+  .plan-bar .btn { padding-inline: 9px; font-size: 14px; }
+  .plan-long { display: none; }
+  .plan-brief { display: inline; }
+  .plan-bar > .check, .plan-layers { flex: 1; font-size: 15px; }
+  .plan-bar > .check { gap: 8px; }
+  .plan-layers > .btn { width: 100%; }
+  .plan-menu { position: fixed; inset: auto 12px calc(74px + env(safe-area-inset-bottom)); z-index: 40; width: auto; box-shadow: 0 10px 40px rgb(0 0 0 / .6); }
+  .plan-menu .check { min-height: 34px; }
+  .plan-stage { height: calc(100vw - 34px); min-height: 0; }
+  .plan-pin:not(.on) span { display: none; }
+  .plan-side { padding: 18px 14px; }
+  .plan-go { align-items: center; min-height: 36px; }
+  .plan-do { gap: 0 18px; }
+  .plan-do .link { min-height: 40px; }
+
+  /* Рейд, склад, переработчик, селекционер, камеры */
+  .depot-items, .genes-out { min-width: 0; }
+  .depot-items { grid-template-columns: minmax(0, 1fr); }
+  .depot-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .depot-tile label { padding: 12px 6px 8px; font-size: 13px; }
+  .depot-tile input { font-size: 21px; }
+  .depot-lists { grid-template-columns: minmax(0, 1fr); }
+  .depot-tip { flex-direction: column; align-items: flex-start; }
+  .depot-log li { gap: 2px 12px; }
+  .genes-out { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .goal-row { display: grid; justify-items: start; gap: 16px; }
+  .goal-row .segments { width: 100%; }
+  .goal-own { flex-wrap: wrap; gap: 10px 14px; }
+  .goal-own .stepper button { width: 32px; height: 38px; }
+  .wide-segments { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .wide-segments button { padding: 0 4px; font-size: 15px; }
+  .recycle-table, .recycle-table tbody { display: block; }
+  .recycle-table thead { display: none; }
+  .recycle-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 6px 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .recycle-table tr:last-child { border-bottom: 0; }
+  .recycle-table td { padding: 0; border: 0; }
+  .recycle-table input { width: 100%; }
+  .recycle-gives { grid-column: 1 / -1; font-size: 14px; }
+  .cams header .link { flex: none; white-space: nowrap; }
+
+  /* Остальное */
+  .dialog-body .actions .btn { flex: 1 1 auto; }
+  .tickets-bar select, .filters:has(> .segments + select) select { flex-basis: 100%; }
+  .stats .who, .home-tube { position: relative; }
+  .stats .who::after { content: ''; position: absolute; inset: -9px -4px; }
+  .home-tube { min-height: 44px; display: inline-flex; align-items: center; }
+  .chip-x { position: relative; }
+  .chip-x::after { content: ''; position: absolute; inset: -9px; }
+  .stats th:last-child, .stats td:last-child { padding-right: 14px; }
+}
+/* Самые узкие телефоны */
+@media (max-width: 370px) {
+  .hq-pair .hq-codes li { grid-template-columns: minmax(0, 1fr) 96px auto; gap: 8px; font-size: 15px; }
+  .hq-codes li .btn { padding-inline: 8px; }
+  .hq-order, .hq-pair, .hq-form { grid-template-columns: minmax(0, 1fr); }
+  .hq-pass li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .meet-main { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .meet-tools { flex-wrap: wrap; }
+  .meet-tools .btn { flex: 1 1 30%; font-size: 14px; }
+  .meet-answers { gap: 6px; }
+  .meet-say { gap: 5px; font-size: 13px; }
+  .meet-say b { font-size: 19px; }
+  .depot-goal, .depot-side { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .depot-bill { font-size: 14px; }
+  .depot-bill { font-size: 13px; }
+  .depot-bill thead th { font-size: 12px; }
+  .depot-bill th, .depot-bill td { padding-left: 4px; }
+  .depot-bill tbody th { overflow-wrap: anywhere; hyphens: auto; }
+  .depot-bill .ico { display: none; }
+  .genes-in { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .keys { flex-wrap: wrap; }
+  .band-title .segments a { font-size: 14px; }
+  .segments button { padding: 0 9px; }
+}
+/* Планшет: видео и карточки профиля в две колонки, одна была слишком крупной */
+@media (min-width: 600px) and (max-width: 900px) {
+  .tube ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tube-shorts ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .me-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.my-tg > .btn-quiet { justify-self: start; margin-left: -18px; }
+@media (max-width: 760px) { .enemy-add { justify-self: stretch; } }
+.tg-people .who-sub { display: block; text-overflow: ellipsis; }
+@media (max-width: 760px) { .enemy-reason { -webkit-line-clamp: 5; } }

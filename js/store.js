@@ -509,7 +509,10 @@ export class LiveStore extends Base {
   /* Доска планирования */
   async loadPlans() { const n = (this.plansAt = (this.plansAt || 0) + 1), plans = await this.run(this.db.rpc('plans_board')); if (n === this.plansAt) this.merge({ plans }); }
   async planDo(fn, args) { try { return await this.run(this.db.rpc(fn, args)); } finally { await this.loadPlans().catch(() => {}); } }
-  async readMap(plan) { const { data, error } = await this.db.functions.invoke('monuments', { body: { plan } }); if (error) throw new AppError('Монументы прочитать не вышло'); return data.points; }
+  async readMap(plan) { const { data, error } = await this.db.functions.invoke('monuments', { body: { plan } }); if (error) throw new AppError('Монументы прочитать не вышло');
+    // Эту карту прямо сейчас читает кто-то ещё: ждём готовое
+    if (data.wait) { for (let i = 0; i < 6; i++) { await new Promise((ok) => setTimeout(ok, 2500)); const p = await this.run(this.db.rpc('plan_points', { p_plan: plan })); if (p) return p; } throw new AppError('Монументы прочитать не вышло'); }
+    return data.points; }
   // Монументы: готовые из базы, а в первый раз функция читает файл карты
   planPoints(plan) {
     this.points ||= new Map();
@@ -594,6 +597,8 @@ export class LiveStore extends Base {
     await Promise.all(['discord_members', 'players'].map((t) => this.load(t)));
   }
   async syncBm(ids) {
+    // Ключа BattleMetrics нет: повторно не спрашиваем
+    if (!ids && this.state.bmToken === false) return;
     if (!this.state.players.some((p) => p.bm_id && (!ids || ids.includes(p.id)))) return;
     const { data, error } = await this.db.functions.invoke('battlemetrics', { body: { ids } });
     if (error) {
@@ -617,6 +622,8 @@ export class LiveStore extends Base {
   // Обновление по расписанию молчит об ошибках, запуск вручную сообщает
   async syncSteam(ids) {
     try {
+      // Сначала дешёвый вопрос базе: функцию запускаем, только когда данные правда устарели
+      if (!ids) { const { data: due, error } = await this.db.rpc('steam_due'); if (!error && due === false) return undefined; }
       const data = await this.steam({ action: 'sync', ids });
       if (ids || data.changed) await this.load('players');
       return data;

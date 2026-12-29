@@ -22,13 +22,15 @@ function unlz4(src: Uint8Array, size: number): Uint8Array {
   if (o !== size) throw new Error("lz4 size");
   return out;
 }
+// Больше этого файл карты не бывает: чужой сервер мог бы подсунуть бесконечный
+const MAX_FILE = 300e6;
 class Raw {
-  buf = new Uint8Array(0); at = 0;
+  buf = new Uint8Array(0); at = 0; got = 0;
   constructor(private src: ReadableStreamDefaultReader<Uint8Array>) {}
   async need(n: number) {
     if (this.buf.length - this.at >= n) return true;
     const parts = [this.buf.subarray(this.at)]; let have = parts[0].length;
-    while (have < n) { const { done, value } = await this.src.read(); if (done) break; parts.push(value); have += value.length; }
+    while (have < n) { const { done, value } = await this.src.read(); if (done) break; parts.push(value); have += value.length; this.got += value.length; if (this.got > MAX_FILE) { await this.src.cancel().catch(() => {}); throw new Error("file too big"); } }
     const b = new Uint8Array(have); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; }
     this.buf = b; this.at = 0;
     return have >= n;
@@ -175,6 +177,9 @@ Deno.serve(async (req) => {
   // Адрес файла берём только из сохранённой карты, а не из запроса
   const { data: world } = await db.rpc("plan_world", { p_plan: body.plan });
   if (!world) return reply({ points: null });
+  // Файл весит десятки мегабайт: одну карту разом читает только один запуск, остальные ждут готовое
+  const { data: free, error: noSlot } = await db.rpc("slot_take", { p_key: `map:${body.plan}`, p_seconds: 60 });
+  if (!noSlot && free === false) return reply({ wait: true });
   try {
     const res = await fetch(world, { signal: AbortSignal.timeout(90_000), headers: { Accept: "application/octet-stream" } });
     if (!res.ok || !res.body) throw new Error(`file ${res.status}`);
