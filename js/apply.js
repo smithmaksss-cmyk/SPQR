@@ -96,7 +96,7 @@ export function ApplyPage({ st }) {
   else if (!inside) body = html`<h1>Заявка на вступление</h1>
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}
     ${newLogin(st) ? html`<p>Сначала войдите, потом привяжите Discord, Steam и Telegram. Ответ пришлём в Discord, и он всегда будет виден на этой странице.</p>
-      <p class="muted">Яндекс передаст сайту логин и номер аккаунта, Google ещё имя и почту. Пароль вводится на их странице.</p>`
+      <p class="muted">Google передаст сайту имя, аватар, почту и номер аккаунта. Пароль вводится на странице Google.</p>`
     : html`<p>Сначала войдите через Discord. По нему мы пришлём вам ответ, а вы всегда сможете посмотреть решение на этой странице.</p>
     <p class="muted">При входе Discord передаст сайту имя, аватар и ID. Пароль вводится на странице Discord.</p>`}
     <${SignInButton} back="#/apply" big />`;

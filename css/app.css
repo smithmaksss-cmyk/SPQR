@@ -1907,12 +1907,8 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 @media (max-width: 760px) { .enemy-reason { -webkit-line-clamp: 5; } }
 
 /* Вход и привязки */
-.where { display: grid; gap: 8px; width: 100%; }
-.where p { font-weight: 600; }
-.where .segments { width: 100%; }
-.where .segments button { flex: 1; }
-.login-ways { display: grid; gap: 10px; width: 100%; }
 .old-way { font-size: 14px; }
+.old-way .link { font-size: inherit; }
 .links { display: grid; gap: 14px; margin-bottom: 20px; }
 .links > p { max-width: 72ch; }
 .links .notice { margin: 0; }

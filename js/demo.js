@@ -78,11 +78,11 @@ export class DemoStore extends Base {
     this.loadTickets();
     this.loadMeets();
     this.loadHq();
-    this.set({ logins: { on: true, ok: true, waits: false, yandex: true, google: false, discord: true, steam: true, telegram: true } });
+    this.set({ logins: { on: true, ok: true, waits: false, google: true, discord: true, steam: true, telegram: true } });
     // Только что вошёл и ещё не всё привязал
     if (this.access === 'new') {
       this.set({ phase: 'pending', tier: null, guild: null, myChats: [], me: { ...me, display_name: 'novichok', access: 'pending', manual: false, steam_id: null, discord_id: null }, mine: {}, settings: null,
-        logins: { on: true, ok: false, waits: false, yandex: true, google: false, discord: false, steam: false, telegram: false },
+        logins: { on: true, ok: false, waits: false, google: true, discord: false, steam: false, telegram: false },
         links: { tg_clan: null, tg_reserve: null, tg_senate: null }, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', 'chronicle', 'chronicle_comments'].map((k) => [k, []])) });
     }
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
@@ -123,9 +123,9 @@ export class DemoStore extends Base {
   async signIn() { location.href = './'; }
   async enter() {}
   async loadProviders() {}
-  async linkLogin(p) { this.set({ logins: { ...this.state.logins, [{ 'custom:yandex': 'yandex' }[p] || p]: true } }); }
+  async linkLogin(p) { this.set({ logins: { ...this.state.logins, [p]: true } }); }
   async setNewLogin(on) { this.set({ logins: { ...this.state.logins, on } }); }
-  async linksBoard() { return { u3: ['login', 'telegram'], u4: ['login', 'steam', 'telegram'] }; }
+  async linksBoard() { return { u3: ['google', 'telegram'], u4: ['google', 'steam', 'telegram'] }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {
     const now = new Date().toISOString();

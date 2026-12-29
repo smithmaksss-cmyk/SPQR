@@ -29,7 +29,7 @@ function explain(error) {
   return new AppError(`Не получилось: ${msg || 'неизвестная ошибка'}`);
 }
 
-// С чем человек вернулся со страницы Яндекса, Google или Discord. Текст там английский, поэтому объясняем сами
+// С чем человек вернулся со страницы Google или Discord. Текст там английский, поэтому объясняем сами
 function loginError(q) {
   const code = q.get('error_code') || q.get('error');
   if (!code) return null;
