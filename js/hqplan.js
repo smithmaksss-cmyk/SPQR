@@ -277,10 +277,11 @@ function Board({ plan, can, order }) {
     // Крупно подписан каждый квадрат, на общем виде только буквы и числа по краям
     if (cell > 56) for (let i = X[0]; i < X[1]; i++) for (let j = Y[0]; j < Y[1]; j++) tag(`${i}_${j}`, now.left + i * cell, now.top + j * cell, letter(i) + j);
     else {
-      // На маленьком экране подписи слипаются: ставим через одну
-      const gap = Math.max(1, Math.ceil(15 / cell));
-      for (let i = X[0]; i < X[1]; i++) if (i % gap === 0) tag(`x${i}`, now.left + (i + 0.5) * cell, Math.max(0, now.top), letter(i), 'edge-x');
-      for (let j = Y[0]; j < Y[1]; j++) if (j % gap === 0) tag(`y${j}`, Math.max(0, now.left), now.top + (j + 0.5) * cell, j, 'edge-y');
+      // На маленьком экране подписи слипаются: ставим через одну, двухбуквенным столбцам нужно больше места.
+      // Подписи, которые легли бы на угол или на край, пропускаем
+      const gap = Math.max(1, Math.ceil(15 / cell)), wide = Math.max(gap, Math.ceil(21 / cell));
+      for (let i = X[0]; i < X[1]; i++) if (i % (i > 25 ? wide : gap) === 0 && now.left + (i + 0.5) * cell > 16 && now.left + (i + 0.5) * cell < rw - (i > 25 ? 10 : 5)) tag(`x${i}`, now.left + (i + 0.5) * cell, Math.max(0, now.top), letter(i), 'edge-x');
+      for (let j = Y[0]; j < Y[1]; j++) if (j % gap === 0 && now.top + (j + 0.5) * cell > 20) tag(`y${j}`, Math.max(0, now.left), now.top + (j + 0.5) * cell, j, 'edge-y');
     }
   }
   const spot = (p) => ({ left: `${now.left + p[0] * now.w}px`, top: `${now.top + p[1] * now.h}px` });
