@@ -1,3 +1,4 @@
+import { TOPIC, BATCH, event } from './events.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const TABLES = {
@@ -73,7 +74,7 @@ export class Base {
     this.set({ seen });
   }
   set(patch) { this.state = { ...this.state, ...patch }; this.listeners.forEach((f) => f()); }
-  count() {}
+  emit() {}
 }
 
 export class LiveStore extends Base {
@@ -81,34 +82,41 @@ export class LiveStore extends Base {
     super();
     this.db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
     this.timers = {};
-    this.clicks = {};
+    this.outbox = [];
     for (const [name, mark] of Object.entries(ACTS)) {
       const run = this[name];
-      this[name] = async (...args) => { const r = await run.apply(this, args), k = typeof mark === 'string' ? mark : mark(...args); if (k) this.count(`act/${k}`); return r; };
+      this[name] = async (...args) => { const r = await run.apply(this, args), k = typeof mark === 'string' ? mark : mark(...args); if (k) this.emit('action', k); return r; };
     }
-    addEventListener('visibilitychange', () => { if (document.hidden) this.pushClicks(); });
+    addEventListener('visibilitychange', () => { if (document.hidden) this.pushEvents(); });
   }
 
-  // Статистика: клики копим на странице и отправляем пачкой раз в минуту или при уходе со страницы
-  count(part) {
-    // Владельца и админов не считаем, база их клики тоже не примет
-    if (!part || !this.uid || ['admin', 'owner'].includes(this.state.me?.access)) return;
+  // Статистика: события копим на странице и отправляем пачкой раз в минуту или при уходе. Формат в docs/events.md
+  emit(type, name) {
+    // Владельца и админов не записываем, база их события тоже не примет
+    if (!name || !this.uid || ['admin', 'owner'].includes(this.state.me?.access)) return;
     // Устройство отмечаем раз в день: по этой отметке считаем, сколько людей заходило
     const day = new Date().toDateString();
-    if (this.seated !== day) { this.seated = day; this.count(matchMedia('(max-width: 760px)').matches ? 'dev/phone' : 'dev/desk'); }
-    this.clicks[part] = (this.clicks[part] || 0) + 1;
-    this.timers.clicks ||= setTimeout(() => this.pushClicks(), 60_000);
+    if (this.seated !== day) { this.seated = day; this.emit('visit', matchMedia('(max-width: 760px)').matches ? 'phone' : 'desk'); }
+    this.outbox.push(event(type, name));
+    if (this.outbox.length >= BATCH) this.pushEvents(); else this.timers.events ||= setTimeout(() => this.pushEvents(), 60_000);
   }
-  pushClicks() {
-    clearTimeout(this.timers.clicks);
-    this.timers.clicks = null;
-    const p = this.clicks;
-    this.clicks = {};
-    if (!this.token || !Object.keys(p).length) return;
-    // keepalive: запрос дойдёт, даже если вкладку закрыли
-    fetch(`${SUPABASE_URL}/rest/v1/rpc/usage_push`, { method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p }) }).catch(() => {});
+  async pushEvents() {
+    clearTimeout(this.timers.events);
+    this.timers.events = null;
+    const p_records = this.outbox.splice(0, BATCH);
+    if (!this.token || !p_records.length) return;
+    try {
+      // keepalive: запрос дойдёт, даже если вкладку закрыли
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/events_push`, { method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_topic: TOPIC, p_records }) });
+      if (r.status >= 500) throw new Error('busy');
+    } catch {
+      // Не дошло: вернём в очередь. Повторы база отбросит по номеру события
+      this.outbox = [...p_records, ...this.outbox].slice(0, BATCH * 3);
+      this.timers.events ||= setTimeout(() => this.pushEvents(), 60_000);
+    }
   }
-  usageBoard() { this.pushClicks(); return this.run(this.db.rpc('usage_board')); }
+  usageBoard() { return this.run(this.db.rpc('usage_board')); }
+  usagePeople(p_days) { return this.run(this.db.rpc('usage_people', { p_days })); }
 
   async loadPublic() {
     try {

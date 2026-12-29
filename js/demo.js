@@ -136,6 +136,13 @@ export class DemoStore extends Base {
     }
     return { today: day(0), since: day(39), rows };
   }
+  async usagePeople(days) {
+    const make = (id, name, k, last, parts) => ({ id, name, avatar: null, last: new Date(Date.now() - last * 36e5).toISOString(), parts: Object.fromEntries(Object.entries(parts).map(([p, n]) => [p, Math.max(1, Math.round(n * k * Math.min(days, 40) / 7))])),
+      days: Object.fromEntries(Array.from({ length: Math.min(days, 40) }, (_, n) => [new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), 9]).filter((_, n) => n % (id === 'u5' ? 3 : 1) === 0)) });
+    return [make('u3', 'Флавия', 1, 0.3, { 'hq/main': 9, 'hq/plan': 14, 'discord/main': 12, 'wipe/main': 6, 'raid/stock': 5, 'home/main': 7, 'act/message': 8, 'act/mark': 6, 'act/answer': 2, 'dev/desk': 5, 'dev/phone': 2 }),
+      make('u5', 'Тит', 0.8, 5, { 'hq/main': 7, 'discord/main': 10, 'players/main': 6, 'raid/main': 4, 'raid/stock': 6, 'chronicle/main': 3, 'act/message': 11, 'act/stock': 4, 'dev/phone': 6 }),
+      make('u6', 'Секст', 0.5, 27, { 'wipe/main': 9, 'wipe/cs': 5, 'youtube/main': 4, 'me/main': 3, 'act/answer': 3, 'dev/desk': 4 })];
+  }
   async linksBoard() { return { u3: ['google', 'telegram'], u4: ['google', 'steam', 'telegram'] }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {

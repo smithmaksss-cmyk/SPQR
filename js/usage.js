@@ -1,8 +1,8 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import { store } from './ui.js';
-import { fmt, fmtDay } from './logic.js';
+import { store, Avatar, Search } from './ui.js';
+import { fmt, fmtDay, ago } from './logic.js';
 
-/* Статистика сайта. Имён здесь нет ни у админов, ни в базе: только сколько раз и сколько людей */
+/* Статистика сайта: общие числа и кто какие разделы открывал. Видят владелец и админы, их самих здесь нет */
 
 // Адрес страницы превращаем в отметку «раздел/вкладка». Номера карт, чатов и записей не берём
 export function partOf(route) {
@@ -25,8 +25,8 @@ const TABS = {
   'auth/main': 'Постройки', 'auth/wipe': 'За вайп', 'settings/main': 'Доступ', 'settings/applications': 'Заявки', 'settings/chats': 'Чаты', 'settings/status': 'Статусы', 'settings/ranks': 'Ранги и Discord', 'settings/home': 'Главная страница', 'settings/upkeep': 'Надбавка', 'settings/usage': 'Статистика',
 };
 const ACTS = {
-  message: 'Написали в чат', meet: 'Создали или изменили сбор', answer: 'Ответили на сбор', notice: 'Отправили рассылку', order: 'Выпустили указ', mark: 'Отметили на плане', plan: 'Добавили карту', house: 'Выбрали место жительства',
-  stock: 'Изменили склад', entry: 'Написали в летопись', comment: 'Прокомментировали летопись', ticket: 'Создали тикет', reply: 'Ответили в тикете', status: 'Сменили статус игроку', enemy: 'Внесли врага народа', steam: 'Обновили данные Steam', apply: 'Подали заявку',
+  message: 'Сообщения в чат', meet: 'Создание и правка сборов', answer: 'Ответы на сборы', notice: 'Рассылки', order: 'Указы', mark: 'Отметки на плане', plan: 'Новые карты', house: 'Выбор места жительства',
+  stock: 'Изменения склада', entry: 'Записи в летопись', comment: 'Комментарии в летописи', ticket: 'Новые тикеты', reply: 'Ответы в тикетах', status: 'Смена статуса игроку', enemy: 'Враги народа', steam: 'Обновление данных Steam', apply: 'Заявки',
 };
 const SPANS = [[1, 'Сегодня'], [7, '7 дней'], [30, '30 дней'], [90, '90 дней']];
 const dayOf = (s) => new Date(`${s}T12:00:00`);
@@ -43,18 +43,57 @@ function Days({ days }) {
     <p class="use-ends"><span>${fmtDay(dayOf(days[0].day))}</span><span>${days.length > 1 ? 'Сегодня' : ''}</span></p></section>`;
 }
 
+const tabName = (part) => TABS[part] || (part.endsWith('/main') ? 'Главная вкладка' : part.split('/')[1]);
+const partName = (part) => (part.startsWith('act/') ? ACTS[part.slice(4)] : NAMES[part]);
+// Сколько раз человек открывал раздел целиком, вкладку или нажимал действие
+const times = (p, part) => (part.includes('/') ? p.parts[part] || 0 : Object.entries(p.parts).reduce((n, [k, c]) => n + (k.startsWith(`${part}/`) ? c : 0), 0));
+
+// Кто именно: имена под разделом или действием
+function Who({ people, part, onPick }) {
+  const list = people.map((p) => ({ p, n: times(p, part) })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  if (!list.length) return null;
+  return html`<p class="use-who">${list.map(({ p, n }) => html`<button type="button" class="chip-btn" key=${p.id} title="Открыть человека" onClick=${() => onPick(p.id)}>${p.name} <b>${fmt(n)}</b></button>`)}</p>`;
+}
+
 const Line = ({ name, r, top, sub }) => html`<span class=${sub ? 'use-name sub' : 'use-name'}>${name}</span><span class="use-line" aria-hidden="true"><i style=${{ width: `${(r.clicks / top) * 100}%` }}></i></span><span class="use-num">${fmt(r.clicks)}</span><span class="use-num">${avg(r.people)}</span>`;
 const Head = ({ what }) => html`<div class="use-row use-head"><span class="use-name">${what}</span><span class="use-line"></span><span class="use-num">Раз</span><span class="use-num">Людей в день</span></div>`;
 
+// Один человек: что открывал и что делал
+function Person({ p, from, today, open, onToggle }) {
+  const secs = Object.keys(NAMES).map((k) => ({ part: k, clicks: times(p, k) })).filter((r) => r.clicks).sort((a, b) => b.clicks - a.clicks);
+  const acts = Object.entries(p.parts).filter(([k]) => k.startsWith('act/') && ACTS[k.slice(4)]).map(([part, clicks]) => ({ part, clicks })).sort((a, b) => b.clicks - a.clicks);
+  const total = secs.reduce((n, r) => n + r.clicks, 0), top = Math.max(1, ...secs.map((r) => r.clicks)), actTop = Math.max(1, ...acts.map((r) => r.clicks)), visits = Object.keys(p.days).length;
+  const phone = p.parts['dev/phone'], desk = p.parts['dev/desk'];
+  const Row = ({ name, r, max, sub }) => html`<div class="use-row two"><span class=${sub ? 'use-name sub' : 'use-name'}>${name}</span><span class="use-line" aria-hidden="true"><i style=${{ width: `${(r.clicks / max) * 100}%` }}></i></span><span class="use-num">${fmt(r.clicks)}</span></div>`;
+  return html`<li class="panel use-person" id=${`use-${p.id}`}><button type="button" class="use-face" aria-expanded=${open} onClick=${onToggle}><${Avatar} src=${p.avatar} name=${p.name} key=${p.avatar} />
+      <span><strong>${p.name}</strong><small>Последний раз ${ago(p.last)}${phone && desk ? ', телефон и компьютер' : phone ? ', с телефона' : desk ? ', с компьютера' : ''}</small></span>
+      <span class="use-face-num"><b>${fmt(total)}</b><small>${many(total, 'открытие', 'открытия', 'открытий')}</small></span></button>
+    ${open && html`<div class="use-body">
+      <p class="muted">${from === today ? 'За сегодня.' : `Дней на сайте за период: ${visits}.`}${secs.length > 0 && ` Чаще всего: ${secs.slice(0, 3).map((r) => NAMES[r.part]).join(', ')}.`}</p>
+      ${secs.length > 0 && html`<h3>Разделы</h3>${secs.map((r) => {
+        const subs = Object.entries(p.parts).filter(([k]) => k.startsWith(`${r.part}/`)).map(([part, clicks]) => ({ part, clicks })).sort((a, b) => b.clicks - a.clicks);
+        return html`<${Row} key=${r.part} name=${NAMES[r.part]} r=${r} max=${top} />${(subs.length > 1 || (subs[0] && !subs[0].part.endsWith('/main'))) && subs.map((x) => html`<${Row} sub key=${x.part} name=${tabName(x.part)} r=${x} max=${top} />`)}`;
+      })}`}
+      ${acts.length > 0 && html`<h3>Действия</h3>${acts.map((r) => html`<${Row} key=${r.part} name=${partName(r.part)} r=${r} max=${actTop} />`)}`}</div>`}</li>`;
+}
+
 export function UsagePage() {
   const [d, setD] = useState(null);
+  const [folks, setFolks] = useState(null);
   const [span, setSpan] = useState(7);
+  const [view, setView] = useState('all');
+  const [who, setWho] = useState(null);
+  const [q, setQ] = useState('');
   useEffect(() => {
-    const load = () => store.usageBoard().then(setD, (e) => setD((x) => x || { error: e.message }));
+    let off = false;
+    const load = () => {
+      store.usageBoard().then((x) => { if (!off) setD(x); }, (e) => setD((x) => x || { error: e.message }));
+      store.usagePeople(span).then((x) => { if (!off) setFolks(x); }, () => setFolks((x) => x || []));
+    };
     load();
     const t = setInterval(() => { if (!document.hidden) load(); }, 60_000);
-    return () => clearInterval(t);
-  }, []);
+    return () => { off = true; clearInterval(t); };
+  }, [span]);
   const v = useMemo(() => {
     if (!d?.rows) return null;
     // Дни до начала сбора не считаем нулями: иначе среднее вышло бы заниженным
@@ -71,28 +110,34 @@ export function UsagePage() {
       if (part === 'dev') byDay.get(day).people = people;
     }
     const list = Object.values(sum).sort((a, b) => b.clicks - a.clicks);
-    return { days, sum, list, sections: list.filter((r) => NAMES[r.part]), acts: list.filter((r) => r.part.startsWith('act/') && ACTS[r.part.slice(4)]) };
+    return { from, days, sum, list, sections: list.filter((r) => NAMES[r.part]), acts: list.filter((r) => r.part.startsWith('act/') && ACTS[r.part.slice(4)]) };
   }, [d, span]);
   if (d?.error) return html`<p class="notice">${d.error}</p>`;
-  if (!v) return html`<p class="muted">Загрузка…</p>`;
+  if (!v || !folks) return html`<p class="muted">Загрузка…</p>`;
   const total = v.days.reduce((n, x) => n + x.clicks, 0), folk = v.days.reduce((n, x) => n + x.people, 0) / v.days.length;
   const phone = v.sum['dev/phone']?.clicks || 0, desk = v.sum['dev/desk']?.clicks || 0;
   const top = Math.max(1, ...v.sections.map((r) => r.clicks)), actTop = Math.max(1, ...v.acts.map((r) => r.clicks));
   const idle = Object.keys(NAMES).filter((k) => !v.sum[k] && !['apply', 'chat', 'telegram', 'settings'].includes(k)).map((k) => NAMES[k]);
-  return html`<div class="block usage">
-    <div class="use-top"><div class="segments" role="group" aria-label="Период">${SPANS.map(([n, label]) => html`<button key=${n} aria-pressed=${span === n} onClick=${() => setSpan(n)}>${label}</button>`)}</div></div>
-    ${!total ? html`<div class="empty"><p>${d.since ? 'За этот период на сайт никто не заходил.' : 'Сбор только начался. Первые числа появятся через минуту после того, как кто-нибудь походит по разделам.'}</p></div>` : html`
+  const pick = (id) => { setView('people'); setQ(''); setWho(id); setTimeout(() => document.getElementById(`use-${id}`)?.scrollIntoView({ block: 'center' }), 60); };
+  const shown = [...folks].sort((a, b) => b.last.localeCompare(a.last)).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const all = html`
     <dl class="use-sum"><div><dt>Открытий разделов</dt><dd>${fmt(total)}</dd></div><div><dt>${span === 1 ? 'Людей сегодня' : 'Людей в день, в среднем'}</dt><dd>${avg(folk)}</dd></div>
       ${phone + desk > 0 && html`<div><dt>Заходов с телефона</dt><dd>${Math.round((phone / (phone + desk)) * 100)}%</dd></div>`}</dl>
     ${v.days.length > 1 && html`<${Days} key=${span} days=${v.days} />`}
-    <section class="panel use-list"><h2>Разделы</h2><${Head} what="Раздел" />
+    <section class="panel use-list"><h2>Разделы</h2><p class="muted">Нажми на раздел: откроются вкладки и кто заходил.</p><${Head} what="Раздел" />
       ${v.sections.map((r) => {
         const subs = v.list.filter((x) => x.part.startsWith(`${r.part}/`));
-        return subs.length > 1 ? html`<details key=${r.part}><summary class="use-row"><${Line} name=${NAMES[r.part]} r=${r} top=${top} /></summary>${subs.map((x) => html`<div class="use-row" key=${x.part}><${Line} sub name=${TABS[x.part] || (x.part.endsWith('/main') ? 'Главная вкладка' : x.part.split('/')[1])} r=${x} top=${top} /></div>`)}</details>`
-          : html`<div class="use-row" key=${r.part}><${Line} name=${NAMES[r.part]} r=${r} top=${top} /></div>`;
+        return html`<details key=${r.part}><summary class="use-row"><${Line} name=${NAMES[r.part]} r=${r} top=${top} /></summary>
+          ${subs.length > 1 ? subs.map((x) => html`<div key=${x.part}><div class="use-row"><${Line} sub name=${tabName(x.part)} r=${x} top=${top} /></div><${Who} people=${folks} part=${x.part} onPick=${pick} /></div>`) : html`<${Who} people=${folks} part=${r.part} onPick=${pick} />`}</details>`;
       })}
       ${idle.length > 0 && html`<p class="muted use-idle">Не открывали: ${idle.join(', ')}.</p>`}</section>
-    <section class="panel use-list"><h2>Действия</h2>${v.acts.length ? html`<${Head} what="Что сделали" />${v.acts.map((r) => html`<div class="use-row" key=${r.part}><${Line} name=${ACTS[r.part.slice(4)]} r=${r} top=${actTop} /></div>`)}` : html`<p class="muted">За этот период действий не было.</p>`}</section>`}
-    <p class="muted">Имён здесь нет: видно, сколько раз и сколько людей, но не кто именно. Клики админов и владельца не считаются. Клики за сегодня копятся в очереди, в 00:05 МСК итоги дня переезжают в базу, а очередь стирается.</p>
+    <section class="panel use-list"><h2>Действия</h2>${v.acts.length ? html`<${Head} what="Действие" />${v.acts.map((r) => html`<details key=${r.part}><summary class="use-row"><${Line} name=${partName(r.part)} r=${r} top=${actTop} /></summary><${Who} people=${folks} part=${r.part} onPick=${pick} /></details>`)}` : html`<p class="muted">За этот период действий не было.</p>`}</section>`;
+  const people = html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" /></div>
+    ${shown.length ? html`<ul class="use-people">${shown.map((p) => html`<${Person} key=${p.id} p=${p} from=${v.from} today=${d.today} open=${who === p.id} onToggle=${() => setWho(who === p.id ? null : p.id)} />`)}</ul>` : html`<p class="muted">Никого не нашлось. Измени поиск или период.</p>`}`;
+  return html`<div class="block usage">
+    <div class="use-top"><div class="segments" role="group" aria-label="Что показать">${[['all', 'Общее'], ['people', `Люди ${folks.length}`]].map(([k, label]) => html`<button key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${label}</button>`)}</div>
+      <div class="segments" role="group" aria-label="Период">${SPANS.map(([n, label]) => html`<button key=${n} aria-pressed=${span === n} onClick=${() => setSpan(n)}>${label}</button>`)}</div></div>
+    ${!total && !folks.length ? html`<div class="empty"><p>${d.since ? 'За этот период на сайт никто не заходил.' : 'Сбор только начался. Первые числа появятся через минуту после того, как кто-нибудь из участников походит по разделам.'}</p></div>` : view === 'all' ? all : people}
+    <p class="muted">Владельца и админов здесь нет. По именам данные хранятся 90 дней, общие числа дольше. События за сегодня копятся в журнале и видны сразу, в 00:05 МСК день переезжает в итоги.</p>
   </div>`;
 }

@@ -112,7 +112,7 @@ function App() {
     else if (!route[0]) location.hash = st.me?.steam_id ? '#/players' : '#/me';
   }, [st.phase]);
   const counted = ['ready', 'pending'].includes(st.phase) && st.me?.agreed_version === TERMS;
-  useEffect(() => { if (counted) store.count(partOf(route)); }, [route, counted]);
+  useEffect(() => { if (counted) store.emit('page_view', partOf(route)); }, [route, counted]);
   const [steamDone, setSteamDone] = useState(!steamBack);
   useEffect(() => {
     if (steamDone || !['ready', 'pending'].includes(st.phase) || (st.me && st.me.agreed_version !== TERMS)) return;
