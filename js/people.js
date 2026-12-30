@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import {
-  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId, ic,
+  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId, WriteTo, ic,
 } from './ui.js';
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, otherNames, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
@@ -165,8 +165,6 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
       </dl>
     </div>
     ${group.length > 1 && html`<${Accounts} group=${group} p=${p} open=${openPlayer} />`}
-    ${isAdmin && !p.main_id && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
-      onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
     ${p.discord_id && html`<${WriteTo} id=${p.discord_id} isAdmin=${isAdmin} />`}
     <p class="card-links">
       <a class="act" href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">${ic('ext')}Steam</a>
@@ -191,6 +189,8 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
     <div class="actions">
       <div class="actions-left">${isOwner && html`<${Confirm} ask="Удалить из базы" sure="Удалить вместе со статистикой" onYes=${() => attempt(() => store.removePlayer(p.id), 'Удалён из базы, Steam отвязан. Вернуться можно, привязав Steam заново')} />`}</div>
       <${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div>`}
+    ${isAdmin && !p.main_id && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
+      onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
   </${Dialog}>`;
 }
 

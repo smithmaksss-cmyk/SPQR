@@ -92,7 +92,6 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
   const mine = roles.filter((r) => m.roles.includes(r.id));
   const free = roles.filter((r) => !m.roles.includes(r.id) && can(r));
   const steam = st.players.filter((p) => p.discord_id === m.id).sort((a, b) => !!a.main_id - !!b.main_id);
-  const profile = st.profiles.find((p) => p.discord_id === m.id);
   const setRole = (r, on) => attempt(() => store.setRole(m.id, r.id, on), on ? `Роль «${r.name}» выдана` : `Роль «${r.name}» снята`);
   const parsed = parseSteam(q);
   const direct = q.trim() && (parsed?.id || parsed?.name);
@@ -116,12 +115,10 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
         <div><dt>Имя в Discord</dt><dd>${m.username}</dd></div>
         ${st.tgNames?.[m.id] && html`<div><dt>Telegram</dt><dd>${otherNames({ tg: st.tgNames[m.id] }).replace('Telegram: ', '')}</dd></div>`}
         ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}
-        ${isAdmin && html`<div><dt>Доступ к сайту</dt><dd>${!profile ? 'Ещё не входил' : { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: { Рекрут: 'Чат рекрутов', Резерв: 'Чат резерва и летопись' }[!profile.manual && clanStatus(st, m)] || 'Закрыт' }[profile.access]}</dd></div>`}
+        ${isAdmin && html`<div><dt>Статус в клане</dt><dd>${clanStatus(st, m)}</dd></div>`}
         <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="name" onClick=${() => open(p.id)}>${steamName(p)}</button>
           ${isAdmin && !p.main_id && html`<${Busy} class="act act-dim" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>${ic('x')}Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>
-    ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
-      onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: m.nick, avatar: m.avatar_url })} />`}
     <${WriteTo} id=${m.id} isAdmin=${isAdmin} />
     <section class="roles"><h3>Роли</h3>
       <div class="chips">${mine.length ? mine.map((r) => html`<${Chip} key=${r.id} role=${r} onRemove=${can(r) && (() => setRole(r, false))} />`) : html`<span class="muted">Ролей нет</span>`}</div>
@@ -138,5 +135,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
           ${!options.length && html`<p class="muted">Свободных игроков нет. Вставь SteamID или ссылку, и человек добавится в базу.</p>`}`}
     </section>
     <${MemberTelegram} key=${m.id} st=${st} member=${m} />`}
+    ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
+      onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: m.nick, avatar: m.avatar_url })} />`}
   </${Dialog}>`;
 }

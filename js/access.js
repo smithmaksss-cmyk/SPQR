@@ -57,7 +57,7 @@ function PersonCard({ st, p, line, isOwner, onClose, open, openMember }) {
   return html`<${Dialog} title=${p.display_name || 'Без имени'} onClose=${onClose} wide>
     <div class="card-top"><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><dl class="facts">
       <div><dt>Доступ</dt><dd>${line}</dd></div>
-      ${m && html`<div><dt>В клане</dt><dd>${clanStatus(st, m)}</dd></div>`}
+      ${m && html`<div><dt>Статус в клане</dt><dd>${clanStatus(st, m)}</dd></div>`}
       ${ok && html`<div><dt>На сайте с</dt><dd>${fmtDay(d.made)}${d.agreed ? '' : ', согласие не дал'}</dd></div>
       <div><dt>Сборы</dt><dd>${d.meets.yes || d.meets.came ? `Обещал прийти: ${d.meets.yes}, пришёл: ${d.meets.came}` : 'Ещё не отвечал'}</dd></div>`}
     </dl></div>
