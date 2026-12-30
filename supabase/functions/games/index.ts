@@ -52,7 +52,7 @@ const now = () => new Date().toISOString();
 
 // Возвращает минуты по играм. null: список игр скрыт
 async function library(p: Due) {
-  const res = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: p.steam_id, include_played_free_games: "1", include_appinfo: "1" });
+  const res = await steam("/IPlayerService/GetOwnedGames/v1/", { steamid: p.steam_id, include_played_free_games: "1", include_free_sub: "1", skip_unvetted_apps: "0", include_appinfo: "1" });
   if (!res.ok) return undefined;
   const games: any[] = (await res.json())?.response?.games ?? [];
   const played = games.filter((g) => g.playtime_forever > 0).sort((a, b) => b.playtime_forever - a.playtime_forever);
@@ -94,7 +94,9 @@ function heroes() {
   return heroNames;
 }
 
-async function dota(p: Due) {
+// Steam не у всех показывает Dota 2 в списке игр, поэтому спрашиваем OpenDota про каждого. seen: Steam видит часы в Dota 2
+async function dota(p: Due, seen: boolean) {
+  const blank = () => save("game_stats", { player_id: p.id, game: "dota", status: seen ? "hidden" : "none", stats: {}, updated_at: now() });
   const account = String(BigInt(p.steam_id) - 76561197960265728n);
   const get = async (path: string, method = "GET") => {
     let res: Response;
@@ -106,7 +108,7 @@ async function dota(p: Due) {
   if (about.status === 404) {
     // Либо история матчей закрыта, либо OpenDota ещё не искал этого игрока. Просим поискать
     await get("/refresh", "POST").catch(() => {});
-    return await save("game_stats", { player_id: p.id, game: "dota", status: "hidden", stats: {}, updated_at: now() });
+    return await blank();
   }
   if (!about.ok) return;
   const info = await about.json();
@@ -114,7 +116,7 @@ async function dota(p: Due) {
   const [wl, totals, played] = await Promise.all(["/wl", "/totals", "/heroes"].map(async (x) => { const r = await get(x); return r.ok ? await r.json() : null; }));
   if (!wl || !Array.isArray(totals) || !Array.isArray(played)) return;
   const matches = (wl.win ?? 0) + (wl.lose ?? 0);
-  if (!matches) return await save("game_stats", { player_id: p.id, game: "dota", status: "hidden", stats: {}, updated_at: now() });
+  if (!matches) return await blank();
   const avg: Record<string, number> = {}, sum: Record<string, number> = {};
   for (const t of totals) if (t.n > 0) { avg[t.field] = Math.round((t.sum / t.n) * 100) / 100; sum[t.field] = Math.round(t.sum); }
   await save("game_stats", {
@@ -128,11 +130,9 @@ async function dota(p: Due) {
 
 async function one(p: Due, askDota: boolean) {
   const lib = await library(p);
-  if (!lib) return;
-  const none = (game: string) => save("game_stats", { player_id: p.id, game, status: "none", stats: {}, updated_at: now() });
-  await (lib.cs_minutes ? cs(p) : none("cs"));
-  if (!lib.dota_minutes) await none("dota");
-  else if (askDota) await dota(p);
+  if (lib === undefined) return;
+  if (lib) await (lib.cs_minutes ? cs(p) : save("game_stats", { player_id: p.id, game: "cs", status: "none", stats: {}, updated_at: now() }));
+  if (askDota) await dota(p, !!lib?.dota_minutes);
 }
 
 async function sync() {

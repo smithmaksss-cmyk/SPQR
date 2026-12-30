@@ -30,7 +30,7 @@ const csOf = (s, min) => ({
 });
 const dotaOf = (s, min) => {
   const a = s?.avg || {}, n = s && s.win + s.lose;
-  return { rank: s?.rank, place: s?.place, matches: n, won: s && pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: hrs(min) };
+  return { rank: s && (s.rank || 0), place: s?.place, matches: n, won: s && pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: hrs(min || null) };
 };
 const allOf = (l) => ({ total: hrs(l.total_minutes), recent: hrs(l.recent_minutes), rust: hrs(l.rust_minutes), cs: hrs(l.cs_minutes), dota: hrs(l.dota_minutes), played: l.played });
 
@@ -53,13 +53,14 @@ export function GamesTop({ st, kind, open }) {
   const libs = new Map((data?.libs || []).map((l) => [l.player_id, l]));
   const stats = new Map((data?.[kind] || []).map((r) => [r.player_id, r]));
   const crew = roster(st.players).map((p) => { const own = [p, ...(p.more || [])], l = own.map((x) => libs.get(x.id)).filter((x) => x && !x.hidden); return { p, own, lib: l.length ? together(l) : null }; });
-  const list = crew.filter((x) => x.lib && (kind === 'all' || x.lib[page.min] > 0)).map(({ p, own, lib }) => {
+  // Dota 2 бывает не видна в списке игр Steam, а матчи у OpenDota есть
+  const list = crew.filter((x) => (kind === 'all' ? x.lib : x.lib?.[page.min] > 0 || x.own.some((o) => stats.get(o.id)?.status === 'ok'))).map(({ p, own, lib }) => {
     const sub = own.length > 1 && accountsWord(own.length);
     if (kind === 'all') return { p, sub, g: allOf(lib) };
     const rows = own.map((x) => stats.get(x.id)).filter(Boolean), ok = rows.filter((r) => r.status === 'ok').map((r) => r.stats);
     // Счётчики CS2 складываются, а звание и средние Dota 2 берём с аккаунта, где больше матчей
     const best = !ok.length ? null : kind === 'cs' ? sumStats(ok) : ok.reduce((a, b) => (b.win + b.lose > a.win + a.lose ? b : a));
-    return { p, sub, closed: !ok.length && rows.some((r) => r.status === 'hidden'), g: page.of(best, lib[page.min]) };
+    return { p, sub, closed: !ok.length && rows.some((r) => r.status === 'hidden'), g: page.of(best, lib?.[page.min]) };
   });
   const closed = list.filter((x) => x.closed);
   const noHours = crew.filter((x) => !x.lib && x.own.some((o) => libs.get(o.id)?.hidden)).map((x) => x.p);
@@ -104,7 +105,7 @@ function Cs({ s, min }) {
 function Dota({ s, min }) {
   const g = dotaOf(s, min), a = s.avg || {};
   const one = (v) => v != null && Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-  return html`<${Figures} list=${[['Звание', s.rank ? medal(s.rank) : 'Нет'], ['Побед', share(g.won)], ['KDA', g.kda != null && fmt(g.kda)], ['Часы', whole(g.hours)]]} />
+  return html`<${Figures} list=${[['Звание', s.rank ? medal(s.rank) : 'Нет'], ['Побед', share(g.won)], ['KDA', g.kda != null && fmt(g.kda)], g.hours != null ? ['Часы', whole(g.hours)] : ['Часов в матчах', s.sum?.duration && whole(s.sum.duration / 3600)]]} />
     <div class="stat-cols">
       <${Group} title="Матчи" list=${[['Всего', g.matches], ['Победы', s.win], ['Поражения', s.lose], ['Место в таблице лидеров', s.place], ['Средняя длина', a.duration && `${Math.round(a.duration / 60)} мин`]]} />
       <${Group} title="В среднем за матч" list=${[['Убийства', one(a.kills)], ['Смерти', one(a.deaths)], ['Помощь', one(a.assists)], ['Золото в минуту (GPM)', a.gold_per_min], ['Опыт в минуту (XPM)', a.xp_per_min], ['Добито крипов', a.last_hits], ['Не отдано крипов', one(a.denies)], ['Уровень', one(a.level)]]} />
@@ -139,11 +140,12 @@ export function PlayerGames({ st, p }) {
   if (kind === 'rust') body = html`<${PlayerStats} st=${st} p=${p} />`;
   else if (!data) body = html`<p class="muted">Загрузка…</p>`;
   else if (!lib) body = html`<p class="muted">Данные ещё не загружены. Обычно это занимает до 15 минут.</p>`;
+  else if (kind === 'dota' && stat?.status === 'ok') body = html`<${Dota} s=${stat.stats} min=${lib.dota_minutes} />`;
   else if (lib.hidden) body = html`<p class="muted">Steam не показывает часы и игры. ${OPEN_STATS}</p>`;
   else if (kind === 'all') body = html`<${Library} lib=${lib} />`;
   else {
     const page = PAGES[kind], min = lib[page.min];
-    body = !min ? html`<p class="muted">На этом аккаунте Steam в ${page.name} не играл.</p>`
+    body = !min ? html`<p class="muted">${kind === 'dota' ? `Матчей Dota 2 на этом аккаунте не видно. Если они есть, их нужно открыть. ${page.hidden}` : `На этом аккаунте Steam в ${page.name} не играл.`}</p>`
       : stat?.status === 'ok' ? html`<${kind === 'cs' ? Cs : Dota} s=${stat.stats} min=${min} />`
       : html`<${Figures} list=${[['Часы', whole(min / 60)]]} /><p class="muted">${stat ? `Подробная статистика ${page.name} закрыта. ${page.hidden}` : 'Подробная статистика ещё загружается.'}</p>`;
   }
