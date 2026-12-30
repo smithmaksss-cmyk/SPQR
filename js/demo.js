@@ -59,7 +59,7 @@ export class DemoStore extends Base {
     const chronicle_comments = [['h1', 'u3', 'Флавия', 'Крыша без Кассии бы не выстояла.', 55], ['h1', 'u5', 'Тит', 'Печь у двери: лучшая инвестиция вайпа.', 52], ['h1', 'u6', 'Секст', 'В следующий раз ставим два внешних кольца сразу.', 50], ['h1', 'u1', 'Ты', 'Согласен, камня хватало.', 48], ['h2', 'u2', 'Децим', 'Ловушки оставляем в общей схеме.', 700]]
       .map(([entry_id, author_id, author_name, body, h], i) => ({ id: `k${i}`, entry_id, author_id, author_name, author_avatar: null, body, created_at: back(h) })).sort((a, b) => a.created_at.localeCompare(b.created_at));
     const me = { id: 'u1', display_name: 'Ты', agreed_at: back(400), agreed_version: '2026-12-31', access: this.access, manual: true, steam_id: '76561190000010007', created_at: back(400) };
-    const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }];
+    const profiles = [me, { id: 'u2', display_name: 'Децим', access: 'admin', manual: true, discord_id: id(1), created_at: back(300) }, { id: 'u3', display_name: 'Флавия', access: 'viewer', manual: false, steam_id: players[16].steam_id, discord_id: id(8), created_at: back(200) }, { id: 'u4', display_name: 'Незнакомец', access: 'pending', manual: false, discord_id: id(19), created_at: back(2) }, { id: 'u8', display_name: 'Агриппа', access: 'pending', manual: false, created_at: back(1) }];
     this.set({
       phase: 'ready', me, players: this.access === 'viewer' ? players.map(({ persona_state, game_id, server_addr, server_name, bm_servers, ...p }) => p) : players, ranks, buildings, authorizations, wipe_log, profiles, discord_roles, discord_members, blacklist, wipes, stats, chats, applications: this.access === 'owner' ? applications : [],
       settings: { id: true, free_players: 4, mid_players: 6, mid_rate: 2, high_rate: 4, max_percent: 300, wipe_started_at: back(72), discord_guild_name: 'Пример', discord_synced_at: back(0.05), discord_error: null, discord_can_edit: true, discord_can_ban: true, citizen_role_id: 'd1', reserve_role_id: 'd7', recruit_role_id: 'd0', senate_role_id: 'd2' },
@@ -161,7 +161,7 @@ export class DemoStore extends Base {
   }
   async peopleBoard() { const log = this.peopleLog(); return { log, marks: { u3: { out: true, out_at: log[0].at }, u4: { left: true, left_at: log[6].at, lost: { google: log[1].at } } } }; }
   async personLog(who) { return this.peopleLog().filter((e) => e.who === who); }
-  async linksBoard() { const free = this.noTelegram || {}, put = (id, list) => list.map((k) => (k === 'telegram' && free[id] ? 'no_telegram' : k)); return { u3: put('u3', ['telegram']), u4: put('u4', ['google', 'steam', 'telegram']) }; }
+  async linksBoard() { const free = this.noTelegram || {}, put = (id, list) => list.map((k) => (k === 'telegram' && free[id] ? 'no_telegram' : k)); return { u3: put('u3', ['telegram']), u4: put('u4', ['google', 'telegram']), u8: put('u8', ['discord', 'steam', 'telegram']) }; }
   async setNoTelegram(id, on) { this.noTelegram = { ...this.noTelegram, [id]: on }; }
   async signOut() { location.href = './'; }
   async insert(table, row) {

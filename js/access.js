@@ -76,7 +76,9 @@ export function AccessList({ st, isOwner }) {
   }, [st.profiles]);
   const marks = board?.marks || {};
   const order = (p) => (isWaiting(st, p) ? 0 : { owner: 1, admin: 2, viewer: 3, pending: 4 }[p.access]);
-  const all = [...st.profiles].sort((a, b) => order(a) - order(b) || a.display_name.localeCompare(b.display_name, 'ru'));
+  // Сначала те, кому нужно решение, дальше по числу привязок. Кто вошёл только через Google, оказывается внизу
+  const lacks = (p) => (isWaiting(st, p) ? -1 : missing.of(p.id).filter((k) => LINKS[k]).length);
+  const all = [...st.profiles].sort((a, b) => lacks(a) - lacks(b) || order(a) - order(b) || a.display_name.localeCompare(b.display_name, 'ru'));
   const GROUPS = [['', 'Все', () => true], ['admins', 'Админы', (p) => ['owner', 'admin'].includes(p.access)], ['viewers', 'Участники', (p) => p.access === 'viewer'],
     ['wait', 'Ждут одобрения', (p) => isWaiting(st, p)], ['closed', 'Нет доступа', (p) => p.access === 'pending' && !isWaiting(st, p)],
     ['miss', 'Не всё привязано', (p) => !!missing.names(p.id)], ['out', 'Вышли', (p) => marks[p.id]?.out || marks[p.id]?.left]]
@@ -88,7 +90,7 @@ export function AccessList({ st, isOwner }) {
     ${isOwner && html`<${NewLogin} st=${st} />`}
     <div class="segments access-view" role="group" aria-label="Что показать">${[['people', 'Люди'], ['log', 'История']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${t}</button>`)}</div>
     ${view === 'log' ? html`<${AllLog} board=${board} people=${new Map(st.profiles.map((p) => [p.id, p]))} />` : html`
-    <p class="muted">Здесь все, кто входил на сайт. Участник смотрит, админ редактирует. Доступ по роли меняется вместе с Discord, выставленный вручную остаётся как есть.</p>
+    <p class="muted">Здесь все, кто входил на сайт. Участник смотрит, админ редактирует. Доступ по роли меняется вместе с Discord, выставленный вручную остаётся как есть. Выше те, у кого привязано больше.</p>
     <div class="tally" role="group" aria-label="Кого показать">${GROUPS.map(([k, t, , n]) => html`<button type="button" class="chip-btn" key=${k} aria-pressed=${group === k} onClick=${() => setGroup(k)}>${t} <b>${n}</b></button>`)}</div>
     <ul class="rows panel list-panel">${list.map((p) => {
       const fixed = p.access === 'owner' || p.id === st.me.id || (!isOwner && p.access === 'admin');
