@@ -170,7 +170,7 @@ export function Applications({ st }) {
       const member = who && st.discord_members.find((m) => m.id === who.discord_id);
       return html`<details class="application panel" key=${a.id} open=${shown.length === 1}><summary><strong>${a.answers.nick}</strong> <span class="muted">${fmtFull(a.created_at)}</span> <span class=${a.status === 'new' ? 'guest' : 'muted'}>${STATUS[a.status]}</span>${bad && html` <span class="gone">Во врагах народа: ${bad.name}</span>`}</summary>
         <dl class="answers">
-          <div><dt>Discord</dt><dd>${who ? html`<a href=${`https://discord.com/users/${who.discord_id}`} target="_blank" rel="noopener noreferrer">${member?.nick || who.display_name}</a>, ${member ? 'есть на сервере' : 'на сервере нет'}` : 'Не входил через Discord'}</dd></div>
+          <div><dt>Discord</dt><dd>${who ? html`<a class="name" href=${`https://discord.com/users/${who.discord_id}`} target="_blank" rel="noopener noreferrer">${member?.nick || who.display_name}</a>, ${member ? 'есть на сервере' : 'на сервере нет'}` : 'Не входил через Discord'}</dd></div>
           ${QUESTIONS.map(([k, label]) => html`<div key=${k}><dt>${label}</dt><dd>${k === 'steam_url' ? html`<a href=${a.answers[k]} target="_blank" rel="noopener noreferrer">${a.answers[k]}</a>`
           : k === 'steam_id' ? html`<${CopyId} id=${a.steam_id} />` : a.answers[k]}</dd></div>`)}</dl>
         ${a.reply && html`<div class="sent-reply"><p class="muted">Ответ от ${fmtFull(a.replied_at)}. ${DELIVERY[a.delivery] || 'Сообщение в Discord ещё не отправлено.'}</p><p class="apply-reply">${a.reply}</p>

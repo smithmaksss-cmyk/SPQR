@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { store, toast, Cross } from './ui.js';
+import { store, toast, Cross, ic } from './ui.js';
 
 const SIDE = 2560;
 const TYPES = /^image\/(png|jpe?g|webp|gif|avif|bmp)$/;
@@ -93,7 +93,7 @@ export function Lightbox({ items, start = 0, onClose }) {
       onKeyDown=${(e) => { if (many && e.key === 'ArrowRight') go(1); if (many && e.key === 'ArrowLeft') go(-1); }}
       onClick=${(e) => { if (!e.target.closest('img, a, button')) onClose(); }}>
     <div class="lightbox-in"><img key=${it.url} src=${it.url} alt=${it.name || 'Картинка'} />
-      <div class="lightbox-bar">${many && html`<span>${i + 1} из ${items.length}</span>`}<a href=${it.url} target="_blank" rel="noopener noreferrer">Открыть оригинал</a></div></div>
+      <div class="lightbox-bar">${many && html`<span>${i + 1} из ${items.length}</span>`}<a class="act" href=${it.url} target="_blank" rel="noopener noreferrer">${ic('ext')}Открыть оригинал</a></div></div>
     <button class="icon-btn lightbox-x" aria-label="Закрыть" autofocus onClick=${onClose}><${Cross} /></button>
     ${many && html`<button class="icon-btn lightbox-go back" aria-label="Предыдущая" onClick=${() => go(-1)}><${Arrow} /></button><button class="icon-btn lightbox-go" aria-label="Следующая" onClick=${() => go(1)}><${Arrow} /></button>`}
   </dialog>`;

@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, PageHead, Dialog, Busy, Confirm, Avatar, Linkify, Cross } from './ui.js';
+import { store, attempt, PageHead, Dialog, Busy, Confirm, Avatar, Linkify, Cross, ic } from './ui.js';
 import { fmtDay, fmtFull, plural, ago } from './logic.js';
 import { usePictures, PickButton, Picked, Pictures } from './pictures.js';
 
@@ -30,7 +30,7 @@ function Comments({ st, entry, list, isAdmin }) {
   };
   const drop = (c) => attempt(async () => { await store.remove('chronicle_comments', { id: c.id }); store.dropPictures(c.pictures || []); }, 'Комментарий удалён');
   return html`<div class="talk">
-    ${list.length > shown.length && html`<button class="link" onClick=${() => setAll(true)}>Показать все комментарии (${list.length})</button>`}
+    ${list.length > shown.length && html`<button class="act" onClick=${() => setAll(true)}>${ic('down')}Показать все комментарии (${list.length})</button>`}
     ${shown.length > 0 && html`<ul>${shown.map((c) => html`<li key=${c.id}><${Avatar} src=${c.author_avatar} name=${c.author_name} />
       <div><p class="talk-head"><strong>${c.author_name}</strong> <time datetime=${c.created_at} title=${fmtFull(c.created_at)}>${ago(c.created_at)}</time></p>${clean(c.body) && html`<p class="note"><${Linkify} text=${clean(c.body)} /></p>`}<${Pictures} paths=${c.pictures} /></div>
       ${(isAdmin || c.author_id === st.me.id) && html`<${Busy} class="icon-btn" title="Удалить комментарий" aria-label="Удалить комментарий" onClick=${() => drop(c)}><${Cross} /></${Busy}>`}</li>`)}</ul>`}

@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, useStore, Busy, Wordmark } from './ui.js';
+import { store, attempt, useStore, Busy, Wordmark, ic } from './ui.js';
 import { fmtDay } from './logic.js';
 
 // TERMS это версия согласия: сменишь её, и сайт попросит всех поставить галочки заново.
@@ -101,5 +101,5 @@ export function AgreeGate({ st }) {
   return html`<main class="gate"><div class="gate-panel panel"><${Wordmark} /><h1>Прежде чем войти</h1>
     <p>${st.me.display_name}, ${st.me.agreed_at ? 'согласие на обработку данных обновилось. Теперь в нём сразу описаны и будущие функции, чтобы не спрашивать тебя каждый раз' : 'на сайте появились правила и согласие на обработку данных'}. Прочитай и отметь оба пункта.</p>
     <${Agree} ...${a} /><${Busy} class="btn btn-main" disabled=${!a.ok} onClick=${() => attempt(() => store.acceptTerms(TERMS))}>Продолжить</${Busy}>
-    <p><button type="button" class="link" onClick=${() => store.signOut()}>Выйти</button></p></div></main>`;
+    <p><button type="button" class="act" onClick=${() => store.signOut()}>${ic('out')}Выйти</button></p></div></main>`;
 }

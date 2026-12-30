@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Confirm, Avatar } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Confirm, Avatar, ic } from './ui.js';
 import { NeedRights } from './discord.js';
 import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
@@ -139,12 +139,12 @@ function HomeEditor({ st }) {
     }, 'Канал добавлен');
   };
   return html`<div class="home-editor">
-    <p class="muted">Эту страницу видят все. <a href="#/">Посмотреть</a></p>
+    <p class="muted">Эту страницу видят все. <a class="act" href="#/">${ic('ext')}Посмотреть</a></p>
     <form class="block panel" onSubmit=${save}><h2>О клане</h2>
       <label class="field"><span>Строка под названием</span><input maxlength="120" required ...${field('tagline')} /></label>
       <label class="field"><span>Рассказ о клане</span><textarea rows="6" maxlength="3000" ...${field('about')}></textarea></label>
       <label class="field"><span>Манифест</span><textarea rows="9" maxlength="6000" ...${field('manifest')}></textarea><small>Встанет рядом со штандартом. Пустая строка начинает новый абзац.</small>
-        ${!form.manifest.trim() && html`<button type="button" class="link" onClick=${() => setForm({ ...form, manifest: DRAFT })}>Вставить черновик</button>`}</label>
+        ${!form.manifest.trim() && html`<button type="button" class="act" onClick=${() => setForm({ ...form, manifest: DRAFT })}>${ic('pen')}Вставить черновик</button>`}</label>
       <label class="field"><span>Свой штандарт: ссылка на картинку</span><input inputmode="url" placeholder="https://…" ...${field('banner_url')} /><small>Если пусто, показываем нарисованный штандарт SPQR.</small></label>
       <label class="field"><span>Приглашение в Discord клана</span><input inputmode="url" placeholder="https://discord.gg/…" ...${field('join_url')} />
         <small>На главной появится кнопка «Наш Discord». Если пусто, кнопки не будет.</small></label>

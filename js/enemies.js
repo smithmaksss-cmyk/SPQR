@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId } from './ui.js';
+import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId, ic } from './ui.js';
 import { BanRights } from './status.js';
 import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull } from './logic.js';
 
@@ -34,7 +34,7 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
     ${isAdmin && !adding && html`<button type="button" class="btn btn-main enemy-add" onClick=${() => setAdding(true)}>Новая карточка</button>`}
     ${isAdmin && adding && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
       <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
-        aside=${html`<button type="button" class="link" onClick=${() => openBan({})}>Выбрать из игроков или Discord</button>`} /></div>`}
+        aside=${html`<button type="button" class="act" onClick=${() => openBan({})}>${ic('players')}Выбрать из игроков или Discord</button>`} /></div>`}
     <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
     ${!st.blacklist.length ? html`<div class="empty"><p>Список пуст.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
@@ -74,7 +74,7 @@ function EnemyForm({ e, label, onSave, onCancel, aside }) {
     ${list.map((a, i) => html`<fieldset class="enemy-account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
       <label class="field"><span>Ссылка на Steam</span><input inputmode="url" placeholder="https://steamcommunity.com/id/…" value=${a.steam} onInput=${(x) => edit(a.key, { steam: x.target.value })} /></label>
       <label class="field"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/…" value=${a.bm} onInput=${(x) => edit(a.key, { bm: x.target.value })} /></label>
-      ${i > 0 && html`<button type="button" class="link muted-link" onClick=${() => setList(list.filter((y) => y.key !== a.key))}>Убрать аккаунт</button>`}</fieldset>`)}
+      ${i > 0 && html`<button type="button" class="act act-dim" onClick=${() => setList(list.filter((y) => y.key !== a.key))}>${ic('x')}Убрать аккаунт</button>`}</fieldset>`)}
     ${list.length <= 20 && html`<button type="button" class="btn" onClick=${() => setList([...list, blank()])}>Добавить ещё аккаунт</button>`}
     <label class="field field-full"><span>Заметки</span><textarea rows="4" maxlength="10000" value=${notes} onInput=${(x) => setNotes(x.target.value)}></textarea>
       <small>Ссылки в заметках будут нажиматься.</small></label>

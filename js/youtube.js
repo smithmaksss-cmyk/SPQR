@@ -1,5 +1,5 @@
 import { html, useEffect, useMemo, useState } from '../vendor/preact-htm.js';
-import { store, Avatar, PageHead, Linkify } from './ui.js';
+import { store, Avatar, PageHead, Linkify, ic } from './ui.js';
 import { fmt, fmtDay, plural } from './logic.js';
 
 const out = { target: '_blank', rel: 'noopener noreferrer' };
@@ -71,7 +71,7 @@ function Channel({ st, c, kind, videos }) {
   return html`<div>
     <section class="panel tube-sum"><${Avatar} src=${face(c, 240)} name=${c.title || 'Y'} />
       <div class="tube-sum-text"><h2>${channelName(c)}</h2>${handle(c) && html`<p class="muted">${handle(c)}</p>`}<${Stats} c=${c} />
-        ${c.description && html`<p class=${`tube-about ${all ? 'all' : ''}`}><${Linkify} text=${c.description} /></p>${long && html`<button class="link" onClick=${() => setAll(!all)}>${all ? 'Свернуть' : 'Показать полностью'}</button>`}`}</div>
+        ${c.description && html`<p class=${`tube-about ${all ? 'all' : ''}`}><${Linkify} text=${c.description} /></p>${long && html`<button class="act" onClick=${() => setAll(!all)}>${ic('down')}${all ? 'Свернуть' : 'Показать полностью'}</button>`}`}</div>
       <a class="btn btn-main" href=${c.url} ...${out}>Открыть на YouTube</a></section>
     <nav class="subnav tube-kinds" aria-label="Ролики канала">${tab('video', 'Видео')}${tab('short', 'Shorts')}</nav>
     ${list.length ? html`<div class=${`tube tube-page ${kind === 'short' ? 'tube-shorts' : ''}`}><ul>${list.map((v) => html`<${Video} key=${v.id} v=${v} fresh=${fresh.has(v.id)} />`)}</ul></div>`

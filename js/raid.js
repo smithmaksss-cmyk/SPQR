@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { PageHead, Cross } from './ui.js';
+import { PageHead, Cross, ic } from './ui.js';
 import { plural } from './logic.js';
 import { StockPage, StockHint } from './stock.js';
 import { usePlan } from './plan.js';
@@ -39,7 +39,7 @@ function Boom({ st }) {
       <div class="raid-targets">${GROUPS.map((g) => html`<section key=${g}><h2>${g}</h2><div class="tiles">
         ${TARGETS.filter((t) => t.group === g).map((t) => html`<button type="button" key=${t.id} class=${`tile ${count(t.id) ? 'tile-on' : ''}`} disabled=${count(t.id) >= 99} onClick=${() => put(t.id, count(t.id) + 1)}>
           <${Pic} src=${t.img} name=${t.name} /><span>${t.name}</span><small>${n(t.hp)} HP</small>${count(t.id) > 0 && html`<b class="tile-n">${count(t.id)}</b>`}</button>`)}</div></section>`)}</div>
-      <aside class="panel raid-plan"><header><h2>План рейда</h2>${plan.length > 0 && html`<button class="link" onClick=${clear}>Очистить</button>`}</header>
+      <aside class="panel raid-plan"><header><h2>План рейда</h2>${plan.length > 0 && html`<button class="act" onClick=${clear}>${ic('x')}Очистить</button>`}</header>
         ${plan.length ? html`<ul class="plan-list">${plan.map(([id, k]) => html`<li key=${id}><${Pic} src=${targetOf(id).img} name=${targetOf(id).name} /><span>${targetOf(id).name}</span>
               <${Step} value=${k} label=${targetOf(id).name} onChange=${(v) => put(id, v)} />
               <button class="icon-btn" aria-label=${`Убрать: ${targetOf(id).name}`} onClick=${() => put(id, 0)}><${Cross} /></button></li>`)}</ul>

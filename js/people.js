@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import {
-  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId,
+  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId, ic,
 } from './ui.js';
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
@@ -102,7 +102,7 @@ function Servers({ p, st, isAdmin }) {
     ${list.length > 0 && html`<table><thead><tr><th>Сервер</th><th>Наиграно</th><th>Последний раз</th></tr></thead>
       <tbody>${list.slice(0, all ? 25 : 5).map((s) => html`<tr key=${s.id}><td>${s.name}</td><td>${hours(s.hours)}</td>
         <td>${s.online ? html`<span class="status-rust">Сейчас играет</span>` : s.last ? ago(s.last) : ''}</td></tr>`)}</tbody></table>
-      ${list.length > 5 && !all && html`<button class="link" onClick=${() => setAll(true)}>Показать все серверы (${list.length})</button>`}`}
+      ${list.length > 5 && !all && html`<button class="act" onClick=${() => setAll(true)}>${ic('down')}Показать все серверы (${list.length})</button>`}`}
   </section>`;
 }
 
@@ -145,7 +145,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
   return html`<${Dialog} title=${playerName(p)} onClose=${onClose} wide>
     ${p.side === 'guest' && html`<div class="notice guest-note"><p>Привязал свой Steam на сайте, но в клан не принят.${isAdmin ? ' Доступ к базе открывается отдельно, в настройках.' : ''}</p>
       ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.update('players', { id: p.id }, { side: 'clan' }), 'Добавлен в клан')}>Добавить в клан</${Busy}>`}</div>`}
-    ${p.main_id && html`<p class="notice">Дополнительный аккаунт. Основной: <button class="link" onClick=${() => openPlayer(main.id)}>${playerName(main)}</button></p>`}
+    ${p.main_id && html`<p class="notice">Дополнительный аккаунт. Основной: <button class="name" onClick=${() => openPlayer(main.id)}>${playerName(main)}</button></p>`}
     <div class="card-top">
       <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} />
       <dl class="facts">
@@ -158,8 +158,8 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
         ${p.vac_bans != null && html`<div><dt>Баны</dt><dd>${p.vac_bans || p.game_bans ? html`<${Bans} p=${p} />, последний ${p.days_since_ban} дн. назад` : 'Нет'}</dd></div>`}
         ${p.steam_created_at && html`<div><dt>Аккаунт создан</dt><dd>${new Date(p.steam_created_at).getFullYear()}</dd></div>`}
         <div><dt>SteamID</dt><dd><${CopyId} id=${p.steam_id} /></dd></div>
-        ${p.discord_id && html`<div><dt>Discord</dt><dd>${member ? html`<button class="link" onClick=${() => openMember(member.id)}>${member.nick}</button>` : p.discord_nick || p.discord_id}${p.in_discord === false && html`, <span class="gone">нет на сервере</span>`}</dd></div>`}
-        ${homes.length > 0 && html`<div><dt>Авторизован</dt><dd class="homes">${homes.map((a) => html`<a class="home-link" key=${a.building_id} href=${`#/auth/${a.building_id}`}>${names.get(a.building_id)}</a>`)}</dd></div>`}
+        ${p.discord_id && html`<div><dt>Discord</dt><dd>${member ? html`<button class="name" onClick=${() => openMember(member.id)}>${member.nick}</button>` : p.discord_nick || p.discord_id}${p.in_discord === false && html`, <span class="gone">нет на сервере</span>`}</dd></div>`}
+        ${homes.length > 0 && html`<div><dt>Авторизован</dt><dd class="homes">${homes.map((a) => html`<a class="act" key=${a.building_id} href=${`#/auth/${a.building_id}`}>${ic('auth')}${names.get(a.building_id)}</a>`)}</dd></div>`}
         ${!isAdmin && p.note && html`<div><dt>Заметка</dt><dd class="note">${p.note}</dd></div>`}
       </dl>
     </div>
@@ -168,9 +168,9 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
       onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
     ${p.discord_id && html`<${WriteTo} id=${p.discord_id} isAdmin=${isAdmin} />`}
     <p class="card-links">
-      <a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Steam</a>
-      ${p.bm_id ? html`<a href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">BattleMetrics</a>`
-        : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
+      <a class="act" href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">${ic('ext')}Steam</a>
+      ${p.bm_id ? html`<a class="act" href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">${ic('ext')}BattleMetrics</a>`
+        : isAdmin && p.nickname && html`<a class="act" href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">${ic('ext')}Искать на BattleMetrics</a>`}
     </p>
     ${isAdmin && html`<${SteamDesk} st=${st} p=${p} isOwner=${isOwner} />`}
     <${PlayerGames} st=${st} p=${p} />
@@ -178,13 +178,13 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
     ${isAdmin && html`<${Servers} p=${p} st=${st} isAdmin=${isAdmin} />`}
     ${isAdmin && html`<div class="card-form">
       <label class="field"><span>Имя на сайте</span><input maxlength="60" placeholder=${p.nickname || 'Как в Steam'} ...${field('alias')} /></label>
-      ${p.main_id ? null : p.discord_id ? html`<div class="field"><span>Ранг</span><p class="muted">Берётся из ролей Discord. ${member && html`<button class="link" onClick=${() => openMember(member.id)}>Изменить роли</button>`}</p></div>`
+      ${p.main_id ? null : p.discord_id ? html`<div class="field"><span>Ранг</span><p class="muted">Берётся из ролей Discord. ${member && html`<button class="act" onClick=${() => openMember(member.id)}>${ic('discord')}Изменить роли</button>`}</p></div>`
         : html`<label class="field"><span>Ранг</span><select value=${form.rank_id} onChange=${(e) => setForm({ ...form, rank_id: e.target.value })}>
             <option value="">Без ранга</option>${st.ranks.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>`}
       <label class="field field-full"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/123456" ...${field('bm')} /></label>
       ${!p.main_id && html`<div class="field field-full"><label class="field"><span>Discord: ID или ссылка на профиль</span><input inputmode="url" placeholder="123456789012345678" ...${field('discord')} /></label>
         ${picking ? html`<${MemberPicker} st=${st} self=${p.id} hint=${p.nickname} onPick=${(m) => { setForm({ ...form, discord: m.id }); setPicking(false); }} />`
-          : st.discord_members.length > 0 && html`<button type="button" class="link" onClick=${() => setPicking(true)}>Выбрать с сервера Discord</button>`}</div>`}
+          : st.discord_members.length > 0 && html`<button type="button" class="act" onClick=${() => setPicking(true)}>${ic('discord')}Выбрать с сервера Discord</button>`}</div>`}
       <label class="field field-full"><span>Заметка</span><textarea rows="3" maxlength="2000" ...${field('note')}></textarea></label>
     </div>
     <div class="actions">

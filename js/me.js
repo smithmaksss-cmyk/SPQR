@@ -1,5 +1,5 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, CopyId } from './ui.js';
+import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, CopyId, ic } from './ui.js';
 import { PlayerGames } from './games.js';
 import { MyTelegram } from './notify.js';
 import { SupportPanel } from './support.js';
@@ -54,7 +54,7 @@ export function MePage({ st, waiting }) {
             ${['admin', 'owner'].includes(me?.access) && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
             <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : noRust(p) ? 'Steam не показывает Rust' : 'Скрыто настройками Steam'}</dd></div>
-          </dl><p class="card-links"><a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Профиль Steam</a></p>
+          </dl><p class="card-links"><a class="act" href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">${ic('ext')}Профиль Steam</a></p>
             ${me?.steam_id && html`<${MyAccounts} list=${mine.accounts || []} />`}
             ${me && !me.steam_id && !p.steam_free && html`<p class="muted">Этот Steam привязал админ. Подтверди, что он твой.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`}`
           : me?.steam_id ? html`<p class="muted">Steam привязан, но в списке игроков тебя нет. Подтверди Steam ещё раз, и карточка вернётся.</p><${LinkSteam}>Подтвердить Steam</${LinkSteam}>`

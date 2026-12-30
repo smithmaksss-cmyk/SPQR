@@ -214,6 +214,18 @@ const ICONS = {
   manage: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
+  ext: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9',
+  down: 'M6 9l6 6 6-6',
+  left: 'M15 6l-6 6 6 6',
+  redo: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5',
+  x: 'M6 6l12 12M18 6L6 18',
+  plus: 'M12 5v14M5 12h14',
+  map: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
+  pen: 'M5 19l1-4L16 5l3 3L9 18z',
+  home: 'M4 11l8-7 8 7v9h-5.500v-5.500h-5V20H4z',
+  chart: 'M4 20h16M7 16.500v-5M12 16.500V6M17 16.500v-8',
+  bot: 'M5 9h14v10H5zM12 9V5M12 4.500h.01M9.500 13.500h.01M14.500 13.500h.01M10 16.500h4M2.500 12.500v3M21.500 12.500v3',
+  shield: 'M12 3.500l7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6zM12 8v8M9 12h6',
   copy: 'M9 9h11v11H9zM5.5 15H4V4h11v1.5',
   done: 'M4.5 12.5l5 5 10-11',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
@@ -227,8 +239,10 @@ export function CopyId({ id, what = 'SteamID' }) {
 }
 export const Icon = ({ name, size = 20 }) => html`<svg class="icon" viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" stroke-width=${name === 'more' ? 3 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
 
+// Значок в латунной клетке: стоит первым внутри .act
+export const ic = (name) => html`<i><${Icon} name=${name} size=${17} /></i>`;
 // Открыть личный чат с человеком. Discord открывает его профиль, там есть поле для сообщения
-export const WriteDiscord = ({ id, main }) => html`<span class="write"><a class=${main ? 'btn btn-main' : 'btn'} href=${`discord://-/users/${id}`}>Написать в Discord</a><a class="write-web" href=${`https://discord.com/users/${id}`} target="_blank" rel="noopener noreferrer">в браузере</a></span>`;
+export const WriteDiscord = ({ id, main }) => html`<span class="write"><a class=${main ? 'btn btn-main' : 'btn'} href=${`discord://-/users/${id}`}>Написать в Discord</a><a class="act" href=${`https://discord.com/users/${id}`} target="_blank" rel="noopener noreferrer">${ic('ext')}В браузере</a></span>`;
 export const WriteTelegram = ({ tg, main, wait }) => (wait ? html`<button type="button" class="btn" disabled>Telegram…</button>` : !tg ? html`<span class="write"><button type="button" class="btn" disabled>Telegram не привязан</button></span>`
   : tg.username ? html`<span class="write"><a class=${main ? 'btn btn-main' : 'btn'} href=${`https://t.me/${tg.username}`} target="_blank" rel="noopener noreferrer">Написать в Telegram</a></span>`
   : html`<span class="write"><a class="btn" href=${`tg://user?id=${tg.id}`} title="У человека нет @ника, поэтому чат откроется, только если вы уже есть друг у друга в Telegram">Написать в Telegram</a><small>Нет @ника, может не открыться</small></span>`);

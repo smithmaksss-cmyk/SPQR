@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, Care, MessageForm, Log } from './notify.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify } from './ui.js';
+import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, ic } from './ui.js';
 import { plural, people, fmtMsk, fmtFull } from './logic.js';
 import { toPeople } from './notify.js';
 import { clanStatus } from './status.js';
@@ -51,7 +51,7 @@ export function MeetsPage({ st, area, isAdmin, isOwner, sub, third, openMember }
     ${page === 'log' ? html`<${Log} st=${st} />` : page === 'send' ? html`<${WithBoard} st=${st} isOwner=${isOwner} openMember=${openMember} />`
       : !list ? html`<p class="muted">Загрузка…</p>`
       : page === 'new' ? html`<${MeetForm} key="new" st=${st} openMember=${openMember} />`
-      : page === 'edit' || page === 'call' ? (one ? html`<${MeetForm} key=${`${page}${one.id}`} st=${st} meet=${one} more=${page === 'call'} openMember=${openMember} />` : html`<p class="muted">Этот сбор уже прошёл или отменён. <a href="#/meets">К сборам</a></p>`)
+      : page === 'edit' || page === 'call' ? (one ? html`<${MeetForm} key=${`${page}${one.id}`} st=${st} meet=${one} more=${page === 'call'} openMember=${openMember} />` : html`<p class="muted">Этот сбор уже прошёл или отменён. <a class="act" href="#/meets">${ic('left')}К сборам</a></p>`)
       : page === 'came' ? html`<${CameTable} st=${st} list=${past} openMember=${openMember} />`
       : page === 'past' ? (past.length ? cards(past) : html`<p class="muted">Прошедших сборов ещё нет.</p>`)
       : soon.length ? cards(soon)
@@ -102,7 +102,7 @@ function CancelDialog({ st, m, onClose }) {
   return html`<${Dialog} title="Отменить сбор?" onClose=${onClose} wide><p>${m.title}, ${fmtMsk(m.starts_at)}</p>
     <p>Приглашения и напоминания бот удалит у всех: и в личке, и в чатах.</p>
     <p>${p.total ? html`Об отмене напишет только тем, кто собирался. ${pickLine(p)}.` : 'Об отмене никому не напишет.'}</p>
-    ${list ? html`<${Recipients} st=${st} p=${p} meet=${m} start="going" />` : html`<${PickNames} st=${st} p=${p} /><p><button type="button" class="link" onClick=${() => setList(true)}>Выбрать, кому сообщить</button></p>`}
+    ${list ? html`<${Recipients} st=${st} p=${p} meet=${m} start="going" />` : html`<${PickNames} st=${st} p=${p} /><p><button type="button" class="act" onClick=${() => setList(true)}>${ic('players')}Выбрать, кому сообщить</button></p>`}
     <div class="actions"><button class="btn" onClick=${onClose}>Назад</button><${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.cancelMeet(m.id, p.targets), 'Сбор отменён')) onClose(); }}>${p.total ? 'Отменить сбор и сообщить' : 'Отменить сбор'}</${Busy}></div></${Dialog}>`;
 }
 

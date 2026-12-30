@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy, Confirm, Avatar, Search, copy, toast } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, Confirm, Avatar, Search, copy, toast, ic } from './ui.js';
 import { fmtDay, plural, ago } from './logic.js';
 
 /* Помощь сайту: ссылка на DonationAlerts, цель и список помощников. Деньги принимает DonationAlerts, сайт в платеже не участвует */
@@ -38,7 +38,7 @@ function Auto({ s }) {
         <p class="gift-acts">${a.error && html`<${Busy} class="btn" onClick=${go}>Подключить заново</${Busy}>`}<${Confirm} ask="Отключить" sure="Точно отключить" onYes=${() => attempt(() => store.dropDonations(), 'Отключено')} /></p>`
       : html`<p class="muted">Донаты будут сами попадать в список и в полоску. Сайт увидит только новые донаты, прошлые не возьмёт.</p>
         ${need ? html`<ol class="gift-steps"><li>Открой ${out('https://www.donationalerts.com/application/clients', 'приложения DonationAlerts')} и создай приложение с любым названием.</li>
-            <li>В поле Redirect URL вставь этот адрес: <code>${need}</code> <button type="button" class="link" onClick=${() => copy(need, 'Адрес скопирован')}>Скопировать</button></li>
+            <li>В поле Redirect URL вставь этот адрес: <code>${need}</code> <button type="button" class="act" onClick=${() => copy(need, 'Адрес скопирован')}>${ic('copy')}Скопировать</button></li>
             <li>Сохрани ID приложения и ключ в ${out('https://supabase.com/dashboard/project/caevkajdjnblyrrhlvgp/functions/secrets', 'секретах Supabase')} под именами DA_CLIENT_ID и DA_CLIENT_SECRET. В чат ключ не пиши.</li><li>Вернись сюда и нажми кнопку ещё раз.</li></ol>` : ''}
         <${Busy} class="btn" onClick=${go}>Подключить DonationAlerts</${Busy}>`}</section>`;
 }
@@ -92,7 +92,7 @@ export function SupportPage({ st, isAdmin, isOwner, sub, openMember }) {
     ${!s ? html`<p class="muted">Загрузка…</p>` : html`<div class="panel support-top"><${Goal} s=${s} />${s.note && html`<p class="gift-note">${s.note}</p>`}${s.link && html`<${How} s=${s} />`}<p class="muted">Помощь добровольная, ранги и доступ она не даёт.</p></div>
       ${!list.length ? html`<div class="empty"><p>Записей пока нет.</p></div>` : html`${list.length > 12 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" /></div>`}
         <div class="panel table-wrap"><table class="gifts"><thead><tr><th>№</th><th>Помощник</th><th>Сумма</th><th>Помог</th><th>Последний раз</th></tr></thead><tbody>${shown.map((x) => html`<tr key=${x.key}><td class="muted">${x.no}</td>
-          <td><span class="gift-who"><${Avatar} src=${x.avatar} name=${x.name} key=${x.avatar} />${x.who && st.discord_members.some((m) => m.id === x.who) ? html`<button type="button" class="link" onClick=${() => openMember(x.who)}>${x.name}</button>` : html`<span>${x.name}</span>`}</span></td>
+          <td><span class="gift-who"><${Avatar} src=${x.avatar} name=${x.name} key=${x.avatar} />${x.who && st.discord_members.some((m) => m.id === x.who) ? html`<button type="button" class="name" onClick=${() => openMember(x.who)}>${x.name}</button>` : html`<span>${x.name}</span>`}</span></td>
           <td><b>${rub(x.sum)}</b></td><td>${times(x.n)}</td><td>${fmtDay(x.last)}</td></tr>`)}</tbody></table></div>`}
       ${isAdmin && s.gifts.length > 0 && html`<details class="panel gift-log"><summary>Все записи, ${s.gifts.length}</summary><ul>${s.gifts.map((g) => html`<li key=${g.id}><span class="who-text"><span class="who-name">${g.name}, ${rub(g.amount)}</span><span class="who-sub">${fmtDay(g.day)}, ${g.aim ? `на ${g.aim}` : 'назначение не указано'}${g.hidden ? ', имя скрыто' : ''}. ${g.by ? `Записал ${g.by}` : 'Пришло из DonationAlerts'}</span></span>
         <span class="gift-acts"><button type="button" class="btn btn-quiet" onClick=${() => setEdit(g)}>Изменить</button><${Confirm} ask="Удалить" sure="Точно удалить" onYes=${() => attempt(() => store.dropGift(g.id), 'Запись удалена')} /></span></li>`)}</ul></details>`}`}

@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { PageHead, Cross, toast } from './ui.js';
+import { PageHead, Cross, toast, ic } from './ui.js';
 import { plural } from './logic.js';
 import { Pic, Step } from './raid.js';
 import { cross, isGenome } from './genes-core.js';
@@ -62,9 +62,9 @@ function Breeder() {
       <div class="panel genes-in"><h2>Мои клоны${clones.length > 0 && html` <span class="head-count">${clones.length}</span>`}</h2>
         <label class="field"><span>Гены, шесть букв</span><input value=${draft} autocomplete="off" spellcheck="false" placeholder="Например, GGYXHW" onInput=${(e) => { e.target.value = type(e.target.value); }} />
           <small>После шестой буквы клон добавится сам. Русская раскладка тоже подходит, можно вставить сразу список.</small></label>
-        <div class="keys" role="group" aria-label="Ввести ген">${[...'GYHWX'].map((c) => html`<button type="button" key=${c} class=${'GYH'.includes(c) ? 'good' : 'bad'} onClick=${() => type(draft + c)}>${c}</button>`)}<button type="button" class="link" disabled=${!draft} onClick=${() => setDraft(draft.slice(0, -1))}>Стереть</button></div>
+        <div class="keys" role="group" aria-label="Ввести ген">${[...'GYHWX'].map((c) => html`<button type="button" key=${c} class=${'GYH'.includes(c) ? 'good' : 'bad'} onClick=${() => type(draft + c)}>${c}</button>`)}<button type="button" class="act act-icon" title="Стереть букву" aria-label="Стереть букву" disabled=${!draft} onClick=${() => setDraft(draft.slice(0, -1))}>${ic('left')}</button></div>
         ${clones.length > 0 && html`<ul class="clones">${clones.map((g) => html`<li key=${g}><${Genome} g=${g} /><button class="icon-btn" aria-label=${`Убрать ${g}`} onClick=${() => setClones(clones.filter((x) => x !== g))}><${Cross} /></button></li>`)}</ul>
-          <button class="link" onClick=${() => { const old = saved; setClones([]); toast('Список очищен', { undo: () => keep(old) }); }}>Очистить список</button>`}
+          <button class="act" onClick=${() => { const old = saved; setClones([]); toast('Список очищен', { undo: () => keep(old) }); }}>${ic('x')}Очистить список</button>`}
         <dl class="legend"><div><dt><${Genome} g="G" /></dt><dd>растёт быстрее</dd></div><div><dt><${Genome} g="Y" /></dt><dd>больше урожая</dd></div><div><dt><${Genome} g="H" /></dt><dd>выносливее</dd></div><div><dt><${Genome} g="W" /></dt><dd>пьёт больше воды</dd></div><div><dt><${Genome} g="X" /></dt><dd>пустой</dd></div></dl>
         <p class="muted">Список хранится в этом браузере.</p>
       </div>

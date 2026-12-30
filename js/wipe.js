@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy, smooth } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, smooth, ic } from './ui.js';
 import {
   OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
@@ -83,7 +83,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     <${PageHead} title="Топ" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
-    ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a href=${`#/wipe/recap/${due.id}`}>Посмотреть и опубликовать</a></p>`}
+    ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a class="act" href=${`#/wipe/recap/${due.id}`}>${ic('chronicle')}Посмотреть и опубликовать</a></p>`}
     <div class="wipe-line"><div>
         <h2>Топ игроков</h2>
         <p class="muted">${ever ? 'За всё время в Rust' : isNow ? `Вайп идёт с ${fmtDate(wipe.started_at)}` : `Вайп ${fmtDay(wipe.started_at)} – ${fmtDay(wipe.ended_at)}`}</p></div>
@@ -94,7 +94,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     <${Board} all=${all} cols=${cols} valueOf=${statOf} show=${show} start="kill_player" open=${open} unknown="Часы скрыты в Steam" side=${html`<${Countdown} time=${st.pub?.site?.wipe_time} />`}
       empty=${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'} />
     <div class="stats-foot">
-      <p class="muted">Данные Steam, обновляются раз в полчаса. Считается игра на всех серверах Rust, поэтому цифры примерные. ${isAdmin && isNow && html`<${Busy} class="link" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>Обновить сейчас</${Busy}>`}</p>
+      <p class="muted">Данные Steam, обновляются раз в полчаса. Считается игра на всех серверах Rust, поэтому цифры примерные. ${isAdmin && isNow && html`<${Busy} class="act" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>${ic('redo')}Обновить сейчас</${Busy}>`}</p>
       ${isNow && hidden.length > 0 && html`<p><strong>Нет в топе, статистика скрыта: ${people(hidden.length)}.</strong> ${hidden.slice(0, 30).map(playerName).join(', ')}${hidden.length > 30 ? ' и другие' : ''}. ${OPEN_STATS}</p>`}
       ${isNow && absent.length > 0 && html`<p><strong>Нет в топе, Steam не показывает Rust: ${people(absent.length)}.</strong> ${absent.slice(0, 30).map(playerName).join(', ')}. Причину покажет «Проверить Steam» в карточке игрока, её видят админы.</p>`}
     </div>

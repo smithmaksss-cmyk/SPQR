@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Confirm, copy, hours } from './ui.js';
+import { store, attempt, Busy, Confirm, copy, hours, ic } from './ui.js';
 import { steamVerdict, fmt, plural, mainOf, playerName } from './logic.js';
 
 const h = (min) => hours(Math.round(min / 6) / 10);
@@ -19,7 +19,7 @@ function Report({ r }) {
     <dl>${rows.map(([label, ok, text]) => html`<div key=${label} class=${ok === null ? '' : ok ? 'yes' : 'no'}><dt>${label}</dt><dd>${text}</dd></div>`)}</dl>
     <div class=${`notice ${v.ok ? 'steam-ok' : ''}`}><p><strong>${v.title}</strong></p>
       ${v.steps.length > 1 ? html`<ol>${v.steps.map((s) => html`<li>${s}</li>`)}</ol>` : v.steps.map((s) => html`<p>${s}</p>`)}
-      ${v.letter && html`<button type="button" class="link" onClick=${() => copy(v.letter, 'Инструкция скопирована')}>Скопировать инструкцию для игрока</button>`}</div>
+      ${v.letter && html`<button type="button" class="act" onClick=${() => copy(v.letter, 'Инструкция скопирована')}>${ic('copy')}Скопировать инструкцию для игрока</button>`}</div>
   </div>`;
 }
 

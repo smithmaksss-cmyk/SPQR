@@ -1,5 +1,5 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross, WriteTo } from './ui.js';
+import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross, WriteTo, ic } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatApp } from './chat.js';
 import { MemberTelegram } from './notify.js';
@@ -70,7 +70,7 @@ function Members({ st, isAdmin, open, openMember }) {
           <button class="who" title="Открыть профиль" onClick=${() => openMember(m.id)}><${Avatar} src=${m.avatar_url} name=${m.nick} key=${m.avatar_url} />
             <span class="who-text"><span class="who-name">${m.nick}</span><span class="who-sub">${m.username}</span></span></button>
           <span class="chips">${mine.slice(0, 4).map((r) => html`<${Chip} key=${r.id} role=${r} />`)}${mine.length > 4 && html`<span class="muted">ещё ${mine.length - 4}</span>`}</span>
-          <span class="member-steam">${steam ? steam.map((p) => html`<button key=${p.id} class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>`)
+          <span class="member-steam">${steam ? steam.map((p) => html`<button key=${p.id} class="name" onClick=${() => open(p.id)}>${playerName(p)}</button>`)
             : isAdmin ? html`<button class="btn btn-quiet" onClick=${() => openMember(m.id)}>Привязать Steam</button>` : html`<span class="muted">Без Steam</span>`}</span>
         </li>`;
       })}</ul></div>`}
@@ -116,8 +116,8 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
         <div><dt>Имя в Discord</dt><dd>${m.username}</dd></div>
         ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}
         ${isAdmin && html`<div><dt>Доступ к сайту</dt><dd>${!profile ? 'Ещё не входил' : { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: { Рекрут: 'Чат рекрутов', Резерв: 'Чат резерва и летопись' }[!profile.manual && clanStatus(st, m)] || 'Закрыт' }[profile.access]}</dd></div>`}
-        <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="link" onClick=${() => open(p.id)}>${playerName(p)}</button>
-          ${isAdmin && !p.main_id && html`<${Busy} class="link muted-link" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
+        <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="name" onClick=${() => open(p.id)}>${playerName(p)}</button>
+          ${isAdmin && !p.main_id && html`<${Busy} class="act act-dim" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>${ic('x')}Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>
     ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
       onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: steam[0] ? playerName(steam[0]) : m.nick, avatar: m.avatar_url })} />`}

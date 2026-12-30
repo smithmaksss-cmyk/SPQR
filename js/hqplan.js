@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy } from './ui.js';
+import { store, attempt, fail, toast, Dialog, Busy, ic } from './ui.js';
 import { MARKS, LAYERS, glyph } from './marks.js';
 import { usePictures, PickButton, Picked } from './pictures.js';
 
@@ -86,7 +86,7 @@ function NewPlan({ st, first }) {
       <${Picked} pics=${pics} /><div class="actions plan-pick"><${PickButton} pics=${pics} label="Выбрать картинку" text="Выбрать картинку" cls="btn" />${pics.list.length > 0 && html`<${Busy} class="btn btn-main" onClick=${() => make()}>Открыть доску</${Busy}>`}</div></section>
     ${o?.server_addr && html`<section class="panel"><h2>Карта сервера</h2><p class="muted">На ней сразу будут квадраты, как в игре: сайт сам подпишет, где какое место.</p>
       ${!d ? html`<p class="muted">Ищу карту сервера…</p>` : maps.length ? html`<ul class="plan-maps">${maps.map(({ m, name }) => html`<li key=${m.image}><img src=${m.image} alt="" loading="lazy" /><b>${name}</b><small class="muted">Размер ${m.size}</small><${Busy} class="btn" onClick=${() => make(m)}>Взять эту карту</${Busy}></li>`)}</ul>` : html`<p class="muted">Карту сервера найти не вышло. Загрузи скриншот.</p>`}</section>`}
-    <p><a href="#/hq/plan">${first ? 'Назад' : 'Назад к плану'}</a></p></div>`;
+    <p><a class="act" href="#/hq/plan">${ic('left')}${first ? 'Назад' : 'Назад к плану'}</a></p></div>`;
 }
 
 /* ---------- Доска ---------- */
@@ -337,7 +337,7 @@ function Board({ plan, can, order }) {
           : html`<li key=${m.id} class=${`plan-place ${pick === m.id ? 'on' : ''}`} style=${{ '--ink': INK[m.c]?.[0] }}><button type="button" class="plan-go" onClick=${() => show(m)}><b>${number(m)}</b><span><strong>${m.t}</strong>${m.square && html`<em>${m.square}</em>`}</span></button>
             ${m.note && html`<p>${m.note}</p>`}
             ${home?.place === m.id ? html`<p class="plan-home">Живём здесь</p>` : ''}
-            ${can && html`<div class="plan-do">${home?.place !== m.id && order && html`<button type="button" class="link" onClick=${() => settle(m)}>Жить здесь</button>`}<button type="button" class="link" onClick=${() => { setEdit({ ...m, square: m.square || '', note: m.note || '' }); setPick(m.id); }}>Изменить</button><button type="button" class="link" onClick=${() => hide([m.id])}>Убрать</button></div>`}</li>`))}</ol>
+            ${can && html`<div class="plan-do">${home?.place !== m.id && order && html`<button type="button" class="act" onClick=${() => settle(m)}>${ic('home')}Жить здесь</button>`}<button type="button" class="act" onClick=${() => { setEdit({ ...m, square: m.square || '', note: m.note || '' }); setPick(m.id); }}>${ic('pen')}Изменить</button><button type="button" class="act" onClick=${() => hide([m.id])}>${ic('x')}Убрать</button></div>`}</li>`))}</ol>
         ${can && html`<div class="plan-end">${drawn.length > 0 && html`<button type="button" class="btn btn-quiet" onClick=${() => hide(drawn)}>Стереть рисунки</button>`}<button type="button" class="btn btn-quiet" onClick=${() => setAsk('name')}>Переименовать</button><button type="button" class="btn btn-quiet" onClick=${() => setAsk('drop')}>Удалить карту</button></div><p class="muted">Всё сохраняется сразу, остальные видят пометки через несколько секунд.</p>`}</aside>
     </div>
     ${ask === 'drop' && html`<${Dialog} title="Удалить карту?" onClose=${() => setAsk(null)}><p>Карта «${plan.title}», все места и рисунки на ней исчезнут у всех.</p><div class="actions"><button class="btn" onClick=${() => setAsk(null)}>Назад</button><${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.planDo('plan_drop', { p_id: plan.id }), 'Карта удалена')) location.hash = '#/hq/plan'; }}>Удалить карту</${Busy}></div></${Dialog}>`}

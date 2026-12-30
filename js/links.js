@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Confirm, Wordmark, copy } from './ui.js';
+import { store, attempt, Busy, Confirm, Wordmark, copy, ic } from './ui.js';
 
 /* Вход и обязательные привязки. Что закрыто, решает база: здесь только подсказки и кнопки */
 // Без Discord профиль ни к чему не привязан, остальное нужно только при новом входе
@@ -23,7 +23,7 @@ export function GoogleGate({ st }) {
     ${st.linkError && html`<p class="notice">${st.linkError}</p>`}
     ${st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён в Supabase.</p>` : html`<${Busy} class="btn btn-main btn-big" onClick=${() => link('google')}>Привязать Google</${Busy}>`}
     <p class="muted">Твой профиль, роль и статистика останутся. Google передаст сайту имя, аватар и почту, пароль вводится на его странице.</p>
-    <p class="gate-foot"><a href="#/tickets">Не получается, написать админам</a><button type="button" class="link" onClick=${() => store.signOut()}>Выйти</button></p></div></main>`;
+    <p class="gate-foot"><a class="act" href="#/tickets">${ic('tickets')}Не получается, написать админам</a><button type="button" class="act" onClick=${() => store.signOut()}>${ic('out')}Выйти</button></p></div></main>`;
 }
 
 /* Привязка Telegram. Обычно хватает кнопки, но «Старт» доходит до бота не у всех: на этот случай даём ту же команду текстом */

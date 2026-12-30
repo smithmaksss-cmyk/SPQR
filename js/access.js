@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Dialog, Busy, Confirm, Avatar, Status, Bans, CopyId, WriteDiscord, WriteTelegram, hours } from './ui.js';
+import { store, attempt, Dialog, Busy, Confirm, Avatar, Status, Bans, CopyId, WriteDiscord, WriteTelegram, hours, ic } from './ui.js';
 import { clanStatus } from './status.js';
 import { NewLogin, useMissing } from './links.js';
 import { HOW, NAME as SEEN, isNow } from './seen.js';
@@ -69,12 +69,12 @@ function PersonCard({ st, p, line, isOwner, onClose, open, openMember }) {
       <div><dt>Telegram</dt><dd>${!d ? '…' : !tg ? 'Не привязан' : `${tg.name || 'Без имени'}${tg.username ? `, @${tg.username}` : ', без @ника'}${tg.started ? '' : ', боту не писал'}`}</dd></div>
       ${tg?.chats.length > 0 && html`<div><dt>В чатах</dt><dd>${tg.chats.join(', ')}</dd></div>`}
       ${roles.length > 0 && html`<div><dt>Роли</dt><dd>${roles.map((r) => r.name).join(', ')}</dd></div>`}</dl>
-      ${m && html`<p><button type="button" class="link" onClick=${() => go(() => openMember(m.id))}>Карточка Discord и роли</button></p>`}</section>
+      ${m && html`<p><button type="button" class="act" onClick=${() => go(() => openMember(m.id))}>${ic('discord')}Карточка Discord и роли</button></p>`}</section>
     <section class="person-part"><h3>Steam</h3>${!players.length ? html`<p class="muted">Не привязан.</p>` : html`<ul class="person-steam">${players.map((x) => html`<li key=${x.id}><${Avatar} src=${playerAvatar(x)} name=${playerName(x)} />
-        <span><button type="button" class="link" onClick=${() => go(() => open(x.id))}>${playerName(x)}</button><small>${x.rust_hours != null ? `${hours(x.rust_hours)} в Rust` : 'Часы скрыты'}${x.rust_hours_2w ? `, ${hours(x.rust_hours_2w)} за 2 недели` : ''}</small></span>
+        <span><button type="button" class="name" onClick=${() => go(() => open(x.id))}>${playerName(x)}</button><small>${x.rust_hours != null ? `${hours(x.rust_hours)} в Rust` : 'Часы скрыты'}${x.rust_hours_2w ? `, ${hours(x.rust_hours_2w)} за 2 недели` : ''}</small></span>
         <span><${Status} p=${x} />${(x.vac_bans > 0 || x.game_bans > 0) && html`<${Bans} p=${x} />`}</span><${CopyId} id=${x.steam_id} /></li>`)}</ul>`}</section>
     <section class="person-part"><h3>Последний раз в сети</h3>${!d ? html`<p class="muted">Загружаем…</p>` : !seen.length ? html`<p class="muted">Отметок пока нет.</p>` : html`<dl class="facts">${seen.map(([k, x]) => html`<div key=${k}><dt>${SEEN[k]}</dt><dd title=${fmtFull(x.at)}>${isNow(x) ? 'Сейчас' : ago(x.at)}${HOW[x.how] ? html` <span class="muted">${HOW[x.how]}</span>` : ''}</dd></div>`)}</dl>`}</section>
-    <section class="person-part"><h3>История</h3>${!log ? html`<p class="muted">Загружаем…</p>` : !log.length ? html`<p class="muted">Записей пока нет.</p>` : html`<${Log} list=${all ? log : log.slice(0, 6)} />${log.length > 6 && !all && html`<button type="button" class="link" onClick=${() => setAll(true)}>Показать всё: ${log.length}</button>`}`}</section>
+    <section class="person-part"><h3>История</h3>${!log ? html`<p class="muted">Загружаем…</p>` : !log.length ? html`<p class="muted">Записей пока нет.</p>` : html`<${Log} list=${all ? log : log.slice(0, 6)} />${log.length > 6 && !all && html`<button type="button" class="act" onClick=${() => setAll(true)}>${ic('down')}Показать всё: ${log.length}</button>`}`}</section>
   </${Dialog}>`;
 }
 

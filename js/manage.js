@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Busy } from './ui.js';
+import { store, attempt, Busy, ic } from './ui.js';
 import { plural, people, fmtMsk } from './logic.js';
 
 /* «Управление»: один список разделов вместо трёх рядов вкладок. Адреса страниц прежние, старые закладки работают */
@@ -11,6 +11,7 @@ export const SECTIONS = [
   ['Чаты Telegram', [['telegram', 'Кто в чатах', 'Все люди в чатах, исключить лишних'], ['telegram/main', 'Гражданство', 'Кого убрать и кого позвать в чат'], ['telegram/gone', 'Исключённые', 'Кому закрыт вход'], ['telegram/bot', 'Бот', 'Подключение и ссылки на сайт', true]]],
   ['Сайт', [['settings/home', 'Главная страница', 'Рассказ о клане, новости, каналы'], ['settings/chats', 'Чаты Discord', 'Какие чаты видны на сайте и кому', true], ['settings/status', 'Статусы', 'Роли гражданина, резерва и рекрута'], ['settings/ranks', 'Ранги и права', 'Какая роль Discord что открывает'], ['settings/upkeep', 'Надбавка', 'Правила расчёта в Топе']]],
 ];
+const PIC = { meets: 'meets', 'meets/came': 'done', 'meets/send': 'telegram', 'meets/log': 'chronicle', settings: 'auth', 'settings/applications': 'tickets', 'settings/usage': 'chart', telegram: 'players', 'telegram/main': 'me', 'telegram/gone': 'out', 'telegram/bot': 'bot', 'settings/home': 'home', 'settings/chats': 'discord', 'settings/status': 'hq', 'settings/ranks': 'shield', 'settings/upkeep': 'plus' };
 const SAME = { 'meets/new': 'meets', 'meets/edit': 'meets', 'meets/call': 'meets', 'meets/past': 'meets' };
 const pathOf = (route) => { const two = route.slice(0, 2).join('/'); return SAME[two] || (SECTIONS.some(([, l]) => l.some(([k]) => k === two)) ? two : route[0]); };
 export const manageBadges = (st, waiting, meets) => ({ meets, settings: waiting - (st.applications || []).filter((a) => a.status === 'new').length, 'settings/applications': (st.applications || []).filter((a) => a.status === 'new').length, 'telegram/main': st.tgTodo || 0 });
@@ -41,7 +42,7 @@ export function ManagePage({ st, isOwner, badges }) {
     <div class="manage-top"><section class="panel"><h2>Ждёт тебя</h2>${todo.length ? html`<ul class="todo">${todo.map(([k, t, act]) => html`<li key=${k}><span>${t}</span><a class="btn" href=${`#/${k}`}>${act}</a></li>`)}</ul>` : html`<p class="muted">Всё разобрано.</p>`}</section>
       <section class="panel"><h2>Ближайший сбор</h2>${next ? html`<p class="next-meet"><a href="#/meets">${next.title}</a><span class="muted">${fmtMsk(next.starts_at)}</span><span>Будут: ${yes}, не ответили из позванных: ${new Set(next.told?.filter((t) => !t.via.startsWith('chat') && !next.answers.some((a) => a.id === t.id)).map((t) => t.id)).size}</span></p>` : html`<p class="muted">Сборов не назначено.</p>`}
         <p class="actions-left"><a class="btn btn-main" href="#/meets/new">Новый сбор</a><a class="btn" href="#/meets/send">Написать людям</a></p></section></div>
-    <div class="manage-map">${SECTIONS.map(([t, l]) => html`<section key=${t}><h2>${t}</h2><ul>${l.filter(([, , , own]) => !own || isOwner).map(([k, label, why]) => html`<li key=${k}><a href=${`#/${k}`}>${label}</a><span class="muted">${why}</span></li>`)}</ul></section>`)}</div></section>`;
+    <div class="manage-map">${SECTIONS.map(([t, l]) => html`<section key=${t}><h2>${t}</h2><ul>${l.filter(([, , , own]) => !own || isOwner).map(([k, label, why]) => html`<li key=${k}><a class="tile-go" href=${`#/${k}`}>${ic(PIC[k])}<span><b>${label}${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</b><small>${why}</small></span></a></li>`)}</ul></section>`)}</div></section>`;
 }
 
 /* Полоса «ещё не ушло»: видна на любой странице, пока отправку можно остановить */

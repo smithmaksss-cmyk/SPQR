@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search, copy } from './ui.js';
+import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search, copy, ic } from './ui.js';
 import { plural, people, fmtFull, ago } from './logic.js';
 import { clanStatus } from './status.js';
 import { openBot, BotHelp } from './links.js';
@@ -68,8 +68,8 @@ export function Recipients({ st, p, openMember, meet, start = 'Граждани�
   const segs = [...(meet ? [['going', 'Собирались'], ['silent', 'Не ответили']] : []), ...TIERS, ['', 'Все']];
   return html`<div class="to">
     ${p.rooms.length > 0 && html`<div class="to-rooms"><h3>В чаты</h3><div>${p.rooms.map((r) => html`<label class="to-room" key=${keyOf(r)}><${Tick} on=${p.has(r.via, r.id)} label=${`Чат ${r.title}`} onChange=${(on) => p.set([keyOf(r)], on)} /><span>${r.title}<small>${r.via === 'chat_tg' ? 'Telegram' : 'Discord'}${told.has(r.id) ? ', уже звали' : ''}</small></span></label>`)}</div></div>`}
-    <div class="to-people"><h3>Лично</h3><span class="to-quick">${last.length > 0 && html`<button type="button" class="link" onClick=${() => p.only(last)}>Как в прошлый раз (${last.length})</button>`}
-      ${p.total > 0 && html`<button type="button" class="link" onClick=${() => p.only([])}>Снять всё</button>`}</span></div>
+    <div class="to-people"><h3>Лично</h3><span class="to-quick">${last.length > 0 && html`<button type="button" class="act" onClick=${() => p.only(last)}>${ic('redo')}Как в прошлый раз (${last.length})</button>`}
+      ${p.total > 0 && html`<button type="button" class="act" onClick=${() => p.only([])}>${ic('x')}Снять всё</button>`}</span></div>
     <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник" />
       <div class="segments" role="group" aria-label="Кого показать">${segs.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${tier === k} onClick=${() => setTier(k)}>${label} ${p.clan.filter((x) => fits(x, k)).length}</button>`)}</div></div>
     <div class="panel list-panel to-list"><table><thead><tr><th>Кому</th>${head('discord')}${head('telegram')}</tr></thead>
@@ -92,7 +92,7 @@ const night = (soon) => { const h = Number(new Date().toLocaleString('en-GB', { 
 /* Последний шаг перед отправкой: сколько людей потревожим и когда уйдёт */
 export function Care({ p, urgent, setUrgent, soon }) {
   const rooms = p.by('chat').length;
-  return html`<div class="care">${p.dm > 0 && html`<p class="notice"><b>В личку: ${people(p.dm)}.</b> Каждый получит уведомление на телефон.${rooms > 0 ? html` <button type="button" class="link" onClick=${p.noDm}>Отправить только в чаты</button>` : ''}</p>`}
+  return html`<div class="care">${p.dm > 0 && html`<p class="notice"><b>В личку: ${people(p.dm)}.</b> Каждый получит уведомление на телефон.${rooms > 0 ? html` <button type="button" class="act" onClick=${p.noDm}>${ic('discord')}Отправить только в чаты</button>` : ''}</p>`}
     <p class="muted">Уйдёт через ${urgent ? '15 секунд' : 'минуту'}, до этого отправку можно отменить.${p.dm > 0 && !urgent ? `${night(soon) ? ' Сейчас ночь, личные письма подождут до 9:00 МСК.' : ''} Больше трёх писем в сутки одному человеку бот не отправит.` : ''}</p>
     ${p.dm > 0 && html`<label class="check"><input type="checkbox" checked=${urgent} onChange=${(e) => setUrgent(e.target.checked)} /><span>Срочно: отправить сразу, даже ночью и сверх трёх писем</span></label>`}</div>`;
 }
@@ -188,7 +188,7 @@ export function Chat({ st, b, isOwner, openMember }) {
     if (r.link) setByHand({ link: r.link, name: nick(i.discord_id)?.nick }); else toast(`Приглашение ушло в ${VIA[r.via]}`);
   });
   const check = () => attempt(async () => { const r = await store.tgDo({ action: 'check' }); setTotal(r.total); await store.loadBoard(); }, 'Чат сверен');
-  const face = (r) => { const m = nick(r.discord_id); return html`<span class="to-who"><${Avatar} src=${m?.avatar_url} name=${m?.nick || r.name} key=${m?.avatar_url} /><span class="who-text"><span class="who-name">${m ? html`<button class="link" onClick=${() => openMember(m.id)}>${m.nick}</button>` : r.name}</span><span class="who-sub">${[m && r.name, at(r.username)].filter(Boolean).join(', ')}</span></span></span>`; };
+  const face = (r) => { const m = nick(r.discord_id); return html`<span class="to-who"><${Avatar} src=${m?.avatar_url} name=${m?.nick || r.name} key=${m?.avatar_url} /><span class="who-text"><span class="who-name">${m ? html`<button class="name" onClick=${() => openMember(m.id)}>${m.nick}</button>` : r.name}</span><span class="who-sub">${[m && r.name, at(r.username)].filter(Boolean).join(', ')}</span></span></span>`; };
   return html`<div class="tg-chat">
     <div class="wipe-line"><div><h2>${chat?.title || 'Основной чат'}</h2><p class="muted">Бот знает в чате ${people(b.room.length)}${total ? ` из ${total}, считая ботов` : ''}. Остальных узнает, когда они напишут в чат или привяжут Telegram.</p></div><${Busy} class="btn" onClick=${check}>Сверить сейчас</${Busy}></div>
     ${chat && !(chat.can_ban && chat.can_invite) && html`<p class="notice">Боту не хватает прав. Сделай его админом чата и включи «Блокировка участников» и «Пригласительные ссылки», потом нажми «Сверить сейчас».</p>`}

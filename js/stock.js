@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Confirm } from './ui.js';
+import { store, attempt, fail, PageHead, Confirm, ic } from './ui.js';
 import { ago, fmtFull } from './logic.js';
 import { Pic, Step, NAV } from './raid.js';
 import { usePlan } from './plan.js';
@@ -89,7 +89,7 @@ const Bill = ({ rows, short }) => html`<table class="depot-bill"><thead><tr><th>
 function Plan({ p, stock, can, dep }) {
   const r = useLate(() => (p.plan.length ? raidPlan(p.plan, stock, can) : null), [dep, JSON.stringify(p.plan)]);
   if (!p.plan.length) return html`<aside class="panel depot-goal"><h2>План рейда</h2><p class="muted">Выбери стены и двери во вкладке <a href="#/raid">«Взрывчатка»</a>. Они сами появятся здесь, и сайт скажет, хватит ли склада.</p></aside>`;
-  return html`<aside class="panel depot-goal"><header><h2>План рейда</h2><a href="#/raid">Добавить цели</a></header>
+  return html`<aside class="panel depot-goal"><header><h2>План рейда</h2><a class="act" href="#/raid">${ic('plus')}Добавить цели</a></header>
     <ul class="plan-list plan-short">${p.plan.map(([id, k]) => html`<li key=${id}><${Pic} src=${targetOf(id).img} name=${targetOf(id).name} /><span>${targetOf(id).name}</span><${Step} value=${k} label=${targetOf(id).name} onChange=${(v) => p.put(id, v)} /></li>`)}</ul>
     ${r === undefined ? html`<p class="muted">Считаю…</p>` : !r ? html`<p class="notice">Отметь хотя бы одну взрывчатку, которую умеете крафтить.</p>` : html`
       <p class=${`depot-verdict ${r.ok ? 'enough' : 'lack'}`}>${r.ok ? 'Склада хватает' : 'Склада не хватает'}</p>

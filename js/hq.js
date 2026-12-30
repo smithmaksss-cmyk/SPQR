@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Busy, Cross, Linkify, copy } from './ui.js';
+import { store, attempt, fail, toast, PageHead, Dialog, Busy, Cross, Linkify, copy, ic } from './ui.js';
 import { PlanPage } from './hqplan.js';
 import { fmtMsk, fmtFull, ago, plural } from './logic.js';
 
@@ -95,7 +95,7 @@ function Order({ o, can }) {
 }
 function Code({ x }) {
   const [on, setOn] = useState(false);
-  return html`<li><span>${x.name || 'Пароль'}</span><button class="hq-code" aria-pressed=${on} onClick=${() => setOn(!on)} title=${on ? 'Скрыть' : 'Показать'}>${on ? x.code : 'Показать'}</button><button class="link" onClick=${() => copy(x.code, 'Пароль скопирован')}>Скопировать</button></li>`;
+  return html`<li><span>${x.name || 'Пароль'}</span><button class="hq-code" aria-pressed=${on} onClick=${() => setOn(!on)} title=${on ? 'Скрыть' : 'Показать'}>${on ? x.code : 'Показать'}</button><button class="act act-icon" title="Скопировать пароль" aria-label="Скопировать пароль" onClick=${() => copy(x.code, 'Пароль скопирован')}>${ic('copy')}</button></li>`;
 }
 // Где живём. Правится прямо здесь, без формы приказа, и в Discord не уходит
 function Home({ home, can }) {
@@ -105,7 +105,7 @@ function Home({ home, can }) {
     ${f ? html`<form onSubmit=${save}><label class="field"><span>Квадрат</span><input autofocus maxlength="20" placeholder="K14" value=${f.square} onInput=${(e) => setF({ ...f, square: e.target.value })} /></label>
         <label class="field"><span>Пояснение</span><textarea rows="3" maxlength="600" placeholder="У реки, со стороны супермаркета" value=${f.note} onInput=${(e) => setF({ ...f, note: e.target.value })}></textarea></label>
         <div class="actions"><button type="button" class="btn" onClick=${() => setF(null)}>Отмена</button><button class="btn btn-main">Сохранить</button></div></form>`
-      : home ? html`${home.square && html`<p class="hq-square">${home.square}</p>`}${home.note && html`<p class="hq-body">${home.note}</p>`}<p class="muted">${home.by}, ${ago(home.at)}.${home.place && html` <a href="#/hq/plan">Показать на плане</a>`}</p>`
+      : home ? html`${home.square && html`<p class="hq-square">${home.square}</p>`}${home.note && html`<p class="hq-body">${home.note}</p>`}<p class="muted">${home.by}, ${ago(home.at)}.${home.place && html` <a class="act" href="#/hq/plan">${ic('map')}Показать на плане</a>`}</p>`
       : html`<p class="muted">${can ? 'Пока не выбрали. Впиши квадрат или отметь место во вкладке «План».' : 'Пока не выбрали.'}</p>`}</section>`;
 }
 function MapCard({ m }) {
@@ -118,13 +118,13 @@ function Next({ n, onTake }) {
   const when = (t) => fmtMsk(new Date(t));
   if (!n.map) return html`<p class="hq-vote">Карту следующего вайпа выберут игроки. <a href=${n.url} target="_blank" rel="noopener noreferrer">Голосование на Rustoria</a> откроется ${when(n.starts)}.</p>`;
   return html`<div class="hq-guess"><${MapCard} m=${n.map} /><div><h3>${n.open ? 'Лидирует в голосовании за следующий вайп' : 'Победила в голосовании за следующий вайп'}</h3>
-    <p class="muted">${n.votes} из ${n.total} ${plural(n.total, 'голоса', 'голосов', 'голосов')}.${n.open && n.ends ? ` Голосование идёт до ${when(n.ends)}, лидер ещё может смениться.` : ''} <a href=${n.url} target="_blank" rel="noopener noreferrer">Открыть голосование</a></p>
+    <p class="muted">${n.votes} из ${n.total} ${plural(n.total, 'голоса', 'голосов', 'голосов')}.${n.open && n.ends ? ` Голосование идёт до ${when(n.ends)}, лидер ещё может смениться.` : ''} <a class="act" href=${n.url} target="_blank" rel="noopener noreferrer">${ic('ext')}Открыть голосование</a></p>
     ${onTake && html`<button type="button" class="btn" onClick=${() => onTake(n.map)}>Взять эту карту</button>`}</div></div>`;
 }
 function Old({ list }) {
   if (!list.length) return html`<p class="muted">Прошлых приказов ещё нет.</p>`;
   return html`<ul class="cards">${list.map((o) => html`<li class="panel hq-old" key=${o.id}><header><h2>${o.server_name}</h2><span class="muted">${fmtFull(o.created_at)}, ${o.by_name}</span></header>
-    ${o.goal && html`<p><strong>Цель:</strong> ${o.goal}</p>`}${o.body && html`<p class="hq-body">${o.body}</p>`}${o.map && html`<p><a href=${o.map.url || o.map.image} target="_blank" rel="noopener noreferrer">${mapName(o.map)}</a></p>`}</li>`)}</ul>`;
+    ${o.goal && html`<p><strong>Цель:</strong> ${o.goal}</p>`}${o.body && html`<p class="hq-body">${o.body}</p>`}${o.map && html`<p><a class="act" href=${o.map.url || o.map.image} target="_blank" rel="noopener noreferrer">${ic('map')}${mapName(o.map)}</a></p>`}</li>`)}</ul>`;
 }
 
 /* ---------- Форма ---------- */

@@ -27,7 +27,7 @@ function WithBoard({ page, ...props }) {
 }
 function Face({ st, p, openMember }) {
   const m = p.discord_id && st.discord_members.find((x) => x.id === p.discord_id);
-  return html`<span class="to-who"><${Avatar} src=${m?.avatar_url} name=${m?.nick || p.name || '?'} key=${m?.avatar_url} /><span class="who-text"><span class="who-name">${m ? html`<button type="button" class="link" onClick=${() => openMember(m.id)}>${m.nick}</button>` : p.name || 'Без имени'}</span><span class="who-sub">${[m && p.name, at(p.username)].filter(Boolean).join(', ') || `ID ${p.tg_id}`}</span></span></span>`;
+  return html`<span class="to-who"><${Avatar} src=${m?.avatar_url} name=${m?.nick || p.name || '?'} key=${m?.avatar_url} /><span class="who-text"><span class="who-name">${m ? html`<button type="button" class="name" onClick=${() => openMember(m.id)}>${m.nick}</button>` : p.name || 'Без имени'}</span><span class="who-sub">${[m && p.name, at(p.username)].filter(Boolean).join(', ') || `ID ${p.tg_id}`}</span></span></span>`;
 }
 
 /* ---------- Люди ---------- */
