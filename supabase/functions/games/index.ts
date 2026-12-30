@@ -176,12 +176,18 @@ Deno.serve(async (req) => {
   try {
     if (body.action === "me" && !isCron) {
       if (!mySteam) return reply({ error: "Сначала привяжи Steam" }, 400);
-      const { data: p } = await db.from("players").select("id, steam_id, player_games(synced_at)").eq("steam_id", mySteam).maybeSingle();
+      const { data: p } = await db.from("players").select("id, main_id").eq("steam_id", mySteam).maybeSingle();
       if (!p) return reply({ error: "Твоего Steam нет в базе" }, 404);
-      const last = (p as any).player_games?.synced_at;
-      if (last && Date.now() - Date.parse(last) < ME_PAUSE_MS) return reply({ skipped: true });
-      await one({ id: p.id, steam_id: p.steam_id, dota_at: null }, true);
-      return reply({ updated: 1 });
+      // Вместе с основным обновляем и остальные аккаунты этого человека
+      const main = p.main_id ?? p.id;
+      const { data: all, error } = await db.from("players").select("id, steam_id, player_games(synced_at)").or(`id.eq.${main},main_id.eq.${main}`).limit(6);
+      if (error) throw error;
+      const mine = (all ?? []).filter((x: any) => !x.player_games?.synced_at || Date.now() - Date.parse(x.player_games.synced_at) >= ME_PAUSE_MS);
+      if (!mine.length) return reply({ skipped: true });
+      const res = await Promise.allSettled(mine.map((x: any) => one({ id: x.id, steam_id: x.steam_id, dota_at: null }, true)));
+      const bad = res.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+      if (bad && res.every((r) => r.status === "rejected")) throw bad.reason;
+      return reply({ updated: res.filter((r) => r.status === "fulfilled").length });
     }
     if (body.action !== "sync") return reply({ error: "Неверный запрос" }, 400);
     const { data: free } = await db.rpc("games_claim", { min_seconds: isCron ? 60 : 300 });
