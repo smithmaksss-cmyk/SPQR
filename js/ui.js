@@ -10,7 +10,7 @@ export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
 if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
-  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve', 'new'].includes(params.get('demo')) ? params.get('demo') : 'owner')
+  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve', 'new', 'half'].includes(params.get('demo')) ? params.get('demo') : 'owner')
   : new LiveStore();
 
 export const byName = (a, b) => playerName(a).localeCompare(playerName(b), 'ru');

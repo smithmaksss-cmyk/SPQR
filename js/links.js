@@ -5,6 +5,10 @@ import { store, attempt, Busy, Confirm, copy } from './ui.js';
 // Без Discord профиль ни к чему не привязан, остальное нужно только при новом входе
 export const needLinks = (st) => st.phase === 'pending' && !!st.logins && (!st.logins.discord || (st.logins.on && !st.logins.ok));
 
+// Сайт узнал своего: есть роль клана или он в составе. Таким заявку не предлагаем
+export const isOurs = (st) => ['pending', 'ready'].includes(st.phase) && !!st.logins?.clan;
+export const leftLinks = (st) => { const l = st.logins; return [['Google', !l.on || l.google], ['Discord', l.discord], ['Steam', !l.on || l.steam], ['Telegram', !l.on || l.telegram || l.no_telegram]].filter(([, ok]) => !ok).map(([n]) => n).join(', '); };
+
 const link = (provider) => attempt(() => store.linkLogin(provider));
 const LinkGoogle = ({ st }) => (st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён в Supabase.</p>` : html`<${Busy} class="btn btn-main" onClick=${() => link('google')}>Привязать Google</${Busy}>`);
 
@@ -42,7 +46,7 @@ export function LinksPanel({ st, lead }) {
   ];
   const list = l.on ? all : all.slice(1, 2), left = list.filter(([, ok]) => !ok).length;
   return html`<section class="panel links"><h2>${left > 1 ? 'Осталось привязать аккаунты' : 'Остался один шаг'}</h2>
-    <p class="muted">${lead || (l.waits ? 'Доступ к базе у тебя есть, он откроется сразу после привязки.' : 'После этого база откроется сама, если у тебя есть роль клана.')} Пока работают YouTube, тикеты и профиль.</p>
+    <p class="muted">${l.clan ? 'Ты уже в клане, заявка не нужна. Привяжи оставшееся, и доступ откроется сам.' : lead || 'Уже в клане? Привяжи аккаунты: сайт узнает тебя по роли в Discord, и база откроется сама.'} Пока работают YouTube, тикеты и профиль.</p>
     ${st.linkError && html`<p class="notice">${st.linkError}</p>`}
     <ol>${list.map(([name, ok, done, why, act, more], i) => html`<li key=${name} class=${ok ? 'done' : ''}><span class="link-no" aria-hidden="true">${ok ? '✓' : i + 1}</span>
       <div><h3>${name}</h3><p>${ok ? done : why}</p></div>${!ok && html`<div class="links-act">${act}</div>`}${!ok && more}</li>`)}</ol></section>`;

@@ -2043,3 +2043,5 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .use-face { padding: 12px 14px; }
   .use-body { padding: 0 14px 14px; }
 }
+
+.hero-hint { max-width: 46ch; margin-top: 18px; text-shadow: 0 1px 6px rgb(0 0 0 / .8); }

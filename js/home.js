@@ -1,5 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { Linkify, Wordmark } from './ui.js';
+import { needLinks, isOurs, leftLinks } from './links.js';
 import { Video, ChannelHead, Dot, tubeNews, forHome } from './youtube.js';
 import { fmtDay } from './logic.js';
 import { Countdown } from './wipe.js';
@@ -38,6 +39,8 @@ function HeroFilm() {
 export function Home({ st }) {
   const pub = st.pub;
   const inside = st.phase === 'ready' || !!st.tier;
+  // Вошёл, но ещё не всё привязал: зовём привязать, а не вступать
+  const ours = isOurs(st), need = needLinks(st);
   const isAdmin = inside && ['owner', 'admin'].includes(st.me.access);
   const site = pub?.site || { tagline: 'Клан в Rust', about: '' };
   const news = pub?.news || [];
@@ -54,7 +57,9 @@ export function Home({ st }) {
           <p class="hero-line">${site.tagline}</p>
           <div class="hero-actions">
             ${inside ? html`<a class="btn btn-main btn-plate" href="#/players">Открыть базу клана</a>`
-              : html`<a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a>`}</div></div>
+              : ours || need ? html`<a class="btn btn-main btn-plate" href="#/me">${need ? 'Привязать аккаунты' : 'Мой профиль'}</a>`
+              : html`<a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a>`}</div>
+          ${!inside && (ours || need) && html`<p class="hero-hint">${ours && need ? `Ты в клане. Чтобы открыть базу, осталось привязать: ${leftLinks(st)}.` : ours ? 'Ты в списке клана, но доступ к базе пока закрыт. Напиши админу.' : html`Уже в клане? Привяжи аккаунты, и база откроется сама. Ещё нет? <a href="#/apply">Подай заявку</a>`}</p>`}</div>
         <${Countdown} time=${site.wipe_time} />
       </div>
     </header>
@@ -65,7 +70,7 @@ export function Home({ st }) {
         ${site.manifest ? html`<div class="creed-text"><h2>Манифест</h2><${Text}>${site.manifest}</${Text}></div>`
           : html`<div class="creed-text"><h2>Сенат и народ Рима</h2><p>SPQR, Senatus Populusque Romanus. Этими четырьмя буквами римляне подписывали монеты и общественные постройки. Теперь под ними играет наш клан.</p></div>`}</section>
       ${site.about && html`<section class="about"><h2>О клане</h2><div><${Text}>${site.about}</${Text}></div></section>`}
-      ${!inside && html`<section class="join-steps"><h2>Как вступить</h2><ol>
+      ${!inside && !ours && html`<section class="join-steps"><h2>Как вступить</h2><ol>
         <li class="panel"><h3>Заполните анкету</h3><p>Вход на сайт, тринадцать вопросов и правила клана. Ответы увидит только глава.</p></li>
         <li class="panel"><h3>Дождитесь решения</h3><p>Бот пришлёт ответ в личные сообщения Discord. Статус всегда виден на странице заявки.</p></li>
         <li class="panel"><h3>Пройдите испытание</h3><p>Бот выдаст роль рекрута, и откроется чат рекрутов. Сыграйте с нами пару дней: после гражданства откроется вся база клана.</p></li></ol>
