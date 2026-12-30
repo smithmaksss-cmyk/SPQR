@@ -115,6 +115,7 @@ export class LiveStore extends Base {
       this.timers.events ||= setTimeout(() => this.pushEvents(), 60_000);
     }
   }
+  lastBoard() { return this.run(this.db.rpc('last_board')); }
   usageBoard() { return this.run(this.db.rpc('usage_board')); }
   usagePeople(p_days) { return this.run(this.db.rpc('usage_people', { p_days })); }
 

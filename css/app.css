@@ -2071,3 +2071,20 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .plog-row.is-loss > span { color: var(--red-text); }
 .plog-all { margin: 14px 0; padding: 18px 20px; }
 @media (max-width: 760px) { .plog-row strong { flex: 1 1 60%; } .plog-row strong + span { flex-basis: 100%; padding-left: 60px; } }
+
+/* Последний раз в сети */
+.stats-view { margin-bottom: 20px; width: fit-content; justify-self: start; }
+.seen-list { list-style: none; padding: 0; margin: 14px 0; }
+.seen-list li { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; padding: 12px 18px; border-top: 1px solid var(--line); }
+.seen-list li:first-child { border-top: 0; }
+.seen-who { align-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.seen-who strong { min-width: 0; overflow-wrap: anywhere; }
+.seen-cell { display: grid; min-width: 0; line-height: 1.35; }
+.seen-cell b { font-weight: 500; }
+.seen-cell small, .seen-label, .seen-none { color: var(--dim); font-size: 14px; }
+.seen-last b { color: var(--gold); font-weight: 600; }
+.seen-cell.is-now b { color: #8fd17a; font-weight: 600; }
+.seen-notes { display: grid; gap: 8px; max-width: 80ch; margin-top: 18px; }
+.seen-notes b { color: var(--text); font-weight: 600; }
+@media (max-width: 1000px) { .seen-list li { grid-template-columns: repeat(3, minmax(0, 1fr)); } .seen-who { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .seen-list li { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; } .seen-last { grid-column: 1 / -1; } }

@@ -126,6 +126,11 @@ export class DemoStore extends Base {
   async loadProviders() {}
   async linkLogin(p) { this.set({ logins: { ...this.state.logins, [p]: true } }); }
   async setNewLogin(on) { this.set({ logins: { ...this.state.logins, on } }); }
+  async lastBoard() {
+    const at = (min, how) => ({ at: new Date(Date.now() - min * 6e4).toISOString(), how }), has = { telegram: true, steam: true, discord: true };
+    return { silent: ['Кассия', 'Друз'], people: [{ id: 'u2', name: 'Децим', avatar: null, has, seen: { telegram: at(190, 'reaction'), steam: at(2, 'rust'), discord: at(3000, 'voice') }, site: at(50).at }, { id: 'u3', name: 'Флавия', avatar: null, has, seen: { telegram: at(14, 'chat'), steam: at(700, 'online'), discord: at(9000, 'message') }, site: at(2900).at },
+      { id: 'u5', name: 'Тит', avatar: null, has, seen: { steam: at(5200, 'rust'), telegram: at(7000, 'button') }, site: at(9100).at }, { id: 'u8', name: 'Агриппа', avatar: null, has: { telegram: false, steam: false, discord: false }, seen: {}, site: at(1500).at }] };
+  }
   async usageBoard() {
     const W = { hq: 40, discord: 34, wipe: 26, players: 18, home: 22, raid: 14, meets: 12, chronicle: 9, youtube: 8, me: 6, tickets: 3, genes: 2 }, S = { hq: ['main', 'plan', 'old'], raid: ['main', 'stock', 'eco'], wipe: ['main', 'cs', 'recap'], discord: ['main', 'members'], meets: ['main', 'send'] };
     const A = { message: 21, answer: 9, mark: 7, stock: 6, comment: 3, meet: 1 }, rows = [], day = (n) => new Date(Date.now() - n * 864e5 + 3 * 36e5).toISOString().slice(0, 10);

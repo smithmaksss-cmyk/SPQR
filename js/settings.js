@@ -6,6 +6,7 @@ import { ChatSettings } from './chat.js';
 import { StatusSettings } from './status.js';
 import { AccessList } from './access.js';
 import { UsagePage } from './usage.js';
+import { SeenPage } from './seen.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
 const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка'], ['settings/usage', 'Статистика']];
@@ -23,10 +24,17 @@ export function SettingsPage({ st, area, isOwner, sub }) {
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
     ${current === 'settings/ranks' && html`<${Ranks} st=${st} isOwner=${isOwner} />`}
     ${current === 'settings/status' && html`<${StatusSettings} key=${st.links ? 'ready' : 'wait'} st=${st} isOwner=${isOwner} />`}
-    ${current === 'settings/usage' && html`<${UsagePage} />`}
+    ${current === 'settings/usage' && html`<${StatsPage} />`}
     ${current === 'settings/home' && st.pub?.site && html`<${HomeEditor} st=${st} />`}
     ${current === 'settings/upkeep' && html`<${Upkeep} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />`}
   </section>`;
+}
+
+/* Статистика: заходы на сайт и последний раз в сети */
+function StatsPage() {
+  const [view, setView] = useState('site');
+  return html`<div class="segments stats-view" role="group" aria-label="Что показать">${[['site', 'Посещения сайта'], ['seen', 'Последний раз в сети']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${t}</button>`)}</div>
+    ${view === 'seen' ? html`<${SeenPage} />` : html`<${UsagePage} />`}`;
 }
 
 /* Ранги */

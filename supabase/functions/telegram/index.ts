@@ -245,8 +245,12 @@ async function seatNow(s: any, user: any) {
   if (now) await sql("tg_seen", { p_chat: s.main_chat, p_rows: [seat(now.user ?? user, isIn(now), { boss: isBoss(now) })] });
 }
 
+// Отметка «последний раз в сети». Боту Telegram этого не говорит, поэтому судим по тому, что человек делает сам
+const active = (id: number, how: string) => sql("tg_active", { p_tg: id, p_how: how }).catch(() => null);
+
 // Нажали кнопку под сообщением о сборе
 async function onButton(c: any) {
+  await active(c.from.id, "button");
   const m = String(c.data ?? "").match(/^m:([0-9a-f-]{36}):(yes|maybe|no)$/);
   const r = m ? await sql("meet_reply", { p_via: "telegram", p_who: String(c.from.id), p_id: m[1], p_answer: m[2] }).catch(() => null) : null;
   await tg("answerCallbackQuery", { callback_query_id: c.id, text: (r?.text ?? "Не получилось записать ответ. Попробуй ещё раз").slice(0, 190), show_alert: !r?.ok });
@@ -261,10 +265,16 @@ async function onUpdate(u: any) {
     return;
   }
   const s = await state();
+  if ((s.hook_version ?? 1) < HOOK) await hook(s).catch(() => {});
   if (u.chat_member) {
     const { chat, new_chat_member: m, invite_link } = u.chat_member;
     if (!isRoom(s, chat.id) || m.user.is_bot) return;
     await sql("tg_seen", { p_chat: chat.id, p_rows: [seat(m.user, isIn(m), { boss: isBoss(m), link: invite_link?.name ?? null, banned: isOut(m) })] });
+    return;
+  }
+  if (u.message_reaction) {
+    const r = u.message_reaction;
+    if (r.user && !r.user.is_bot && r.new_reaction?.length && isRoom(s, r.chat.id)) await active(r.user.id, "reaction");
     return;
   }
   const m = u.message;
@@ -280,7 +290,7 @@ async function onUpdate(u: any) {
     const rows = (m.new_chat_members ?? []).filter((x: any) => !x.is_bot).map((x: any) => seat(x, true));
     if (m.left_chat_member && !m.left_chat_member.is_bot) rows.push(seat(m.left_chat_member, false));
     // Написал в чат, значит, сидит в нём. Самого текста не касаемся
-    else if (m.from && !m.from.is_bot && !m.sender_chat && Date.now() - (recent.get(`${m.chat.id}:${m.from.id}`) ?? 0) > 600_000) { recent.set(`${m.chat.id}:${m.from.id}`, Date.now()); rows.push(seat(m.from, true)); }
+    else if (m.from && !m.from.is_bot && !m.sender_chat && Date.now() - (recent.get(`${m.chat.id}:${m.from.id}`) ?? 0) > 600_000) { recent.set(`${m.chat.id}:${m.from.id}`, Date.now()); rows.push(seat(m.from, true)); await active(m.from.id, "chat"); }
     if (rows.length) await sql("tg_seen", { p_chat: m.chat.id, p_rows: rows });
     return;
   }
@@ -289,6 +299,7 @@ async function onUpdate(u: any) {
   const start = String(m.text ?? "").match(/^\/start(?:@\w+)?(?:\s+([0-9a-f]{32}))?\s*$/);
   if (start) {
     const r = await sql("tg_start", { p_code: start[1] ?? null, p_tg: m.from.id, p_name: nameOf(m.from), p_username: m.from.username ?? null });
+    await active(m.from.id, "bot");
     // Пока сайт не открыт людям, ссылок на него бот не даёт
     const site = s.site_links === true;
     if (r.bad_code) return void await say(site ? `Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me\nЕсли ссылку дал админ, попроси у него новую.` : "Ссылка устарела. Попроси у админа клана новую.");
@@ -297,6 +308,7 @@ async function onUpdate(u: any) {
     await seatNow(s, m.from);
     return;
   }
+  await active(m.from.id, "bot");
   if (/^\/id\b/.test(m.text ?? "")) return void await say(`Твой Telegram ID: ${m.from.id}`);
   if (/^\/stop\b/.test(m.text ?? "")) { await sql("tg_silent", { p_tg: m.from.id }); await say("Уведомления отключены. Включить снова: /start"); return; }
   await say("Я только присылаю уведомления и ответов не читаю. По делу пиши главам клана.");
@@ -304,11 +316,11 @@ async function onUpdate(u: any) {
 
 /* ---------- Действия с сайта ---------- */
 // Список событий, которые присылает Telegram. Добавил новое, подними версию: бот подпишется сам
-const HOOK = 2;
+const HOOK = 3;
 async function hook(s: any) {
   await tg("setWebhook", {
     url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram`, secret_token: s.secret, max_connections: 10,
-    allowed_updates: ["message", "my_chat_member", "chat_member", "callback_query"], drop_pending_updates: !s.connected_at,
+    allowed_updates: ["message", "my_chat_member", "chat_member", "callback_query", "message_reaction"], drop_pending_updates: !s.connected_at,
   });
   await sql("tg_hooked", { p_version: HOOK });
   known = null;
