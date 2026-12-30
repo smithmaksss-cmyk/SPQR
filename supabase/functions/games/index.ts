@@ -7,7 +7,7 @@ const DOTA = "https://api.opendota.com/api";
 // Без этого OpenDota не считает Turbo, а у некоторых в клане это почти все матчи
 const ALL_MODES = "?significant=0";
 const RUST = 252490, CS = 730, DOTA2 = 570;
-// OpenDota без ключа: 60 запросов в минуту. На игрока уходит до четырёх
+// OpenDota без ключа: 60 запросов в минуту и 3000 в день на адрес, а адрес у функций общий. На игрока уходит до пяти
 const PER_RUN = 10;
 const FRESH_MIN = 360;
 const DOTA_FRESH_MS = 5 * 3_600_000;
@@ -86,10 +86,24 @@ async function cs(p: Due) {
   await save("game_stats", { player_id: p.id, game: "cs", status: "ok", stats, updated_at: now() });
 }
 
+// Запросы с ключом платные, поэтому сначала спрашиваем бесплатно, а ключ достаём, только когда лимит кончился
+const dotaKey = () => { const all = Deno.env.toObject(); return (all.OPENDOTA_API_KEY ?? all[Object.keys(all).find((k) => /dota/i.test(k)) ?? ""] ?? "").trim(); };
+async function openDota(path: string, method = "GET", paid = false): Promise<Response> {
+  const key = dotaKey();
+  let res: Response;
+  try {
+    res = await fetch(DOTA + path, { method, headers: paid && key ? { Authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(15_000) });
+  } catch { throw new SourceError("OpenDota не отвечает"); }
+  if (res.status === 429 && key && !paid) return await openDota(path, method, true);
+  if (res.status === 429) throw new SourceError("OpenDota просит подождать");
+  if (res.status === 400 && paid) { console.error("opendota key refused"); throw new SourceError("OpenDota не принял ключ"); }
+  return res;
+}
+
 // Имена героев одни на весь запуск: новые герои появляются сами
 let heroNames: Promise<Map<number, string>> | null = null;
 function heroes() {
-  heroNames ??= fetch(`${DOTA}/heroes`, { signal: AbortSignal.timeout(15_000) }).then(async (r) => {
+  heroNames ??= openDota("/heroes").then(async (r) => {
     if (!r.ok) throw new SourceError("OpenDota не отвечает");
     return new Map<number, string>((await r.json()).map((h: any) => [h.id, h.localized_name]));
   }).catch(() => { heroNames = null; return new Map<number, string>(); });
@@ -100,12 +114,7 @@ function heroes() {
 const SEARCH_MS = 15_000;
 async function dota(p: Due, seen: boolean, wait: boolean) {
   const account = String(BigInt(p.steam_id) - 76561197960265728n);
-  const get = async (path: string, method = "GET") => {
-    let res: Response;
-    try { res = await fetch(`${DOTA}/players/${account}${path}`, { method, signal: AbortSignal.timeout(15_000) }); } catch { throw new SourceError("OpenDota не отвечает"); }
-    if (res.status === 429) throw new SourceError("OpenDota просит подождать");
-    return res;
-  };
+  const get = (path: string, method = "GET") => openDota(`/players/${account}${path}`, method);
   const score = async () => { const r = await get(`/wl${ALL_MODES}`); return r.ok ? await r.json() : null; };
   const about = await get("");
   if (!about.ok && about.status !== 404) return;
@@ -200,6 +209,8 @@ Deno.serve(async (req) => {
       if (bad && res.every((r) => r.status === "rejected")) throw bad.reason;
       return reply({ updated: res.filter((r) => r.status === "fulfilled").length });
     }
+    // Проверка ключа OpenDota: есть ли он и принимают ли его. Сам ключ не показываем
+    if (body.action === "dota_key" && isCron) return reply({ has: !!dotaKey(), ok: dotaKey() ? await openDota("/heroes", "GET", true).then((r) => r.ok, () => false) : false });
     if (body.action !== "sync") return reply({ error: "Неверный запрос" }, 400);
     const { data: free } = await db.rpc("games_claim", { min_seconds: isCron ? 60 : 300 });
     if (!free) return reply({ skipped: true });
