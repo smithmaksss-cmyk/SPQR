@@ -424,13 +424,13 @@ export class LiveStore extends Base {
     const wrap = (rows) => rows.map(({ player_id, status, ...stats }) => ({ player_id, status, stats }));
     this.set({ gamesTop: { libs, cs: wrap(cs), dota: wrap(dota) } });
   }
-  // Просит OpenDota поискать мои матчи прямо сейчас
+  // Просит OpenDota поискать мои матчи прямо сейчас. Возвращает, сколько нашлось
   async checkDota() {
     const r = await this.games('me', { dota: true });
     if (r.skipped) throw new AppError('Проверка была только что. Подожди 20 секунд.');
     await this.loadGamesTop();
     const own = new Set(this.state.players.filter((p) => p.steam_id === this.state.me.steam_id).flatMap((p) => this.state.players.filter((x) => (x.main_id || x.id) === (p.main_id || p.id)).map((x) => x.id)));
-    if (!this.state.gamesTop.dota.some((x) => own.has(x.player_id) && x.status === 'ok')) throw new AppError('Матчей пока не видно. Если настройку включил только что, проверь ещё раз через час.');
+    return Math.max(0, ...this.state.gamesTop.dota.filter((x) => own.has(x.player_id) && x.status === 'ok').map((x) => x.stats.win + x.stats.lose));
   }
   async loadPlayerGames(id) {
     const [libs, rows] = await Promise.all([

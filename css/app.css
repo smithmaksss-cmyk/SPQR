@@ -1490,7 +1490,53 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .recap-nom footer b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .recap-group + .muted { margin-top: 24px; }
 .recap-late { margin-bottom: 10px; }
-.dota-me { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+/* Как попасть в топ Dota 2 */
+.dg { padding: 26px 28px; margin-bottom: 26px; border-top: 3px solid var(--gold); }
+.dg h2 { font-size: 34px; }
+.dg header p { margin-top: 6px; font-size: 17px; color: var(--dim); }
+.dg-steps { list-style: none; margin: 22px 0 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.dg-steps h3 { display: flex; align-items: center; gap: 12px; margin: 16px 0 6px; font-size: 20px; }
+.dg-steps h3 b { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 4px; background: var(--gold); color: #121419; font: 800 28px/1 var(--display); }
+.dg-steps p { color: var(--dim); }
+.dg-pic { position: relative; display: grid; align-content: center; gap: 12px; height: 148px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--dim); font-size: 14px; overflow: hidden; }
+.dg-bar { display: block; height: 8px; border-radius: 4px; background: var(--raised); }
+.dg-hit { position: relative; border-radius: 4px; box-shadow: 0 0 0 3px var(--gold); color: var(--text); font-weight: 600; }
+.dg-hand { position: absolute; right: -12px; bottom: -18px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .6)); }
+.dg-top { align-content: start; padding: 0; }
+.dg-top > div { display: flex; align-items: center; gap: 16px; height: 62px; padding: 0 16px; background: var(--raised); }
+.dg-top .dg-bar { background: var(--edge); }
+.dg-top .dg-hit { display: grid; place-items: center; width: 42px; height: 42px; background: var(--field); }
+.dg-tabs > div { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.dg-tabs .dg-hit { padding: 7px 10px; }
+.dg-tick { padding-right: 24px; }
+.dg-tick > b { color: var(--text); font-size: 16px; }
+.dg-tick .dg-hit { display: flex; align-items: center; gap: 9px; width: fit-content; padding: 8px 12px 8px 9px; line-height: 1.25; }
+.dg-tick .dg-hit > svg:first-child { flex: none; }
+.dg footer { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; }
+.dg footer > p { flex: 1 1 300px; color: var(--dim); }
+.dg footer > p b { color: var(--text); overflow-wrap: anywhere; }
+.dg-go { min-height: 56px; padding: 0 28px; font-size: 18px; }
+.dg-wait { position: relative; flex: 1 1 260px; padding-top: 14px; color: var(--dim); }
+.dg-wait::before, .dg-wait i { content: ''; position: absolute; left: 0; top: 0; height: 6px; border-radius: 3px; }
+.dg-wait::before { right: 0; background: var(--raised); }
+.dg-wait i { background: var(--gold); transition: width 1s linear; }
+.dg-fail { margin-top: 20px; padding: 16px 20px; border-left: 3px solid var(--red); background: var(--field); }
+.dg-fail ol { list-style: decimal; margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+.dg-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px; margin-bottom: 20px; }
+.dg-won { display: flex; align-items: center; gap: 20px; padding: 22px 26px; margin-bottom: 26px; border-left: 4px solid #8fd17a; }
+.dg-won > i { color: #8fd17a; } .dg-won > i svg { width: 44px; height: 44px; display: block; }
+.dg-won p { color: var(--dim); }
+.dg-in { padding: 0; margin: 0; border: 0; } .dg-in .dg-steps { margin-top: 4px; } .dg-in .dg-tabs span:last-child { display: none; } .dg-in .dg-tabs > div { gap: 10px; } .dg-in .dg-tabs { padding: 0 12px; font-size: 13px; }
+@media (max-width: 900px) {
+  .dg { padding: 20px 16px; } .dg-in { padding: 0; }
+  .dg h2 { font-size: 29px; }
+  .dg-steps { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .dg-pic { height: 124px; }
+  .dg footer { flex-direction: column; align-items: stretch; }
+  .dg footer > p, .dg-wait { flex: none; }
+  .dg footer > .act { align-self: start; }
+  .dg-go { justify-content: center; width: 100%; }
+}
 .recap-card { width: 100%; border: 1px solid var(--line); margin: 6px 0 14px; }
 /* Склад */
 .depot { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 26px; align-items: start; }

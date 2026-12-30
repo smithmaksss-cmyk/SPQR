@@ -517,7 +517,14 @@ export class DemoStore extends Base {
   }
   async loadPlayerGames(id) { this.set({ playerGames: { ...this.state.playerGames, [id]: this.gamesOf(this.state.players.find((p) => p.id === id)) } }); }
   async syncGames() {}
-  async checkDota() { throw new AppError('Матчей пока не видно. Если настройку включил только что, проверь ещё раз через час.'); }
+  // В примере с первого раза не находим, со второго находим
+  async checkDota() {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    if (!this.dotaTry) { this.dotaTry = true; return 0; }
+    const me = this.state.players.find((p) => p.steam_id === this.state.me.steam_id), { gamesTop } = this.state;
+    this.set({ gamesTop: { ...gamesTop, dota: [...gamesTop.dota.filter((x) => x.player_id !== me?.id), { ...gamesTop.dota.find((x) => x.status === 'ok'), player_id: me?.id }] } });
+    return 654;
+  }
   async syncStats() {}
   async setAccess(id, access) {
     await this.update('profiles', { id }, access === 'auto' ? { manual: false } : { access, manual: true });
