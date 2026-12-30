@@ -658,7 +658,6 @@ export class LiveStore extends Base {
   homeAt(id) { const old = recall('spqr-home'); if (old?.id === id && !this.state.homeLayout) this.set({ homeLayout: old.layout }); }
   keepHome(layout) { keep('spqr-home', { id: this.state.me?.id, layout }); this.merge({ homeLayout: layout }); }
   async loadHome() { const { layout, ...home } = await this.run(this.db.rpc('home_board')); this.merge({ home }); this.keepHome(layout); }
-  async sharePlay(p_on) { await this.run(this.db.rpc('play_share', { p_on })); await this.loadHome(); }
   async arrangeHome(p) { await this.run(this.db.rpc('home_arrange', { p })); this.keepHome(p); }
   /* Доска задач */
   async loadBoard2() { const n = (this.boardAt = (this.boardAt || 0) + 1), board = await this.run(this.db.rpc('board_get')); if (n === this.boardAt) this.merge({ board }); }

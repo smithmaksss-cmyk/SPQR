@@ -32,8 +32,7 @@ function Play({ st, openMember }) {
     ${list.map(([addr, l]) => html`<div class="play-server" key=${addr}><div class="play-top"><h3>${l[0].server || addr}${addr === ours && html`<span class="play-ours">Сервер клана</span>`}</h3>
         <span class="play-go"><a class="btn btn-main" href=${`steam://connect/${addr}`}>Залететь</a><button type="button" class="act act-icon" title="Скопировать команду для консоли" aria-label="Скопировать команду для консоли" onClick=${() => copy(`client.connect ${addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>${ic('copy')}</button></span></div>${faces(l)}</div>`)}
     ${idle.length > 0 && html`<div class="play-server"><h3>В Rust, сервер не виден</h3>${faces(idle)}</div>`}
-    ${[...games].map(([g, l]) => html`<div class="play-server" key=${g}><h3>${g}</h3>${faces(l)}</div>`)}
-    ${st.me.steam_id && html`<p class="play-share"><span class="muted">${b.open ? 'Видно всех, кто сейчас играет. Данные из открытых профилей Steam.' : 'Ты скрыт: твою игру видят только админы.'}</span><button type="button" class="act" onClick=${() => attempt(() => store.sharePlay(!b.open), b.open ? 'Клан больше не видит, где ты играешь' : 'Клан снова видит, где ты играешь')}>${ic('eye')}${b.open ? 'Скрыть меня' : 'Показать меня'}</button></p>`}</section>`;
+    ${[...games].map(([g, l]) => html`<div class="play-server" key=${g}><h3>${g}</h3>${faces(l)}</div>`)}</section>`;
 }
 
 function Voice({ st, openMember }) {
