@@ -408,8 +408,8 @@ export class DemoStore extends Base {
     this.sentNotes = [{ id, kind: 'post', by_name: 'Ты', body, pictures: await this.uploadPictures(pics), go_at, keep_hours: opts.keep, at: new Date().toISOString(), targets: targets.map((t) => ({ ...t, name: (this.state.discord_members.find((m) => m.id === t.id)?.nick || this.state.meets.rooms.find((r) => r.id === t.id).title), state: 'wait' })) }, ...this.sentNotes];
     return targets.length;
   }
-  async loadHome() { const adm = this.access !== 'viewer', m = this.state.discord_members, one = (i, x) => ({ id: `clan${i}`, discord_id: m[i].id, ...x }), rust = { game: 'Rust', rust: true, server: '[EU] Пример Вайп Четверг x2', addr: '203.0.113.7:28015' };
-    this.set({ home: { all: adm, playing: [one(1, rust), one(5, rust), one(9, rust), one(3, { ...rust, server: 'Пример Vanilla Main', addr: '203.0.113.9:28015' }), one(7, { game: 'Counter-Strike 2', rust: false })] } }); }
+  async loadHome() { const adm = this.access !== 'viewer', m = this.state.discord_members, one = (i, x) => ({ id: `clan${i}`, discord_id: m[i].id, ...x }), rust = { game: 'Rust', app: '252490', rust: true, server: '[EU] Пример Вайп Четверг x2', addr: '203.0.113.7:28015' };
+    this.set({ home: { all: adm, playing: [one(1, rust), one(5, rust), one(9, rust), one(3, { ...rust, server: 'Пример Vanilla Main', addr: '203.0.113.9:28015' }), one(7, { game: 'Counter-Strike 2', app: '730', rust: false }), one(4, { game: 'Dota 2', app: '570', rust: false }), one(8, { game: 'Dota 2', app: '570', rust: false })] } }); }
   async arrangeHome(p) { this.set({ homeLayout: p }); }
   async loadBoard2() {
     const m = this.state.discord_members, back = (h) => new Date(Date.now() - h * 36e5).toISOString(), due = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
