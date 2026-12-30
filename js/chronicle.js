@@ -12,7 +12,9 @@ const byEntry = (list) => {
 const latest = (st) => [...st.chronicle].sort((a, b) => b.created_at.localeCompare(a.created_at));
 const talk = (n) => (n ? `${n} ${plural(n, 'комментарий', 'комментария', 'комментариев')}` : 'Без комментариев');
 const clean = (t) => (t || '').replace(/\u200b/g, '').trim();
-const Body = ({ text }) => text.split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p><${Linkify} text=${p} /></p>`);
+const Body = ({ text }) => text.split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p class="as-typed"><${Linkify} text=${p} /></p>`);
+// В коротком виде пустые строки убираем, а столбик остаётся столбиком
+const brief = (text) => String(text || '').trim().replace(/\n\s*\n/g, '\n');
 
 function Comments({ st, entry, list, isAdmin }) {
   const [all, setAll] = useState(false);
@@ -75,7 +77,7 @@ function EntryDialog({ entry, onClose }) {
 }
 
 const Feed = ({ list, talks, onPick }) => html`<ol class="feed-line">${list.map((e) => html`<li key=${e.id}><a href=${`#/chronicle/${e.id}`} onClick=${onPick && ((x) => { x.preventDefault(); onPick(e.id); })}>
-  <time datetime=${e.created_at}>${fmtDay(e.created_at)}</time><strong>${e.title}</strong><span class="feed-cut">${e.body}</span><span class="feed-talk">${talk((talks.get(e.id) || []).length)}</span></a></li>`)}</ol>`;
+  <time datetime=${e.created_at}>${fmtDay(e.created_at)}</time><strong>${e.title}</strong><span class="feed-cut as-typed">${brief(e.body)}</span><span class="feed-talk">${talk((talks.get(e.id) || []).length)}</span></a></li>`)}</ol>`;
 
 /* Лента сбоку на странице игроков */
 export function ChronicleSide({ st, isAdmin }) {
@@ -99,7 +101,7 @@ export function HomeChronicle({ st }) {
   return html`<section class="saga"><div class="saga-head"><h2>Летопись</h2><a class="btn" href="#/chronicle">Все записи</a></div>
     <div class=${rest.length ? 'saga-in' : ''}>
       <a class=${`panel saga-top ${top.pictures?.length ? 'pic-on' : ''}`} href=${`#/chronicle/${top.id}`}>${top.pictures?.length > 0 && html`<${Cover} key=${top.pictures[0]} path=${top.pictures[0]} />`}
-        <div class="saga-text"><time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut">${top.body}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></div></a>
+        <div class="saga-text"><time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut as-typed">${brief(top.body)}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></div></a>
       ${rest.length > 0 && html`<div class="panel"><${Feed} list=${rest.slice(0, 4)} talks=${talks} /></div>`}</div></section>`;
 }
 
@@ -110,7 +112,7 @@ export function ChronicleBlock({ st, isAdmin }) {
   return html`<section class="panel home-saga"><header class="home-block-head"><h2>Летопись</h2><a class="act" href="#/chronicle">${ic('chronicle')}Все записи</a></header>
     ${!top ? html`<p class="muted">${isAdmin ? 'Здесь появятся записи о вайпах. Первую пишут в «Летописи».' : 'Записей пока нет. Они появятся после вайпа.'}</p>`
       : html`<a class="home-entry" href=${`#/chronicle/${top.id}`}>${top.pictures?.length > 0 && html`<${Cover} key=${top.pictures[0]} path=${top.pictures[0]} />`}
-        <time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut">${top.body}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></a>
+        <time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut as-typed">${brief(top.body)}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></a>
       ${rest.length > 0 && html`<${Feed} list=${rest.slice(0, 3)} talks=${talks} />`}`}</section>`;
 }
 

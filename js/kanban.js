@@ -38,7 +38,7 @@ export function KanbanPage({ st, area }) {
     <div class="kan-line" data-scroll>${b.cols.map((c, i) => { const ids = drag.view(c.id, lists[c.id]).filter(fits); return html`<section class=${`kan-col ${c.done ? 'is-done' : ''}`} key=${c.id}>
         <header><h2>${c.title}</h2><span class="muted">${lists[c.id].length}</span><button type="button" class="icon-btn" title="Настроить колонку" aria-label=${`Настроить колонку: ${c.title}`} onClick=${() => setCol({ ...c, i })}><${Icon} name="more" /></button></header>
         <ul data-list=${c.id}>${ids.map((id) => { const t = byId.get(id), m = t.who && man(t.who), late = t.due && !c.done && t.due < today(); return html`<li key=${id} data-item=${id} class=${`kan-card ${drag.held === id ? 'is-held' : ''}`} tabindex="0" role="button" aria-label=${`Открыть задачу: ${t.title}`} ...${drag.grab(id)} onClick=${() => setEdit(t)} onKeyDown=${(e) => { if (e.key === 'Enter') setEdit(t); }}>
-          <b>${t.title}</b>${t.body && html`<p>${t.body}</p>`}
+          <b>${t.title}</b>${t.body && html`<p class="as-typed">${t.body}</p>`}
           ${(t.who || t.due) && html`<footer>${t.who && html`<span class="kan-who"><${Avatar} src=${m?.avatar_url} name=${m?.nick || '?'} key=${m?.avatar_url} />${m?.nick || 'Нет на сервере'}</span>`}${t.due && html`<time class=${late ? 'is-late' : ''} datetime=${t.due}>${late ? 'Просрочено, ' : 'до '}${day(t.due)}</time>`}</footer>`}</li>`; })}</ul>
         <${Quick} col=${c.id} /></section>`; })}</div>
     ${edit && html`<${TaskDialog} st=${st} b=${b} t=${edit} onClose=${() => setEdit(null)} />`}

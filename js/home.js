@@ -8,7 +8,7 @@ import { HomeChronicle } from './chronicle.js';
 
 // Абзацы и ссылки из обычного текста
 export function Text({ children }) {
-  return String(children || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p><${Linkify} text=${p} /></p>`);
+  return String(children || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => html`<p class="as-typed"><${Linkify} text=${p} /></p>`);
 }
 
 const Standard = ({ url }) => {
