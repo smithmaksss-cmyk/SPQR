@@ -143,7 +143,7 @@ export function Rank({ rank }) {
 export function Status({ p }) {
   if (!('persona_state' in p)) return null;
   const s = steamStatus(p);
-  return html`<span class=${`status status-${s.kind}`}>${s.text}</span>`;
+  return html`<span class=${`status status-${s.kind}`} title=${s.kind === 'game' && p.game_name ? `Играет в ${p.game_name}` : s.text}><span>${s.text}</span></span>`;
 }
 
 export function Who({ p, rank, onOpen, sub, tag }) {

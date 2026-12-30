@@ -156,12 +156,21 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .who-static, .who-static:hover .who-name { cursor: default; color: inherit; }
 .who-text { display: grid; min-width: 0; }
 .who-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-sub { font-size: 14px; color: var(--dim); display: flex; gap: 10px; white-space: nowrap; overflow: hidden; }
+.who-sub { font-size: 14px; color: var(--dim); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
 .avatar { width: 42px; height: 42px; flex: none; object-fit: cover; display: block; background: var(--raised); border-radius: 4px; }
 .avatar-text { display: grid; place-items: center; font: 800 24px/1 var(--display); color: var(--dim); }
 .rank { color: var(--rank); }
-.status-rust { color: #8fd17a; }
-.status-on { color: var(--text); }
+/* Статус Steam: точка, цвет и обводка. Не в сети остаётся тусклым, чтобы те, кто сейчас тут, бросались в глаза */
+.status { --s: var(--dim); display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 1px 9px 1px 8px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--s) 12%, transparent); color: var(--s); font-size: 14px; line-height: 1.4; }
+.status::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--s); }
+.status-rust { --s: #8fd17a; }
+.status-on { --s: #6cbcf5; }
+.status-game { --s: #f0b63c; }
+.status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-sub .rank { flex: none; }
+.who-sub .status { min-width: 0; }
+.status-off, .status-none { border-color: transparent; background: none; padding-left: 0; }
+.status-off::before, .status-none::before { background: none; border: 2px solid currentColor; opacity: .7; }
 .steamid { background: none; border: 0; padding: 6px 0; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 .steamid:hover { color: var(--gold); }
 .roster-head, .roster .row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.4fr) 104px 104px 150px 150px; gap: 20px; }

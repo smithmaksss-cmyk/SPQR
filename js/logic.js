@@ -131,7 +131,7 @@ export function whereabouts(p) {
 export function steamStatus(p) {
   if (!p.synced_at) return { kind: 'none', text: 'Нет данных Steam' };
   if (p.game_id === RUST_APP_ID) return { kind: 'rust', text: 'В Rust' };
-  if (p.game_name || p.game_id) return { kind: 'on', text: p.game_name ? `Играет в ${p.game_name}` : 'В другой игре' };
+  if (p.game_name || p.game_id) return { kind: 'game', text: p.game_name || 'В другой игре' };
   if (p.persona_state > 0) return { kind: 'on', text: 'В сети' };
   if (p.is_public === false) return { kind: 'none', text: 'Профиль скрыт' };
   return { kind: 'off', text: 'Не в сети' };
