@@ -2258,8 +2258,7 @@ p > .act { margin-block: 3px; }
 .play-top .btn { min-height: 38px; padding: 0 15px; }
 .faces { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: -4px; }
 .face:disabled { cursor: default; background: none; }
-.play-share { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 16px; }
-.play-share small { display: block; color: var(--dim); font-size: 14px; margin-top: 2px; }
+.play-share { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 14px; font-size: 14px; }
 .home-order { border-top: 3px solid var(--red); }
 .home-order h3 { font: 700 30px/1.05 var(--display); overflow-wrap: anywhere; }
 .home-order p { margin-top: 10px; overflow-wrap: anywhere; }

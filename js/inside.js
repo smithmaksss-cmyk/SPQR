@@ -28,12 +28,12 @@ function Play({ st, openMember }) {
   const ours = st.hq?.now?.server_addr, list = [...servers].sort((a, c) => (c[0] === ours) - (a[0] === ours) || c[1].length - a[1].length);
   const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} />`)}</div>`;
   return html`<section class="panel"><${Head} title="Кто в игре" count=${b.playing.length} />
-    ${!b.playing.length && html`<p class="muted">${b.all ? 'Сейчас никто не играет.' : 'Сейчас никого не видно. Здесь те, кто сам включил показ.'}</p>`}
+    ${!b.playing.length && html`<p class="muted">Сейчас никто не играет.</p>`}
     ${list.map(([addr, l]) => html`<div class="play-server" key=${addr}><div class="play-top"><h3>${l[0].server || addr}${addr === ours && html`<span class="play-ours">Сервер клана</span>`}</h3>
         <span class="play-go"><a class="btn btn-main" href=${`steam://connect/${addr}`}>Залететь</a><button type="button" class="act act-icon" title="Скопировать команду для консоли" aria-label="Скопировать команду для консоли" onClick=${() => copy(`client.connect ${addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>${ic('copy')}</button></span></div>${faces(l)}</div>`)}
     ${idle.length > 0 && html`<div class="play-server"><h3>В Rust, сервер не виден</h3>${faces(idle)}</div>`}
     ${[...games].map(([g, l]) => html`<div class="play-server" key=${g}><h3>${g}</h3>${faces(l)}</div>`)}
-    ${st.me.steam_id && html`<label class="check play-share"><input type="checkbox" checked=${b.open} onChange=${async (e) => { const el = e.target, on = el.checked; if (!await attempt(() => store.sharePlay(on), on ? 'Клан видит, где ты играешь' : 'Показ выключен')) el.checked = !on; }} /><span>Показывать клану, где я играю<small>${b.all ? 'Ты видишь всех, потому что ты админ. Остальные видят только тех, кто включил показ.' : 'Без этой галочки твою игру видят только админы.'}</small></span></label>`}</section>`;
+    ${st.me.steam_id && html`<p class="play-share"><span class="muted">${b.open ? 'Видно всех, кто сейчас играет. Данные из открытых профилей Steam.' : 'Ты скрыт: твою игру видят только админы.'}</span><button type="button" class="act" onClick=${() => attempt(() => store.sharePlay(!b.open), b.open ? 'Клан больше не видит, где ты играешь' : 'Клан снова видит, где ты играешь')}>${ic('eye')}${b.open ? 'Скрыть меня' : 'Показать меня'}</button></p>`}</section>`;
 }
 
 function Voice({ st, openMember }) {
@@ -80,7 +80,7 @@ export function InsidePage(props) {
   }, []);
   const n = st.home?.playing.length || 0;
   const save = async (x) => { if (await attempt(() => store.arrangeHome(x), x ? 'Главная сохранена' : 'Блоки стоят как вначале')) setEdit(false); };
-  return html`<section class="inside"><${PageHead} title=${`Аве, ${(nickOf(st, st.me.discord_id)?.nick || st.me.display_name).replace(/\s*\(.*\)\s*$/, '')}`} lead=${n && st.home.all ? `${plural(n, 'Сейчас играет', 'Сейчас играют', 'Сейчас играют')} ${n} из клана.` : 'Что происходит в клане прямо сейчас.'}>
+  return html`<section class="inside"><${PageHead} title=${`Аве, ${(nickOf(st, st.me.discord_id)?.nick || st.me.display_name).replace(/\s*\(.*\)\s*$/, '')}`} lead=${n ? `${plural(n, 'Сейчас играет', 'Сейчас играют', 'Сейчас играют')} ${n} из клана.` : 'Что происходит в клане прямо сейчас.'}>
       ${!edit && html`<button type="button" class="btn" onClick=${() => { setEdit(true); setTimeout(() => { const y = document.querySelector('.cubes').getBoundingClientRect().top + scrollY - (innerWidth > 900 ? 92 : 12); scrollTo({ top: y, behavior: 'smooth' }); }, 60); }}>Настроить блоки</button>`}</${PageHead}>
     <${Cubes} now=${tidy(st.homeLayout)} edit=${edit} info=${(k) => BLOCKS[k]} render=${(k, w) => { const B = BLOCKS[k][3]; return html`<${B} ...${props} w=${w} />`; }} onSave=${save} onClose=${() => setEdit(false)} />
     ${!edit && html`<p class="home-out"><a class="act" href="#/">${ic('home')}Страница клана для гостей</a></p>`}</section>`;
