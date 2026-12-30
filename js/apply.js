@@ -1,7 +1,7 @@
 import { SignInButton, newLogin } from './legal.js';
 import { LinksPanel, needLinks, isOurs } from './links.js';
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, Wordmark, copy } from './ui.js';
+import { store, attempt, fail, toast, Dialog, Busy, Confirm, Linkify, Wordmark, CopyId } from './ui.js';
 import { parseSteam, fmtFull } from './logic.js';
 
 const QUESTIONS = [
@@ -172,7 +172,7 @@ export function Applications({ st }) {
         <dl class="answers">
           <div><dt>Discord</dt><dd>${who ? html`<a href=${`https://discord.com/users/${who.discord_id}`} target="_blank" rel="noopener noreferrer">${member?.nick || who.display_name}</a>, ${member ? 'есть на сервере' : 'на сервере нет'}` : 'Не входил через Discord'}</dd></div>
           ${QUESTIONS.map(([k, label]) => html`<div key=${k}><dt>${label}</dt><dd>${k === 'steam_url' ? html`<a href=${a.answers[k]} target="_blank" rel="noopener noreferrer">${a.answers[k]}</a>`
-          : k === 'steam_id' ? html`<button class="steamid" title="Скопировать SteamID" onClick=${() => copy(a.steam_id)}>${a.steam_id}</button>` : a.answers[k]}</dd></div>`)}</dl>
+          : k === 'steam_id' ? html`<${CopyId} id=${a.steam_id} />` : a.answers[k]}</dd></div>`)}</dl>
         ${a.reply && html`<div class="sent-reply"><p class="muted">Ответ от ${fmtFull(a.replied_at)}. ${DELIVERY[a.delivery] || 'Сообщение в Discord ещё не отправлено.'}</p><p class="apply-reply">${a.reply}</p>
           ${who && a.delivery !== 'sent' && html`<${Busy} class="btn" onClick=${() => deliver(a.id)}>Отправить ещё раз</${Busy}>`}</div>`}
         <div class="actions"><${Confirm} ask="Удалить" sure="Точно удалить" onYes=${() => attempt(() => store.remove('applications', { id: a.id }), 'Заявка удалена')} />

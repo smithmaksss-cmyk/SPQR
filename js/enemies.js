@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, copy } from './ui.js';
+import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId } from './ui.js';
 import { BanRights } from './status.js';
 import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull } from './logic.js';
 
@@ -91,13 +91,13 @@ function EnemyCard({ e, isAdmin, isOwner, onClose }) {
       <dl class="facts">
         ${e.steam_name && html`<div><dt>Ник в Steam</dt><dd>${e.steam_name}</dd></div>`}
         ${e.discord_name && html`<div><dt>Ник в Discord</dt><dd>${e.discord_name}</dd></div>`}
-        ${e.steam_id && html`<div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать" onClick=${() => copy(e.steam_id)}>${e.steam_id}</button></dd></div>`}
-        ${e.discord_id && html`<div><dt>ID в Discord</dt><dd><button class="steamid" title="Скопировать" onClick=${() => copy(e.discord_id, 'ID скопирован')}>${e.discord_id}</button></dd></div>`}
+        ${e.steam_id && html`<div><dt>SteamID</dt><dd><${CopyId} id=${e.steam_id} /></dd></div>`}
+        ${e.discord_id && html`<div><dt>ID в Discord</dt><dd><${CopyId} id=${e.discord_id} what="ID" /></dd></div>`}
         <div><dt>Добавлен</dt><dd>${fmtFull(e.banned_at)}${e.banned_by ? `, внёс ${e.banned_by}` : ''}</dd></div>
       </dl></div>
     ${(e.steam_id || e.bm_id || e.discord_id) && html`<p class="card-links"><${Links} e=${e} /></p>`}
     ${e.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${e.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />
-      ${a.steam_id && html`<button class="steamid" title="Скопировать" onClick=${() => copy(a.steam_id)}>${a.steam_id}</button>`}</li>`)}</ul></section>`}
+      ${a.steam_id && html`<${CopyId} id=${a.steam_id} />`}</li>`)}</ul></section>`}
     <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Пусто</span>`}</p></section>
     ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Бан в Discord снимается отдельно: Настройки → Статусы')) onClose(); }} />`}</div>
       <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}

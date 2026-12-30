@@ -178,7 +178,7 @@ export function Search({ value, onInput, label, autofocus }) {
 
 export const hours = (n) => (n == null ? '' : `${fmt(n)}\u00a0ч`);
 export const copy = (text, ok = 'SteamID скопирован') => navigator.clipboard.writeText(text)
-  .then(() => toast(ok), () => toast('Браузер не дал скопировать', { error: true }));
+  .then(() => { toast(ok); return true; }, () => { toast('Браузер не дал скопировать', { error: true }); return false; });
 
 export function SubNav({ items, current }) {
   const nav = useRef();
@@ -213,10 +213,17 @@ const ICONS = {
   cams: 'M4 5l13 3.500-1.500 5.500L2.500 10.500zM17 9.500l4 1-1 3.500-4-1M8 12.500l-1.500 5.500H3M3 15.500v5',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
+  copy: 'M9 9h11v11H9zM5.5 15H4V4h11v1.5',
+  done: 'M4.5 12.5l5 5 10-11',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   out: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
   me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c0-3.900 3.300-6.5 7.5-6.5s7.5 2.600 7.5 6.5',
 };
+export function CopyId({ id, what = 'SteamID' }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { if (done) { const t = setTimeout(() => setDone(false), 1600); return () => clearTimeout(t); } }, [done]);
+  return html`<button type="button" class=${done ? 'steamid is-done' : 'steamid'} title=${`Скопировать ${what}`} aria-label=${`Скопировать ${what} ${id}`} onClick=${async () => setDone(await copy(id, `${what} скопирован`))}><span>${id}</span><${Icon} name=${done ? 'done' : 'copy'} size=${17} /></button>`;
+}
 export const Icon = ({ name, size = 20 }) => html`<svg class="icon" viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" stroke-width=${name === 'more' ? 3 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
 
 export const Wordmark = () => html`<a class="wordmark" href="#/" aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;

@@ -1,5 +1,5 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
+import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, CopyId } from './ui.js';
 import { PlayerGames } from './games.js';
 import { MyTelegram } from './notify.js';
 import { SupportPanel } from './support.js';
@@ -12,7 +12,7 @@ const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick
 function MyAccounts({ list }) {
   return html`<div class="my-accounts"><h3>Другие мои аккаунты</h3>
     ${list.length > 0 && html`<ul>${list.map((a) => html`<li key=${a.id}><${Avatar} src=${a.avatar_url} name=${a.nickname || a.steam_id} key=${a.avatar_url} /><span class="who-text"><a class="who-name" href=${`https://steamcommunity.com/profiles/${a.steam_id}`} target="_blank" rel="noopener noreferrer">${a.nickname || a.steam_id}</a>
-      <span class="who-sub">${a.rust_hours != null ? `${hours(a.rust_hours)} в Rust` : a.steam_hours != null ? 'Steam не показывает Rust' : 'Часы появятся в течение получаса, если они открыты'}</span></span></li>`)}</ul>`}
+      <${CopyId} id=${a.steam_id} /><span class="who-sub">${a.rust_hours != null ? `${hours(a.rust_hours)} в Rust` : a.steam_hours != null ? 'Steam не показывает Rust' : 'Часы появятся в течение получаса, если они открыты'}</span></span></li>`)}</ul>`}
     ${list.length < 5 && html`<p class="muted">Играешь ещё с одного Steam? Добавь его, часы и статистика сложатся. На странице Steam войди в другой аккаунт. Убрать его потом сможет только админ.</p>
       <p><button class="btn" onClick=${() => attempt(async () => store.linkSteam(true))}>Добавить ещё аккаунт</button></p>`}</div>`;
 }
@@ -50,7 +50,7 @@ export function MePage({ st, waiting }) {
       <section class="panel"><h2>Steam</h2>
         ${p ? html`<dl class="facts">
             ${p.nickname && html`<div><dt>Ник</dt><dd>${p.nickname}</dd></div>`}
-            <div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button></dd></div>
+            <div><dt>SteamID</dt><dd><${CopyId} id=${p.steam_id} /></dd></div>
             ${['admin', 'owner'].includes(me?.access) && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
             <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? `${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null ? `, из них ${hours(p.rust_hours_2w)} в Rust` : ''}` : 'Скрыто настройками Steam'}</dd></div>
             <div><dt>Всего в Rust</dt><dd>${p.rust_hours != null ? hours(p.rust_hours) : noRust(p) ? 'Steam не показывает Rust' : 'Скрыто настройками Steam'}</dd></div>

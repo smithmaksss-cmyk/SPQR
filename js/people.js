@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import {
-  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, copy,
+  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId,
 } from './ui.js';
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
@@ -20,7 +20,7 @@ function Row({ p, rank, open, isAdmin }) {
     <span class="cell-hours" title="Во всех играх Steam за последние 2 недели">${p.steam_hours_2w != null && html`${hours(p.steam_hours_2w)}<small> за 2 нед.</small>`}</span>
     <span class="cell-hours" title="Всего в Rust">${p.rust_hours != null && html`${hours(p.rust_hours)}<small> в Rust</small>`}</span>
     <${Bans} p=${p} />
-    <button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button>
+    <${CopyId} id=${p.steam_id} />
   </li>`;
 }
 
@@ -157,7 +157,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
         <div><dt>Всего</dt><dd>${p.steam_hours != null || p.rust_hours != null ? [p.steam_hours != null && `${hours(p.steam_hours)} в Steam`, p.rust_hours != null && `${hours(p.rust_hours)} в Rust`].filter(Boolean).join(', ') : 'Скрыто настройками Steam'}</dd></div>
         ${p.vac_bans != null && html`<div><dt>Баны</dt><dd>${p.vac_bans || p.game_bans ? html`<${Bans} p=${p} />, последний ${p.days_since_ban} дн. назад` : 'Нет'}</dd></div>`}
         ${p.steam_created_at && html`<div><dt>Аккаунт создан</dt><dd>${new Date(p.steam_created_at).getFullYear()}</dd></div>`}
-        <div><dt>SteamID</dt><dd><button class="steamid" title="Скопировать SteamID" onClick=${() => copy(p.steam_id)}>${p.steam_id}</button></dd></div>
+        <div><dt>SteamID</dt><dd><${CopyId} id=${p.steam_id} /></dd></div>
         ${p.discord_id && html`<div><dt>Discord</dt><dd>${member ? html`<button class="link" onClick=${() => openMember(member.id)}>${member.nick}</button>` : p.discord_nick || p.discord_id}${p.in_discord === false && html`, <span class="gone">нет на сервере</span>`}</dd></div>`}
         ${homes.length > 0 && html`<div><dt>Авторизован</dt><dd class="homes">${homes.map((a) => html`<a class="home-link" key=${a.building_id} href=${`#/auth/${a.building_id}`}>${names.get(a.building_id)}</a>`)}</dd></div>`}
         ${!isAdmin && p.note && html`<div><dt>Заметка</dt><dd class="note">${p.note}</dd></div>`}
