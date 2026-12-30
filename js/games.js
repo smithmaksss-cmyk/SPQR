@@ -69,14 +69,12 @@ export function GamesTop({ st, kind, open }) {
   // Матчей не видно совсем: играет ли человек, узнать нельзя
   const unseen = kind === 'dota' && data ? crew.filter((x) => !list.some((y) => y.p === x.p)) : [];
   const self = st.me.steam_id && crew.find((x) => x.own.some((o) => o.steam_id === st.me.steam_id)), out = kind === 'dota' && data && (!self || unseen.includes(self) || closed.some((x) => x.p === self.p));
-  // Подсказка остаётся на экране и после удачной проверки, чтобы человек увидел ответ
-  const [guide, setGuide] = useState(false), [help, setHelp] = useState(false);
-  useEffect(() => { if (out) setGuide(true); }, [out]);
+  const [help, setHelp] = useState(false);
   const noHours = crew.filter((x) => !x.lib && x.own.some((o) => libs.get(o.id)?.hidden)).map((x) => x.p);
   return html`<section>
     <${PageHead} title=${page.title} lead=${page.lead} nav=${TOPS} current=${`wipe/${kind}`}>${kind === 'dota' && html`<button type="button" class="btn" onClick=${() => setHelp(true)}>Как попасть в топ</button>`}</${PageHead}>
-    ${kind === 'dota' && (guide || out) && html`<${DotaGuide} own=${self?.own || []} />`}
-    ${help && html`<${DotaHelp} onClose=${() => setHelp(false)} />`}
+    ${out && html`<${DotaGuide} own=${self?.own || []} />`}
+    ${help && html`<${DotaHelp} own=${self?.own || []} out=${out} onClose=${() => setHelp(false)} />`}
     <${Board} key=${kind} all=${list} cols=${page.cols} valueOf=${(g, k) => g[k]} show=${show} start=${page.start} open=${open} unknown="Данные закрыты"
       empty=${!data ? 'Загрузка…' : kind === 'all' ? 'Пока никого. Часы появятся, когда в Steam откроют игровую информацию.' : `Пока никто из списка не играл в ${page.name}, или часы скрыты в Steam.`} />
     <div class="stats-foot">

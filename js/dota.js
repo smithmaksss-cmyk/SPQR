@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, fail, Dialog, copy, ic } from './ui.js';
+import { store, fail, toast, Dialog, copy, ic } from './ui.js';
 import { plural, steamName } from './logic.js';
 
 /* Как попасть в топ Dota 2: три шага с картинками и проверка одной кнопкой */
@@ -19,33 +19,41 @@ const Steps = () => html`<ol class="dg-steps">
   <li><${Tabs} /><h3><b>2</b>Открой «Настройки»</h3><p>Это вкладка вверху открывшегося окна.</p></li>
   <li><${Tick} /><h3><b>3</b>Поставь галочку</h3><p>В разделе «Сообщество» найди «Общедоступная история матчей» и включи.</p></li></ol>`;
 
-export function DotaHelp({ onClose }) {
-  return html`<${Dialog} title="Как попасть в топ Dota 2" onClose=${onClose} wide><div class="dg dg-in"><${Steps} />
-    <p class="dg-note">Дальше на странице «Топ», «Dota 2» нажать «Готово, найди мои матчи». Новый матч играть не нужно, старые подтянутся сами.</p></div>
-    <div class="actions"><button type="button" class="btn" onClick=${() => copy(TEXT, 'Инструкция скопирована')}>Скопировать текстом</button><button type="button" class="btn btn-main" onClick=${onClose}>Понятно</button></div></${Dialog}>`;
+/* Кнопка проверки. own: мои аккаунты Steam на сайте, пустой список: Steam ещё не привязан */
+function Check({ own, onFound, children }) {
+  const [left, setLeft] = useState(null);
+  const [none, setNone] = useState(false);
+  const busy = left != null, names = own.map(steamName).join(' или ');
+  useEffect(() => { if (!busy) return; const t = setInterval(() => setLeft((x) => Math.max(0, x - 1)), 1000); return () => clearInterval(t); }, [busy]);
+  const check = async () => {
+    setNone(false); setLeft(WAIT);
+    try {
+      const n = await store.checkDota();
+      if (n) { toast(`Готово, ты в топе. Нашли ${n.toLocaleString('ru-RU')} ${plural(n, 'матч', 'матча', 'матчей')}`); onFound?.(); return; }
+      setNone(true);
+    } catch (e) { fail(e); }
+    setLeft(null);
+  };
+  return html`<div class="dg-foot">${own.length ? html`<button type="button" class="btn btn-main dg-go" disabled=${busy} onClick=${check}>${busy ? 'Ищем твои матчи…' : none ? 'Проверить ещё раз' : 'Готово, найди мои матчи'}</button>
+        ${busy ? html`<div class="dg-wait" role="status"><i style=${{ width: `${100 - (100 * left) / WAIT}%` }}></i><span>${left ? `Осталось примерно ${left} с, не закрывай страницу` : 'Ещё чуть-чуть'}</span></div>`
+          : html`<p>Новый матч играть не нужно, старые подтянутся сами. Галочку ставь на этом Steam: <b>${names}</b></p>`}`
+      : html`<a class="btn btn-main dg-go" href="#/me">Сначала привяжи Steam</a><p>Без него сайт не знает, чьи матчи искать.</p>`}
+      ${!busy && children}</div>
+    ${none && !busy && html`<div class="dg-fail" role="status"><h3>Матчи пока не нашлись. Проверь по порядку</h3><ol><li>Галочка «Общедоступная история матчей» точно стоит.</li><li>Dota запущена с того же Steam: ${names}.</li><li>Всё так? Подожди час и нажми «Проверить ещё раз». Иногда данные приходят не сразу.</li></ol></div>`}`;
 }
 
-/* own: мои аккаунты Steam на сайте. Пустой список: Steam ещё не привязан */
+/* Окно по кнопке в шапке. out: меня в топе ещё нет, тогда проверка прямо здесь */
+export function DotaHelp({ own, out, onClose }) {
+  return html`<${Dialog} title="Как попасть в топ Dota 2" onClose=${onClose} wide><div class="dg dg-in"><${Steps} />
+    ${out ? html`<${Check} own=${own} onFound=${onClose} />` : html`<p>Дальше на странице «Топ», «Dota 2» нажать «Готово, найди мои матчи». Новый матч играть не нужно, старые подтянутся сами.</p>`}</div>
+    <div class="actions"><button type="button" class="btn" onClick=${() => copy(TEXT, 'Инструкция скопирована')}>Скопировать текстом</button><button type="button" class=${`btn ${out ? '' : 'btn-main'}`} onClick=${onClose}>${out ? 'Закрыть' : 'Понятно'}</button></div></${Dialog}>`;
+}
+
+/* Подсказка на странице. Пропадает насовсем, когда матчи нашлись или человек не играет */
 export function DotaGuide({ own }) {
   const [off, setOff] = useState(() => { try { return localStorage.getItem(HIDE) === '1'; } catch { return false; } });
-  const [left, setLeft] = useState(null);
-  const [state, setState] = useState(null);
-  const busy = left != null;
-  useEffect(() => { if (!busy) return; const t = setInterval(() => setLeft((x) => Math.max(0, x - 1)), 1000); return () => clearInterval(t); }, [busy]);
-  const hide = (on) => { setOff(on); try { localStorage.setItem(HIDE, on ? '1' : '0'); } catch { /* не запомнится, и ладно */ } };
-  const check = async () => {
-    setState(null); setLeft(WAIT);
-    try { const n = await store.checkDota(); setState(n ? { n } : 'none'); } catch (e) { fail(e); } finally { setLeft(null); }
-  };
-  if (state?.n) return html`<div class="dg-won panel" role="status">${ic('done')}<div><h2>Готово, ты в топе</h2><p>Нашли ${state.n.toLocaleString('ru-RU')} ${plural(state.n, 'матч', 'матча', 'матчей')}. Дальше цифры обновляются сами.</p></div></div>`;
-  if (off) return html`<p class="dg-mini panel"><span>Тебя нет в этом топе.</span><button type="button" class="act" onClick=${() => hide(false)}>${ic('wipe')}Как попасть</button></p>`;
-  return html`<section class="dg panel"><header><div><h2>Тебя тут нет. Исправим за минуту</h2><p>Dota прячет твои матчи от сайта. Включи одну галочку, и вся статистика появится.</p></div></header>
-    <${Steps} />
-    <footer>${own.length ? html`<button type="button" class="btn btn-main dg-go" disabled=${busy} onClick=${check}>${busy ? 'Ищем твои матчи…' : state === 'none' ? 'Проверить ещё раз' : 'Готово, найди мои матчи'}</button>
-        ${busy ? html`<div class="dg-wait" role="status"><i style=${{ width: `${100 - (100 * left) / WAIT}%` }}></i><span>${left ? `Осталось примерно ${left} с, не закрывай страницу` : 'Ещё чуть-чуть'}</span></div>`
-          : html`<p>Новый матч играть не нужно, старые подтянутся сами. Галочку ставь на этом Steam: <b>${own.map(steamName).join(' или ')}</b></p>`}`
-      : html`<a class="btn btn-main dg-go" href="#/me">Сначала привяжи Steam</a><p>Без него сайт не знает, чьи матчи искать.</p>`}
-      ${!busy && html`<button type="button" class="act act-dim" onClick=${() => hide(true)}>${ic('x')}Не играю в Dota</button>`}</footer>
-    ${state === 'none' && !busy && html`<div class="dg-fail" role="status"><h3>Матчи пока не нашлись. Проверь по порядку</h3><ol><li>Галочка «Общедоступная история матчей» точно стоит.</li><li>Dota запущена с того же Steam: ${own.map(steamName).join(' или ')}.</li><li>Всё так? Подожди час и нажми «Проверить ещё раз». Иногда данные приходят не сразу.</li></ol></div>`}
-  </section>`;
+  if (off) return null;
+  const hide = () => { setOff(true); try { localStorage.setItem(HIDE, '1'); } catch { /* не запомнится, и ладно */ } };
+  return html`<section class="dg panel"><header><h2>Тебя тут нет. Исправим за минуту</h2><p>Dota прячет твои матчи от сайта. Включи одну галочку, и вся статистика появится.</p></header>
+    <${Steps} /><${Check} own=${own}><button type="button" class="act act-dim" onClick=${hide}>${ic('x')}Не играю в Dota</button></${Check}></section>`;
 }
