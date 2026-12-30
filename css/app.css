@@ -173,7 +173,10 @@ input[type=color] { width: 44px; height: 44px; padding: 4px; background: var(--f
 .who-sub { font-size: 14px; color: var(--dim); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
 .avatar { width: 42px; height: 42px; flex: none; object-fit: cover; display: block; background: var(--raised); border-radius: 4px; }
 .avatar-text { display: grid; place-items: center; font: 800 24px/1 var(--display); color: var(--dim); }
-.rank { color: var(--rank); }
+.rank { color: color-mix(in oklab, var(--rank) 82%, white); }
+/* Звание: рамка, подложка и текст цвета роли. Тёмные цвета осветляем, чтобы читались */
+.title { --ink: color-mix(in oklab, var(--rank) 82%, white); display: inline-block; padding: 3px 12px 4px; border: 1px solid color-mix(in oklab, var(--rank) 70%, transparent); border-radius: 4px; background: linear-gradient(90deg, color-mix(in oklab, var(--rank) 24%, transparent), color-mix(in oklab, var(--rank) 8%, transparent)); box-shadow: inset 3px 0 0 var(--rank); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.status-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* Статус Steam: точка, цвет и обводка. Не в сети остаётся тусклым, чтобы те, кто сейчас тут, бросались в глаза */
 .status { --s: var(--dim); display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 1px 9px 1px 8px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--s) 12%, transparent); color: var(--s); font-size: 14px; line-height: 1.4; }
 .status::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--s); }

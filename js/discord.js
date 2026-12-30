@@ -3,7 +3,7 @@ import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross, 
 import { parseSteam, playerName, steamName, tgLine, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatApp } from './chat.js';
 import { MemberTelegram } from './notify.js';
-import { BOT_INVITE, StatusPanel, TierList, clanStatus } from './status.js';
+import { BOT_INVITE, StatusPanel, TierList, clanStatus, Standing } from './status.js';
 
 const page = 100;
 const low = (s) => (s || '').toLowerCase();
@@ -115,7 +115,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
         <div><dt>Имя в Discord</dt><dd>${m.username}</dd></div>
         ${st.tgNames?.[m.id] && html`<div><dt>Telegram</dt><dd>${tgLine(st.tgNames[m.id])}</dd></div>`}
         ${m.joined_at && html`<div><dt>На сервере с</dt><dd>${fmtDay(m.joined_at)}</dd></div>`}
-        ${isAdmin && html`<div><dt>Статус в клане</dt><dd>${clanStatus(st, m)}</dd></div>`}
+        <div><dt>Статус в клане</dt><dd><${Standing} st=${st} m=${m} /></dd></div>
         <div><dt>Steam</dt><dd>${steam.length ? steam.map((p) => html`<span class="linked" key=${p.id}><button class="name" onClick=${() => open(p.id)}>${steamName(p)}</button>
           ${isAdmin && !p.main_id && html`<${Busy} class="act act-dim" onClick=${() => attempt(() => store.update('players', { id: p.id }, { discord_id: null }), 'Связь убрана')}>${ic('x')}Отвязать</${Busy}>`}</span>`) : 'Не привязан'}</dd></div>
       </dl></div>

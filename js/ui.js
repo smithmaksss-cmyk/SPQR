@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { LiveStore } from './store.js';
-import { playerName, playerAvatar, steamStatus, whereabouts, fmt } from './logic.js';
+import { playerName, playerAvatar, topTitle, steamStatus, whereabouts, fmt } from './logic.js';
 
 const params = new URLSearchParams(location.search);
 // Возврат со страницы Steam: код забираем из адреса сразу, чтобы он там не остался
@@ -139,6 +139,14 @@ export function Rank({ rank }) {
   return html`<span class="rank" style=${{ '--rank': rank.color }}>${rank.name}</span>`;
 }
 
+// Звание в рамке своего цвета
+export const Title = ({ name, color }) => html`<span class="title" style=${{ '--rank': color || '#a3a7b2' }}>${name}</span>`;
+// Старшее звание игрока по его ролям в Discord
+export function playerTitle(p) {
+  const m = p.discord_id && store.state.discord_members.find((x) => x.id === p.discord_id);
+  return m ? topTitle(store.state.discord_roles.filter((r) => m.roles.includes(r.id))) : null;
+}
+
 // Что человек делает в Steam, база отдаёт только админам
 export function Status({ p }) {
   if (!('persona_state' in p)) return null;
@@ -154,7 +162,7 @@ export function Who({ p, rank, onOpen, sub, tag }) {
     <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
       <span class="who-name">${name}${tag && html`<span class="who-tag">${tag}</span>`}</span>
-      ${p.discord_id && !p.main_id && html`<${Aka} name=${name} steam=${p.nickname} tg=${store.state.tgNames?.[p.discord_id]} />`}<span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
+      ${p.discord_id && !p.main_id && html`<${Aka} name=${name} steam=${p.nickname} tg=${store.state.tgNames?.[p.discord_id]} />`}<span class="who-sub">${sub ?? html`<${Rank} rank=${playerTitle(p) || rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;
 }

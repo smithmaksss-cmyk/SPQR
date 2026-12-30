@@ -1,10 +1,10 @@
 import { html, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, CopyId, ic } from './ui.js';
+import { store, attempt, fail, toast, Busy, Avatar, Title, Status, hours, CopyId, ic } from './ui.js';
 import { PlayerGames } from './games.js';
 import { MyTelegram } from './notify.js';
 import { SupportPanel } from './support.js';
 import { LinksPanel, MyLogins, needLinks, isOurs } from './links.js';
-import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } from './logic.js';
+import { playerName, playerAvatar, topTitle, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } from './logic.js';
 
 const LinkSteam = ({ children }) => html`<p><button class="btn btn-main" onClick=${() => attempt(async () => store.linkSteam())}>${children}</button></p>`;
 
@@ -35,9 +35,11 @@ export function MePage({ st, waiting }) {
   // synced_at меняется, только если в профиле Steam что-то стало другим. Время самой проверки лежит в hours_synced_at
   const checked = p && [p.synced_at, p.hours_synced_at].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
   const name = m?.nick || (p ? playerName(p) : me?.display_name) || 'Профиль';
+  // Роли приходят от старшей к младшей
+  const title = topTitle(m?.roles || []) || mine.rank;
   return html`<section class="me-page">
     <header class="band"><div class="band-in me-head"><${Avatar} key=${m ? m.avatar_url : me?.avatar_url} src=${m ? m.avatar_url : me?.avatar_url || (p && playerAvatar(p))} name=${name} />
-      <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
+      <div><h1>${name}</h1>${title && html`<p class="me-rank"><${Title} name=${title.name} color=${title.color} /></p>`}</div>
       ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>
         ${checked && html`<span class="muted">Обновлено ${ago(checked)}</span>`}</div>`}</div></header>
     ${st.tier === 'reserve' && html`<p class="notice">Ты в резерве клана: открыты чат резерва и летопись. Появится время играть, напиши в чат, и тебя вернут.</p>`}

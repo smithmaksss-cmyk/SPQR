@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search } from './ui.js';
-import { fmtFull } from './logic.js';
+import { store, attempt, fail, toast, Dialog, Busy, Confirm, Avatar, Search, Title } from './ui.js';
+import { fmtFull, topTitle } from './logic.js';
 
 // Права: банить участников, управлять ролями и вебхуками, видеть каналы и их историю
 export const BOT_INVITE = 'https://discord.com/oauth2/authorize?client_id=1586860462543470693&scope=bot&permissions=805372932';
@@ -14,6 +14,13 @@ const isRecruit = (st, m) => !!st.settings.recruit_role_id && m.roles.includes(s
 const isCitizen = (st, m) => m.roles.some((r) => r === st.settings.citizen_role_id || st.ranks.some((k) => k.access && k.discord_role_id === r));
 export const clanStatus = (st, m) => (isCitizen(st, m) ? 'Гражданин' : inReserve(st, m) ? 'Резерв' : isRecruit(st, m) ? 'Рекрут' : 'Не в клане');
 
+// Что показать человеку: старшее звание, а без него резерв, рекрут или «не в клане». Цвет от роли Discord
+export function standing(st, m) {
+  const base = clanStatus(st, m), id = { Резерв: st.settings.reserve_role_id, Рекрут: st.settings.recruit_role_id, Гражданин: st.settings.citizen_role_id }[base];
+  return topTitle(st.discord_roles.filter((r) => m.roles.includes(r.id))) || { name: base, color: roleOf(st, id)?.color };
+}
+export const Standing = ({ st, m }) => { const s = standing(st, m); return html`<${Title} name=${s.name} color=${s.color} />`; };
+
 /* Кнопки статуса в карточке игрока и участника Discord */
 export function StatusPanel({ st, member: m, isOwner, openStatus, onEnemy }) {
   const profile = st.profiles.find((p) => p.discord_id === m?.id);
@@ -22,7 +29,7 @@ export function StatusPanel({ st, member: m, isOwner, openStatus, onEnemy }) {
   if (m.id === st.me.discord_id || profile?.access === 'owner') return null;
   const strong = profile?.access === 'admin' || m.roles.some((r) => roleOf(st, r)?.dangerous);
   const now = clanStatus(st, m);
-  return html`<section class="status-panel"><h3>Статус в клане: <span class=${now === 'Гражданин' ? 'head-count' : ''}>${now}</span></h3>
+  return html`<section class="status-panel"><h3 class="status-now">Статус в клане <${Standing} st=${st} m=${m} /></h3>
     ${strong && !isOwner ? html`<p class="muted">У этого человека права управления, его статус меняет только владелец сайта.</p>`
       : html`<div class="status-buttons">
         ${now === 'Не в клане' && html`<button class="btn btn-main" onClick=${() => openStatus({ kind: 'recruit', id: m.id })}>${ACT.recruit}</button>`}

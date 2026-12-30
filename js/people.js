@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import {
-  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId, WriteTo, ic,
+  store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Title, Status, Who, Where, Bans, Search, hours, CopyId, WriteTo, ic,
 } from './ui.js';
 import {
   parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, tgLine, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
@@ -8,7 +8,7 @@ import {
 import { SteamDesk } from './steam.js';
 import { PlayHistory } from './sessions.js';
 import { PlayerGames } from './games.js';
-import { StatusPanel } from './status.js';
+import { StatusPanel, Standing } from './status.js';
 import { ChronicleSide } from './chronicle.js';
 
 const nextPage = 100;
@@ -150,7 +150,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
       <${Avatar} src=${playerAvatar(p)} name=${playerName(p)} />
       <dl class="facts">
         ${p.nickname && !p.main_id && p.discord_id && html`<div><dt>Ник в Steam</dt><dd>${p.nickname}</dd></div>`}
-        <div><dt>Ранг</dt><dd>${rank ? html`<${Rank} rank=${rank} />` : 'Без ранга'}</dd></div>
+        ${member ? html`<div><dt>Статус в клане</dt><dd><${Standing} st=${st} m=${member} /></dd></div>` : html`<div><dt>Ранг</dt><dd>${rank ? html`<${Title} name=${rank.name} color=${rank.color} />` : 'Без ранга'}</dd></div>`}
         ${isAdmin && html`<div><dt>Сейчас</dt><dd><${Status} p=${p} /></dd></div>`}
         ${p.server_addr && html`<div><dt>Сервер сейчас</dt><dd>${p.server_name || p.server_addr}</dd></div>`}
         <div><dt>За 2 недели</dt><dd>${p.steam_hours_2w != null ? html`${hours(p.steam_hours_2w)} в Steam${p.rust_hours_2w != null && html`, из них ${hours(p.rust_hours_2w)} в Rust`}` : 'Скрыто настройками Steam'}</dd></div>

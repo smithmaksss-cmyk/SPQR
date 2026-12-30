@@ -46,6 +46,9 @@ export function parseDiscord(raw) {
 // Имя и аватарка везде с сервера Discord: ники там выставляет клан. У дополнительного аккаунта имя из Steam, чтобы их можно было различить
 export const steamName = (p) => p.nickname || p.alias || p.steam_id;
 export const playerName = (p) => (p.main_id ? steamName(p) : p.discord_nick || p.alias || p.nickname || p.steam_id);
+// Звания республики. Старшинство берём из порядка ролей на сервере Discord: диктатор, консулы, сенатор, гражданин
+const TITLE = /^(диктатор|((первый|второй)\s+)?консул|сенатор|гражданин)$/i;
+export const topTitle = (roles) => roles.filter((r) => TITLE.test(r.name.trim())).sort((a, b) => (b.position ?? 0) - (a.position ?? 0))[0] || null;
 // Telegram база отдаёт только админам
 export const tgLine = (tg) => [tg.name, tg.username && `@${tg.username}`].filter(Boolean).join(', ');
 /* Несколько Steam у одного человека. Список людей: у каждого основной аккаунт, остальные в more, часы сложены */
