@@ -143,6 +143,16 @@ export class DemoStore extends Base {
       make('u5', 'Тит', 0.8, 5, { 'hq/main': 7, 'discord/main': 10, 'players/main': 6, 'raid/main': 4, 'raid/stock': 6, 'chronicle/main': 3, 'act/message': 11, 'act/stock': 4, 'dev/phone': 6 }),
       make('u6', 'Секст', 0.5, 27, { 'wipe/main': 9, 'wipe/cs': 5, 'youtube/main': 4, 'me/main': 3, 'act/answer': 3, 'dev/desk': 4 })];
   }
+  async loadSupport() {
+    this.gifts ||= [['g1', 3, 1000, 2], ['g2', 6, 500, 5, true], ['g3', 3, 700, 20], ['g4', 8, 1000, 24], ['g5', null, 300, 31]].map(([id, i, amount, d, hidden]) => ({ id, i, amount, hidden: !!hidden, aim: id === 'g5' || id === 'g4' ? null : 'BattleMetrics', day: new Date(Date.now() - d * 864e5).toISOString().slice(0, 10), by: id === 'g5' ? 'Децим' : null }));
+    this.help ||= { link: 'https://www.donationalerts.com/', note: null, goal: 3500, aim: 'BattleMetrics' };
+    const boss = this.access !== 'viewer', m = this.state.discord_members, sum = (l) => l.reduce((a, g) => a + g.amount, 0);
+    this.set({ support: { ...this.help, auto: boss ? { on: false } : null, total: sum(this.gifts), got: sum(this.gifts.filter((g) => !this.help.aim || g.aim === this.help.aim)), gifts: this.gifts.map((g) => { const x = g.i == null ? null : m[g.i], open = boss || !g.hidden; return { id: boss ? g.id : null, who: open ? g.who ?? x?.id ?? null : null, name: open ? g.name || x?.nick || 'Сосед по серверу' : null, avatar: null, amount: g.amount, aim: g.aim, day: g.day, hidden: g.hidden, by: boss ? g.by : null }; }).sort((a, b) => b.day.localeCompare(a.day)) } });
+  }
+  async setSupport(p) { this.help = { ...p, link: p.link.trim() || null, goal: Number(p.goal) || null, aim: p.aim.trim() || null }; await this.loadSupport(); }
+  async saveGift(p) { const g = { ...p, id: p.id || crypto.randomUUID(), i: null, who: p.who || null, aim: p.aim || null, amount: Number(p.amount), by: 'Ты' }; this.gifts = [...this.gifts.filter((x) => x.id !== g.id), g]; await this.loadSupport(); }
+  async dropGift(id) { this.gifts = this.gifts.filter((x) => x.id !== id); await this.loadSupport(); }
+  async connectDonations() { return { no_keys: true, back: 'https://example.supabase.co/functions/v1/donations' }; }
   async linksBoard() { const free = this.noTelegram || {}, put = (id, list) => list.map((k) => (k === 'telegram' && free[id] ? 'no_telegram' : k)); return { u3: put('u3', ['telegram']), u4: put('u4', ['google', 'steam', 'telegram']) }; }
   async setNoTelegram(id, on) { this.noTelegram = { ...this.noTelegram, [id]: on }; }
   async signOut() { location.href = './'; }

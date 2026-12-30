@@ -19,6 +19,7 @@ import { RecyclePage, CamsPage } from './tools.js';
 import { MeetsPage, meetNews } from './meets.js';
 import { TgPage } from './tg.js';
 import { HqPage, hqNews } from './hq.js';
+import { SupportPage } from './support.js';
 import { TicketsPage, ticketNews } from './tickets.js';
 import { partOf } from './usage.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate, newLogin } from './legal.js';
@@ -49,7 +50,7 @@ const PLAYERS = ['players', 'Игроки'];
 const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const AREA = [['meets', 'Сборы'], ['telegram', 'Telegram'], ['settings', 'Настройки']];
-const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты']];
+const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -159,7 +160,7 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />

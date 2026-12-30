@@ -1936,6 +1936,29 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .new-login h2 { margin-bottom: 6px; }
 .new-login p { max-width: 68ch; }
 .new-login .notice { margin: 12px 0 0; }
+.gift-sum { display: grid; gap: 10px; }
+.gift-sum > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.gift-sum strong { font: 700 36px/1 var(--display); color: var(--gold); }
+.gift-bar { height: 10px; border-radius: 5px; background: var(--raised); overflow: hidden; }
+.gift-bar i { display: block; height: 100%; border-radius: 5px; background: var(--gold); }
+.support-top { display: grid; gap: 14px; }
+.gift-how, .gift-steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; list-style: disc; }
+.gift-steps { list-style: decimal; }
+.gift-steps code { overflow-wrap: anywhere; user-select: all; }
+.gift-auto { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.gift-auto > .btn { justify-self: start; }
+.gift-note { white-space: pre-line; overflow-wrap: anywhere; }
+.gift-form { display: grid; gap: 18px; }
+.gift-form input:not([type=checkbox]), .gift-form textarea { width: 100%; }
+.gift-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.support { display: grid; gap: 20px; }
+.gifts { width: 100%; border-collapse: collapse; }
+.gifts th { text-align: left; font-weight: 500; color: var(--dim); font-size: 15px; }
+.gifts th, .gifts td { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.gifts tr:last-child td { border-bottom: 0; }
+.gift-who { display: flex; align-items: center; gap: 12px; }
+.gift-log ul { list-style: none; margin: 14px 0 0; padding: 0; }
+.gift-log li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
 .who-miss { color: var(--red-text); font-size: 14px; white-space: normal; }
 @media (max-width: 760px) {
   .links li { grid-template-columns: 34px minmax(0, 1fr); gap: 8px 12px; align-items: start; padding: 16px 0; }

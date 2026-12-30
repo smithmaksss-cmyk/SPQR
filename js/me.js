@@ -2,6 +2,7 @@ import { html, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Busy, Avatar, Rank, Status, hours, copy } from './ui.js';
 import { PlayerGames } from './games.js';
 import { MyTelegram } from './notify.js';
+import { SupportPanel } from './support.js';
 import { LinksPanel, MyLogins, needLinks } from './links.js';
 import { playerName, playerAvatar, fmtDay, ago, OPEN_STATS, noRust, NO_RUST } from './logic.js';
 
@@ -74,6 +75,7 @@ export function MePage({ st, waiting }) {
       ${(mine.homes?.length > 0 || mine.wipe?.length > 0) && html`<section class="panel"><h2>Этот вайп</h2><dl class="facts">
         <div><dt>Авторизован</dt><dd>${mine.homes.join(', ') || 'Нигде'}</dd></div>
         <div><dt>Был авторизован</dt><dd>${mine.wipe.join(', ') || 'Нигде'}</dd></div></dl></section>`}
+      ${st.phase === 'ready' && html`<${SupportPanel} st=${st} />`}
       <${MyLogins} st=${st} />
     </div>`}
     ${!waiting && p && html`<div class="panel"><${PlayerGames} st=${st} p=${p} /></div>`}

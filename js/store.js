@@ -328,6 +328,16 @@ export class LiveStore extends Base {
     } catch { /* покажем обе кнопки */ }
   }
   async setNewLogin(p_on) { await this.run(this.db.rpc('set_new_login', { p_on })); await Promise.all([this.enter(true), this.loadPublic()]); }
+  async loadSupport() { this.set({ support: await this.run(this.db.rpc('support_page')) }); }
+  async setSupport(p) { await this.run(this.db.rpc('support_set', { p })); await this.loadSupport(); }
+  async saveGift(p) { await this.run(this.db.rpc('gift_save', { p })); await this.loadSupport(); }
+  dropDonations() { return this.run(this.db.rpc('da_off')).then(() => this.loadSupport()); }
+  async connectDonations() {
+    const { data, error } = await this.db.functions.invoke('donations', { body: {} });
+    if (error) throw new AppError('Не получилось подключиться. Попробуй ещё раз.');
+    return data;
+  }
+  async dropGift(p_id) { await this.run(this.db.rpc('gift_drop', { p_id })); await this.loadSupport(); }
   linksBoard() { return this.run(this.db.rpc('links_board')); }
   setNoTelegram(p_who, p_on) { return this.run(this.db.rpc('set_no_telegram', { p_who, p_on }), 'profiles'); }
   async signOut() { await this.db.auth.signOut({ scope: 'local' }); }
