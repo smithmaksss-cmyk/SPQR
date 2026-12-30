@@ -12,9 +12,9 @@ import { fmtDay, plural } from './logic.js';
 /* Главная для своих. Блоки и их порядок у каждого свои, расположение хранит база */
 const blank = { target: '_blank', rel: 'noopener noreferrer' };
 const nickOf = (st, id) => st.discord_members.find((m) => m.id === id);
-function Face({ st, id, name, openMember, children }) {
-  const m = nickOf(st, id), n = m?.nick || name || 'Участник';
-  return html`<button type="button" class="face" disabled=${!m} onClick=${() => openMember(id)} title=${m ? 'Открыть карточку' : null}><${Avatar} src=${m?.avatar_url} name=${n} key=${m?.avatar_url} /><span>${n}${children}</span></button>`;
+function Face({ st, id, name, openMember, brief, children }) {
+  const m = nickOf(st, id), full = m?.nick || name || 'Участник', n = (brief && full.replace(/\s*\(.*\)\s*$/, '')) || full;
+  return html`<button type="button" class="face" disabled=${!m} onClick=${() => openMember(id)} title=${m ? (n === full ? 'Открыть карточку' : full) : null}><${Avatar} src=${m?.avatar_url} name=${n} key=${m?.avatar_url} /><span>${n}${children}</span></button>`;
 }
 const Head = ({ title, count, href, more }) => html`<header class="home-block-head"><h2>${title}${count > 0 && html` <span class="head-count">${count}</span>`}</h2>${href && html`<a class="act" href=${href} ...${/^http/.test(href) ? blank : {}}>${more}</a>`}</header>`;
 
@@ -25,7 +25,7 @@ function Cover({ app, name }) {
   return html`<span class="run-art" aria-hidden="true">${/^\d{1,8}$/.test(app || '') && !broken ? html`<img src=${`https://cdn.cloudflare.steamstatic.com/steam/apps/${app}/header.jpg`} alt="" width="460" height="215" onError=${() => setBroken(true)} />` : html`<b>${[...name][0]}</b>`}</span>`;
 }
 const Run = ({ app, game, title, tag, live, children, go }) => html`<li class="run"><${Cover} app=${app} name=${game} key=${app} />
-  <div class="run-in"><p class="run-live">${live}</p><h3>${title}${tag}</h3>${children}</div>${go && html`<span class="run-go">${go}</span>`}</li>`;
+  <h3 title=${`${title}. ${live}`}><span>${title}</span>${tag}</h3>${children}${go && html`<span class="run-go">${go}</span>`}</li>`;
 function Play({ st, openMember }) {
   const b = st.home;
   if (!b) return html`<section class="panel"><${Head} title="Кто в игре" /><p class="muted">Загрузка…</p></section>`;
@@ -34,7 +34,7 @@ function Play({ st, openMember }) {
   for (const p of b.playing) { if (p.rust && p.addr) put(servers, p.addr, p); else if (p.rust) idle.push(p); else put(games, p.game || 'Другая игра', p); }
   const most = (x, y) => y[1].length - x[1].length;
   const ours = st.hq?.now?.server_addr, list = [...servers].sort((a, c) => (c[0] === ours) - (a[0] === ours) || most(a, c));
-  const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} />`)}</div>`;
+  const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} brief />`)}</div>`;
   const say = (l, where = '') => (l.length > 1 ? `Играют${where}: ${l.length}` : `Играет${where}`);
   return html`<section class="panel"><${Head} title="Кто в игре" count=${b.playing.length} />
     ${!b.playing.length ? html`<p class="muted">Сейчас никто не играет.</p>` : html`<ul class="runs">
