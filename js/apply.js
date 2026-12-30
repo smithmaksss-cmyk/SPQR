@@ -94,7 +94,7 @@ export function ApplyPage({ st }) {
   if (st.phase === 'loading' || (inside && !isOurs(st) && mine === undefined)) body = html`<p class="muted">Загрузка…</p>`;
   else if (st.phase === 'error') body = html`<h1>Заявка на вступление</h1><p class="notice">${st.error}</p>`;
   else if (isOurs(st)) body = html`<h1>Ты уже в клане</h1>${needLinks(st) ? html`<${LinksPanel} st=${st} />`
-    : st.phase === 'ready' ? html`<p>Заявка не нужна, база открыта.</p><p><a class="btn btn-main" href="#/players">Открыть базу клана</a></p>`
+    : st.phase === 'ready' ? html`<p>Заявка не нужна, база открыта.</p><p><a class="btn btn-main" href="#/home">Открыть базу клана</a></p>`
     : html`<p>Заявка не нужна.${st.tier ? '' : ' Доступ к базе пока закрыт, напиши админу.'}</p><p><a class="btn btn-main" href="#/me">Мой профиль</a></p>`}`;
   else if (!inside) body = html`<h1>Заявка на вступление</h1>
     ${st.signInError && html`<p class="notice">${st.signInError}</p>`}

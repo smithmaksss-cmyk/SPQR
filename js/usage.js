@@ -8,7 +8,8 @@ import { fmt, fmtDay, ago } from './logic.js';
 export function partOf(route) {
   const [a, b] = route;
   if (!a) return 'home/main';
-  if (['rules', 'consent', 'notify', 'manage'].includes(a)) return null;
+  if (a === 'home') return 'home/inside';
+  if (['rules', 'consent', 'notify', 'manage', 'board'].includes(a)) return null;
   return `${a}/${a !== 'chat' && /^[a-z]{2,14}$/.test(b || '') ? b : 'main'}`;
 }
 
@@ -17,6 +18,7 @@ const NAMES = {
   raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка', support: 'Помощники',
 };
 const TABS = {
+  'home/main': 'Для гостей', 'home/inside': 'Для своих',
   'hq/main': 'Приказ', 'hq/plan': 'План', 'hq/old': 'Прошлые', 'hq/new': 'Новый приказ', 'hq/edit': 'Правка приказа',
   'discord/main': 'Чат', 'discord/chat': 'Чат', 'discord/members': 'Участники', 'discord/recruits': 'Рекруты', 'discord/reserve': 'Резерв',
   'wipe/main': 'Rust', 'wipe/cs': 'CS2', 'wipe/dota': 'Dota 2', 'wipe/all': 'Все игры', 'wipe/recap': 'Итоги вайпа',

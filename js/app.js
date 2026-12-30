@@ -15,6 +15,8 @@ import { SettingsPage } from './settings.js';
 import { isWaiting } from './access.js';
 import { noGoogle, GoogleGate } from './links.js';
 import { ManagePage, ManageNav, manageBadges, Outbox } from './manage.js';
+import { InsidePage } from './inside.js';
+import { KanbanPage } from './kanban.js';
 import { YoutubePage, tubeNews } from './youtube.js';
 import { RaidPage } from './raid.js';
 import { GenesPage } from './genes.js';
@@ -50,10 +52,10 @@ function Pending({ st, route }) {
 }
 
 const PLAYERS = ['players', 'Игроки'];
-const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
+const TABS = [['home', 'Главная'], ['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const MEETS = ['meets', 'Сборы'];
-const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram']];
+const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram'], ['board', 'Доска задач']];
 const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
@@ -114,7 +116,7 @@ function App() {
       sessionStorage.removeItem('spqr-enter');
     } catch { return; }
     if (back.startsWith('#/')) location.hash = back;
-    else if (!route[0]) location.hash = st.me?.steam_id ? '#/players' : '#/me';
+    else if (!route[0]) location.hash = st.me?.steam_id ? '#/home' : '#/me';
   }, [st.phase]);
   const counted = ['ready', 'pending'].includes(st.phase) && st.me?.agreed_version === TERMS;
   useEffect(() => { if (counted) store.emit('page_view', partOf(route)); }, [route, counted]);
@@ -149,13 +151,13 @@ function App() {
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [...chatTabs, ...(isAdmin ? [...TABS, ...AREA] : [...TABS.map((t) => (t[0] === 'players' ? MEETS : t)), PLAYERS]), ...EXTRA];
+      : [TABS[0], ...chatTabs, ...(isAdmin ? [...TABS.slice(1), ...AREA] : [...TABS.slice(1).map((t) => (t[0] === 'players' ? MEETS : t)), PLAYERS]), ...EXTRA];
     const full = st.tier !== 'recruit' && st.tier !== 'reserve';
     const area = isAdmin && full ? AREA : null;
     const hidden = full ? [...(area ? [] : [PLAYERS]), ...EXTRA] : [];
     const line = tabs.filter((t) => ![...hidden, ...(area || [])].some(([k]) => k === t[0]));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
-    const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'players' : tabs[0][0];
+    const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'home' : tabs[0][0];
     // Кандидата с новой заявкой не считаем дважды
     const fresh = st.applications.filter((a) => a.status === 'new');
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
@@ -167,10 +169,10 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
-        <${Wordmark} />
+        <${Wordmark} to=${full ? '#/home' : '#/'} />
         <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
           ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/manage" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>

@@ -43,7 +43,15 @@ export function parseDiscord(raw) {
   return m ? { id: m[1] } : { bad: true };
 }
 
-export const playerName = (p) => p.alias || p.nickname || p.discord_nick || p.steam_id;
+// Имя и аватарка везде с сервера Discord: ники там выставляет клан. У дополнительного аккаунта имя из Steam, чтобы их можно было различить
+export const steamName = (p) => p.nickname || p.alias || p.steam_id;
+export const playerName = (p) => (p.main_id ? steamName(p) : p.discord_nick || p.alias || p.nickname || p.steam_id);
+// Ники в других сервисах, дополнением к имени. Telegram база отдаёт только админам
+export function otherNames({ steam, tg, name }) {
+  if (steam === name) steam = null;
+  const t = tg && [tg.name, tg.username && `@${tg.username}`].filter(Boolean).join(', ');
+  return [steam && `Steam: ${steam}`, t && `Telegram: ${t}`].filter(Boolean).join('; ');
+}
 /* Несколько Steam у одного человека. Список людей: у каждого основной аккаунт, остальные в more, часы сложены */
 const total = (list, k) => { const v = list.map((x) => x[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
 const groups = new WeakMap();
@@ -78,7 +86,7 @@ export function sumStats(list) {
   return out;
 }
 
-export const playerAvatar = (p) => p.avatar_url || p.discord_avatar_url;
+export const playerAvatar = (p) => (p.discord_id ? p.discord_avatar_url : p.avatar_url);
 
 const norm = (s) => (s || '').toLowerCase().replaceAll('ё', 'е');
 

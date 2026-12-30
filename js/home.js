@@ -51,12 +51,12 @@ export function Home({ st }) {
       <${HeroFilm} />
       <div class="home-top"><${Wordmark} />
         <nav aria-label="Вход">${channels.length > 0 && html`<a class="home-tube" href="#/youtube">YouTube<${Dot} n=${tubeNews(st)} /></a>`}${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
-          <a class="btn" href="#/players">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>
+          <a class="btn" href="#/home">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>
       <div class="hero-in">
         <div class="hero-text"><h1>SPQR</h1>
           <p class="hero-line">${site.tagline}</p>
           <div class="hero-actions">
-            ${inside ? html`<a class="btn btn-main btn-plate" href="#/players">Открыть базу клана</a>`
+            ${inside ? html`<a class="btn btn-main btn-plate" href="#/home">Открыть базу клана</a>`
               : ours || need ? html`<a class="btn btn-main btn-plate" href="#/me">${need ? 'Привязать аккаунты' : 'Мой профиль'}</a>`
               : html`<a class="btn btn-main btn-plate" href="#/apply">Подать заявку</a>`}</div>
           ${!inside && (ours || need) && html`<p class="hero-hint">${ours && need ? `Ты в клане. Чтобы открыть базу, осталось привязать: ${leftLinks(st)}.` : ours ? 'Ты в списке клана, но доступ к базе пока закрыт. Напиши админу.' : html`Уже в клане? Привяжи аккаунты, и база откроется сама. Ещё нет? <a href="#/apply">Подай заявку</a>`}</p>`}</div>

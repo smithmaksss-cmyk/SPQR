@@ -1,4 +1,4 @@
-import { Base, AppError } from './store.js';
+import { Base, AppError, moved } from './store.js';
 
 // Пример с вымышленными людьми: ?demo. Ничего никуда не отправляет.
 export class DemoStore extends Base {
@@ -74,6 +74,7 @@ export class DemoStore extends Base {
           .map(([title, channel_id, kind, h], n) => ({ id: `demo${n}`, channel_id, kind, title, views: 40 + n * 317, published_at: back(h), added_at: back(h) })),
       },
     });
+    if (this.access !== 'viewer') this.set({ tgNames: Object.fromEntries([1, 2, 5].map((i) => [id(i), { name: names[i], username: `user_${i}` }])) });
     this.recompute();
     this.loadTickets();
     this.loadMeets();
@@ -407,6 +408,21 @@ export class DemoStore extends Base {
     this.sentNotes = [{ id, kind: 'post', by_name: 'Ты', body, pictures: await this.uploadPictures(pics), go_at, keep_hours: opts.keep, at: new Date().toISOString(), targets: targets.map((t) => ({ ...t, name: (this.state.discord_members.find((m) => m.id === t.id)?.nick || this.state.meets.rooms.find((r) => r.id === t.id).title), state: 'wait' })) }, ...this.sentNotes];
     return targets.length;
   }
+  async loadHome() { const adm = this.access !== 'viewer', m = this.state.discord_members, one = (i, x) => ({ id: `clan${i}`, discord_id: m[i].id, ...x }), rust = { game: 'Rust', rust: true, server: '[EU] Пример Вайп Четверг x2', addr: '203.0.113.7:28015' };
+    this.shares ??= false; this.set({ home: { all: adm, open: this.shares, playing: [one(1, rust), one(5, rust), ...(adm ? [one(9, rust), one(3, { ...rust, server: 'Пример Vanilla Main', addr: '203.0.113.9:28015' }), one(7, { game: 'Counter-Strike 2', rust: false })] : [])] } }); }
+  async sharePlay(on) { this.shares = on; await this.loadHome(); }
+  async arrangeHome(p) { this.set({ homeLayout: p }); }
+  async loadBoard2() {
+    const m = this.state.discord_members, back = (h) => new Date(Date.now() - h * 36e5).toISOString(), due = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+    if (!this.state.board) this.set({ board: { cols: [['k1', 'Бэклог'], ['k2', 'В работе'], ['k3', 'Готово', true]].map(([id, title, done], pos) => ({ id, title, pos, done: !!done })),
+      tasks: [['Собрать список серверов на вайп', 'k1', 1, 2, 'Рейт до x2, команда от 8, онлайн вечером выше 150.'], ['Обновить правила рекрутов', 'k1', null, null, ''], ['Нарезать ролик с рейда', 'k2', 2, -1, 'Исходники в чате сената.'], ['Провести разбор обороны', 'k2', 1, 4, ''], ['Расставить роли в Discord', 'k3', 3, null, '']].map(([title, col, w, d, body], i) => ({ id: `t${i}`, title, col, body, who: w == null ? null : m[w].id, due: d == null ? null : due(d), by_name: 'Децим', created_at: back(90 - i * 9), moved_at: back(20 - i * 3), moved_by: 'Децим' })) } });
+  }
+  async saveTask(p) { const b = this.state.board, row = { title: p.title, body: p.body || '', who: p.who || null, due: p.due || null, col: p.col }; this.set({ board: { ...b, tasks: p.fresh ? [...b.tasks, { ...row, id: p.id, by_name: 'Ты', created_at: new Date().toISOString(), moved_at: new Date().toISOString(), moved_by: 'Ты' }] : b.tasks.map((t) => (t.id === p.id ? { ...t, ...row } : t)) } }); }
+  async moveTask(...a) { this.set({ board: moved(this.state.board, ...a) }); }
+  async dropTask(id) { const b = this.state.board; this.set({ board: { ...b, tasks: b.tasks.filter((t) => t.id !== id) } }); }
+  async saveCol(id, title, done) { const b = this.state.board, row = { id, title, done }; this.set({ board: { ...b, cols: b.cols.some((c) => c.id === id) ? b.cols.map((c) => (c.id === id ? { ...c, ...row } : c)) : [...b.cols, row] } }); }
+  async moveCol(id, d) { const b = this.state.board, cols = [...b.cols], i = cols.findIndex((c) => c.id === id); [cols[i], cols[i + d]] = [cols[i + d], cols[i]]; this.set({ board: { ...b, cols } }); }
+  async dropCol(id) { const b = this.state.board; this.set({ board: { ...b, cols: b.cols.filter((c) => c.id !== id) } }); }
   async voiceNow() {
     const ids = this.state.discord_members.map((m) => m.id), man = (i, more) => ({ id: ids[i], mute: false, deaf: false, live: false, cam: false, bot: false, name: null, ...more });
     this.heard = (this.heard || 0) + 1;

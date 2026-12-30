@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { LiveStore } from './store.js';
-import { playerName, playerAvatar, steamStatus, whereabouts, fmt } from './logic.js';
+import { playerName, playerAvatar, otherNames, steamStatus, whereabouts, fmt } from './logic.js';
 
 const params = new URLSearchParams(location.search);
 // Возврат со страницы Steam: код забираем из адреса сразу, чтобы он там не остался
@@ -147,12 +147,12 @@ export function Status({ p }) {
 }
 
 export function Who({ p, rank, onOpen, sub, tag }) {
-  const name = playerName(p);
+  const name = playerName(p), aka = p.discord_id && !p.main_id ? otherNames({ name, steam: p.nickname, tg: store.state.tgNames?.[p.discord_id] }) : '';
   return html`<button class="who" onClick=${onOpen} title="Открыть карточку">
     <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
       <span class="who-name">${name}${tag && html`<span class="who-tag">${tag}</span>`}</span>
-      <span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
+      ${aka && html`<span class="who-aka">${aka}</span>`}<span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;
 }
@@ -216,6 +216,10 @@ const ICONS = {
   auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
   ext: 'M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9',
   down: 'M6 9l6 6 6-6',
+  up: 'M6 15l6-6 6 6',
+  right: 'M9 6l6 6-6 6',
+  clock: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 7.500V12l3 2',
+  board: 'M4 4.500h4.500v15H4zM10 4.500h4.500v9H10zM16 4.500h4v12h-4z',
   left: 'M15 6l-6 6 6 6',
   redo: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5',
   x: 'M6 6l12 12M18 6L6 18',
@@ -254,7 +258,7 @@ export function WriteTo({ id, isAdmin }) {
   return html`<div class="write-to">${isAdmin && t !== null && html`<${WriteTelegram} tg=${t || null} />`}<${WriteDiscord} id=${id} /></div>`;
 }
 
-export const Wordmark = () => html`<a class="wordmark" href="#/" aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;
+export const Wordmark = ({ to = '#/' }) => html`<a class="wordmark" href=${to} aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;
 
 // Шапка страницы: название, пояснение, действия справа, подразделы снизу
 // area: страница открыта в «Управлении», где разделы стоят сбоку, поэтому шапка простая

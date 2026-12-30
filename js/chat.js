@@ -451,7 +451,7 @@ function People({ fresh, people, roles, colors, openMember }) {
 }
 
 /* ---------- Кто в голосовых ---------- */
-function useVoice(on) {
+export function useVoice(on) {
   const [v, setV] = useState({ channels: null, guild: null, failed: false });
   useEffect(() => {
     if (!on) return undefined;

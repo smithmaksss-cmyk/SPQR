@@ -8,12 +8,12 @@ const TABLES = {
   wipes: ['started_at', 'id'], applications: ['created_at', 'id'], chats: ['sort', 'id'],
   chronicle: ['created_at', 'id'], chronicle_comments: ['created_at', 'id'],
 };
-const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null, plans: null, rooms: null };
+const EMPTY = { players: [], ranks: [], buildings: [], authorizations: [], wipe_log: [], settings: null, profiles: [], discord_roles: [], discord_members: [], blacklist: [], wipes: [], applications: [], chats: [], chronicle: [], chronicle_comments: [], tgNames: null, home: null, homeLayout: null, board: null, links: null, tier: null, guild: null, actions: null, myChats: [], stats: {}, gamesTop: null, playerGames: {}, mine: null, tickets: null, meets: null, stock: null, hq: null, plans: null, rooms: null };
 const PUBLIC = ['site', 'news', 'channels', 'videos'];
 
 const recall = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* места нет, обойдёмся */ } };
-const forget = () => { try { localStorage.removeItem('spqr-base'); localStorage.removeItem('spqr-pics'); } catch { /* хранилище закрыто */ } };
+const forget = () => { try { localStorage.removeItem('spqr-base'); localStorage.removeItem('spqr-pics'); localStorage.removeItem('spqr-home'); } catch { /* хранилище закрыто */ } };
 
 export class AppError extends Error {}
 
@@ -56,6 +56,12 @@ function tubeMarks() {
   const fresh = { base: new Date(Date.now() - 3 * 864e5).toISOString() };
   keep('spqr-tube', fresh);
   return fresh;
+}
+
+export function moved(board, id, col, before) {
+  const t = board.tasks.find((x) => x.id === id), tasks = board.tasks.filter((x) => x.id !== id), i = before ? tasks.findIndex((x) => x.id === before) : -1;
+  tasks.splice(i < 0 ? tasks.length : i, 0, { ...t, col, moved_at: t.col === col ? t.moved_at : new Date().toISOString() });
+  return { ...board, tasks };
 }
 
 export class Base {
@@ -246,6 +252,8 @@ export class LiveStore extends Base {
       setTimeout(() => { if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
       clearInterval(this.steamTimer);
       this.loadTodo();
+      this.homeAt(me.id);
+      if (['owner', 'admin'].includes(me.access)) this.run(this.db.rpc('tg_names')).then((tgNames) => this.merge({ tgNames }), () => {});
       this.loadMeets().catch(() => {});
       this.loadHq().catch(() => {});
       this.steamTimer = setInterval(() => { if (!document.hidden) { this.syncSteam(); this.loadTodo(); this.loadMeets().catch(() => {}); this.loadHq().catch(() => {}); } }, 120_000);
@@ -638,6 +646,22 @@ export class LiveStore extends Base {
   recapDone(p_id) { return this.run(this.db.rpc('wipe_recapped', { p_id }), 'wipes'); }
   async loadStock() { this.merge({ stock: await this.run(this.db.rpc('stock_board')) }); }
   async setStock(p) { await this.run(this.db.rpc('stock_set', { p })); await this.loadStock(); }
+  /* Главная для своих. Расположение блоков помнит и браузер, чтобы страница не прыгала при открытии */
+  homeAt(id) { const old = recall('spqr-home'); if (old?.id === id && !this.state.homeLayout) this.set({ homeLayout: old.layout }); }
+  keepHome(layout) { keep('spqr-home', { id: this.state.me?.id, layout }); this.merge({ homeLayout: layout }); }
+  async loadHome() { const { layout, ...home } = await this.run(this.db.rpc('home_board')); this.merge({ home }); this.keepHome(layout); }
+  async sharePlay(p_on) { await this.run(this.db.rpc('play_share', { p_on })); await this.loadHome(); }
+  async arrangeHome(p) { await this.run(this.db.rpc('home_arrange', { p })); this.keepHome(p); }
+  /* Доска задач */
+  async loadBoard2() { const n = (this.boardAt = (this.boardAt || 0) + 1), board = await this.run(this.db.rpc('board_get')); if (n === this.boardAt) this.merge({ board }); }
+  async boardDo(fn, args) { try { await this.run(this.db.rpc(fn, args)); } finally { await this.loadBoard2().catch(() => {}); } }
+  saveTask(p) { return this.boardDo('task_save', { p }); }
+  // Карточка встаёт на место сразу, база догоняет
+  moveTask(p_id, p_col, p_before) { this.boardAt = (this.boardAt || 0) + 1; this.set({ board: moved(this.state.board, p_id, p_col, p_before) }); return this.boardDo('task_move', { p_id, p_col, p_before }); }
+  dropTask(p_id) { return this.boardDo('task_drop', { p_id }); }
+  saveCol(p_id, p_title, p_done) { return this.boardDo('col_save', { p_id, p_title, p_done }); }
+  moveCol(p_id, p_step) { return this.boardDo('col_move', { p_id, p_step }); }
+  dropCol(p_id) { return this.boardDo('col_drop', { p_id }); }
   voiceNow() { return this.run(this.db.rpc('voice_now')); }
   async voiceWake() {
     const { error } = await this.db.functions.invoke('voice', { body: {} });

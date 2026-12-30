@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy, smooth, ic } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Busy, smooth, Avatar, ic } from './ui.js';
 import {
-  OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, playerAvatar, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
@@ -101,6 +101,17 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     ${asking && html`<${StartWipe} st=${st} onClose=${() => { setAsking(false); setId(null); }} />`}
     ${removing && html`<${DeleteWipe} wipe=${removing} onClose=${() => setRemoving(null)} onDone=${() => { setRemoving(null); setId(null); }} />`}
   </section>`;
+}
+
+/* Блок на главной для своих: пятеро лучших этого вайпа, пока вайп пустой, за всё время */
+export function TopBlock({ st, open }) {
+  const cur = currentWipe(st), rows = cur && st.stats[cur.id];
+  useEffect(() => { if (cur && !rows) store.loadStats(cur.id).catch(() => {}); }, [cur?.id]);
+  const byId = new Map((rows || []).map((r) => [r.player_id, r]));
+  const make = (f) => roster(st.players).map((p) => { const l = [p, ...(p.more || [])].map((x) => byId.get(x.id)).filter(Boolean); return l.length ? { p, n: statOf(sumStats(l.map(f)), 'kill_player') || 0 } : null; }).filter((x) => x?.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
+  const now = make(gain), list = now.length ? now : make((r) => r.last), max = list[0]?.n;
+  return html`<section class="panel"><header class="home-block-head"><h2>${now.length || !list.length ? 'Топ вайпа' : 'Топ за всё время'}</h2><a class="act" href="#/wipe">${ic('wipe')}Весь топ</a></header>
+    ${!rows ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Пока никто не отличился.</p>` : html`<ol class="home-top5">${list.map(({ p, n }, i) => html`<li key=${p.id}><span class="place-n">${i + 1}</span><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} /><button type="button" class="name" onClick=${() => open(p.id)}>${playerName(p)}</button><b>${whole(n)}</b><i style=${{ width: `${(n / max) * 100}%` }}></i></li>`)}</ol><p class="muted">Убийства игроков по данным Steam.</p>`}</section>`;
 }
 
 function Period({ ever, onPick }) {

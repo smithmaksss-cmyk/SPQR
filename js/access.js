@@ -3,7 +3,7 @@ import { store, attempt, Dialog, Busy, Confirm, Avatar, Status, Bans, CopyId, Wr
 import { clanStatus } from './status.js';
 import { NewLogin, useMissing } from './links.js';
 import { HOW, NAME as SEEN, isNow } from './seen.js';
-import { fmtDate, fmtDay, fmtFull, ago, playerName, playerAvatar } from './logic.js';
+import { fmtDate, fmtDay, fmtFull, ago, steamName, otherNames } from './logic.js';
 
 /* Настройки → Доступ: кто входил на сайт, что у кого привязано и что менялось */
 const ACCESS = { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: 'Нет доступа' };
@@ -68,10 +68,10 @@ function PersonCard({ st, p, line, isOwner, onClose, open, openMember }) {
       <div><dt>Discord</dt><dd>${!p.discord_id ? 'Не привязан' : m ? html`${m.nick}, @${m.username}` : 'Привязан, но на сервере клана его нет'}</dd></div>
       <div><dt>Telegram</dt><dd>${!d ? '…' : !tg ? 'Не привязан' : `${tg.name || 'Без имени'}${tg.username ? `, @${tg.username}` : ', без @ника'}${tg.started ? '' : ', боту не писал'}`}</dd></div>
       ${tg?.chats.length > 0 && html`<div><dt>В чатах</dt><dd>${tg.chats.join(', ')}</dd></div>`}
-      ${roles.length > 0 && html`<div><dt>Роли</dt><dd>${roles.map((r) => r.name).join(', ')}</dd></div>`}</dl>
+      ${roles.length > 0 && html`<div><dt>Роли</dt><dd class="chips">${roles.map((r) => html`<span class="chip" key=${r.id} style=${{ '--rank': r.color || '#ab9c8b' }}>${r.name}</span>`)}</dd></div>`}</dl>
       ${m && html`<p><button type="button" class="act" onClick=${() => go(() => openMember(m.id))}>${ic('discord')}Карточка Discord и роли</button></p>`}</section>
-    <section class="person-part"><h3>Steam</h3>${!players.length ? html`<p class="muted">Не привязан.</p>` : html`<ul class="person-steam">${players.map((x) => html`<li key=${x.id}><${Avatar} src=${playerAvatar(x)} name=${playerName(x)} />
-        <span><button type="button" class="name" onClick=${() => go(() => open(x.id))}>${playerName(x)}</button><small>${x.rust_hours != null ? `${hours(x.rust_hours)} в Rust` : 'Часы скрыты'}${x.rust_hours_2w ? `, ${hours(x.rust_hours_2w)} за 2 недели` : ''}</small></span>
+    <section class="person-part"><h3>Steam</h3>${!players.length ? html`<p class="muted">Не привязан.</p>` : html`<ul class="person-steam">${players.map((x) => html`<li key=${x.id}><${Avatar} src=${x.avatar_url} name=${steamName(x)} />
+        <span><button type="button" class="name" onClick=${() => go(() => open(x.id))}>${steamName(x)}</button><small>${x.rust_hours != null ? `${hours(x.rust_hours)} в Rust` : 'Часы скрыты'}${x.rust_hours_2w ? `, ${hours(x.rust_hours_2w)} за 2 недели` : ''}</small></span>
         <span><${Status} p=${x} />${(x.vac_bans > 0 || x.game_bans > 0) && html`<${Bans} p=${x} />`}</span><${CopyId} id=${x.steam_id} /></li>`)}</ul>`}</section>
     <section class="person-part"><h3>Последний раз в сети</h3>${!d ? html`<p class="muted">Загружаем…</p>` : !seen.length ? html`<p class="muted">Отметок пока нет.</p>` : html`<dl class="facts">${seen.map(([k, x]) => html`<div key=${k}><dt>${SEEN[k]}</dt><dd title=${fmtFull(x.at)}>${isNow(x) ? 'Сейчас' : ago(x.at)}${HOW[x.how] ? html` <span class="muted">${HOW[x.how]}</span>` : ''}</dd></div>`)}</dl>`}</section>
     <section class="person-part"><h3>История</h3>${!log ? html`<p class="muted">Загружаем…</p>` : !log.length ? html`<p class="muted">Записей пока нет.</p>` : html`<${Log} list=${all ? log : log.slice(0, 6)} />${log.length > 6 && !all && html`<button type="button" class="act" onClick=${() => setAll(true)}>${ic('down')}Показать всё: ${log.length}</button>`}`}</section>
@@ -111,6 +111,7 @@ export function AccessList({ st, isOwner, open, openMember }) {
     ['miss', 'Не всё привязано', (p) => !!missing.names(p.id)], ['out', 'Вышли', (p) => marks[p.id]?.out || marks[p.id]?.left]]
     .map(([k, label, fits]) => [k, label, fits, all.filter(fits).length]).filter(([k, , , n]) => !k || n || k === group);
   const list = all.filter(GROUPS.find(([k]) => k === group)[2]);
+  const aka = (p) => p.discord_id && otherNames({ name: p.display_name, steam: st.players.find((x) => x.discord_id === p.discord_id && !x.main_id)?.nickname, tg: st.tgNames?.[p.discord_id] });
   const line = (p) => `${p.held ? `${ACCESS[p.held]}, ждёт привязок` : isWaiting(st, p) ? 'Ждёт одобрения' : { Рекрут: 'Рекрут: только свой чат', Резерв: 'Резерв: свой чат и летопись' }[limited(st, p)] || ACCESS[p.access]}${p.access !== 'owner' && !p.held && !isWaiting(st, p) ? (p.manual ? ', вручную' : ', по роли Discord') : ''}`;
   const change = (p, v) => attempt(() => store.setAccess(p.id, v), v === 'auto' ? `${p.display_name}: доступ по роли Discord` : `${p.display_name}: ${ACCESS[v].toLowerCase()}`);
   const without = (p, on) => attempt(async () => { await store.setNoTelegram(p.id, on); await missing.load(); }, on ? `${p.display_name}: Telegram больше не нужен` : `${p.display_name}: Telegram снова нужен`);
@@ -121,7 +122,7 @@ export function AccessList({ st, isOwner, open, openMember }) {
     <ul class="rows panel list-panel">${list.map((p) => {
       const fixed = p.access === 'owner' || p.id === st.me.id || (!isOwner && p.access === 'admin');
       return html`<li key=${p.id} class="row access-row">
-        <button type="button" class="who" aria-label=${`Карточка: ${p.display_name}`} onClick=${() => setPerson(p)}><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span><span class="who-sub">${line(p)}</span>${missing.names(p.id) && html`<span class="who-miss">Нет: ${missing.names(p.id)}</span>`}${missing.of(p.id).includes('no_telegram') && html`<span class="who-sub">Пускаем без Telegram</span>`}${marksOf(marks[p.id], missing.of(p.id)).map((t) => html`<span class="who-mark" key=${t}>${t}</span>`)}</span></button>
+        <button type="button" class="who" aria-label=${`Карточка: ${p.display_name}`} onClick=${() => setPerson(p)}><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span>${aka(p) && html`<span class="who-aka">${aka(p)}</span>`}<span class="who-sub">${line(p)}</span>${missing.names(p.id) && html`<span class="who-miss">Нет: ${missing.names(p.id)}</span>`}${missing.of(p.id).includes('no_telegram') && html`<span class="who-sub">Пускаем без Telegram</span>`}${marksOf(marks[p.id], missing.of(p.id)).map((t) => html`<span class="who-mark" key=${t}>${t}</span>`)}</span></button>
         ${isOwner && st.logins?.on && missing.of(p.id).includes('telegram') && html`<${Confirm} cls="" ask=${missing.of(p.id).length > 1 ? 'Не требовать Telegram' : 'Пустить без Telegram'} sure="Да, без Telegram" onYes=${() => without(p, true)} />`}
         ${isOwner && st.logins?.on && missing.of(p.id).includes('no_telegram') && html`<${Confirm} ask="Требовать Telegram" sure="Точно требовать" onYes=${() => without(p, false)} />`}
         ${!fixed && isWaiting(st, p) && html`<${Busy} class="btn btn-main" onClick=${() => change(p, 'viewer')}>Одобрить</${Busy}>`}

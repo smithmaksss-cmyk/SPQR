@@ -34,9 +34,9 @@ export function MePage({ st, waiting }) {
   const p = mine.player, m = mine.member;
   // synced_at меняется, только если в профиле Steam что-то стало другим. Время самой проверки лежит в hours_synced_at
   const checked = p && [p.synced_at, p.hours_synced_at].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
-  const name = p ? playerName(p) : m?.nick || me?.display_name || 'Профиль';
+  const name = m?.nick || (p ? playerName(p) : me?.display_name) || 'Профиль';
   return html`<section class="me-page">
-    <header class="band"><div class="band-in me-head"><${Avatar} src=${(p && playerAvatar(p)) || m?.avatar_url || me?.avatar_url} name=${name} />
+    <header class="band"><div class="band-in me-head"><${Avatar} key=${m ? m.avatar_url : me?.avatar_url} src=${m ? m.avatar_url : me?.avatar_url || (p && playerAvatar(p))} name=${name} />
       <div><h1>${name}</h1>${mine.rank && html`<p class="me-rank"><${Rank} rank=${mine.rank} /></p>`}</div>
       ${p && me?.steam_id && html`<div class="me-refresh"><${Busy} class="btn btn-main" onClick=${refresh}>Обновить данные Steam</${Busy}>
         ${checked && html`<span class="muted">Обновлено ${ago(checked)}</span>`}</div>`}</div></header>

@@ -5,13 +5,13 @@ import { plural, people, fmtMsk } from './logic.js';
 /* «Управление»: один список разделов вместо трёх рядов вкладок. Адреса страниц прежние, старые закладки работают */
 // [адрес, название, зачем, только владелец]
 export const SECTIONS = [
-  ['Сборы', [['meets', 'Сборы', 'Назначить, изменить, отменить, отметить явку'], ['meets/came', 'Явка', 'Кто ходит, а кто только обещает']]],
+  ['Сборы и задачи', [['board', 'Доска задач', 'Что делаем для клана и кто за что взялся'], ['meets', 'Сборы', 'Назначить, изменить, отменить, отметить явку'], ['meets/came', 'Явка', 'Кто ходит, а кто только обещает']]],
   ['Сообщения', [['meets/send', 'Написать', 'Сообщение от бота в чаты или лично'], ['meets/log', 'Отправленные', 'Что дошло, что убрать у людей']]],
   ['Люди', [['settings', 'Доступ', 'Кто входил на сайт, привязки, права, карточки'], ['settings/applications', 'Заявки', 'Кто хочет в клан', true], ['settings/usage', 'Статистика', 'Посещения и последний раз в сети']]],
   ['Чаты Telegram', [['telegram', 'Кто в чатах', 'Все люди в чатах, исключить лишних'], ['telegram/main', 'Гражданство', 'Кого убрать и кого позвать в чат'], ['telegram/gone', 'Исключённые', 'Кому закрыт вход'], ['telegram/bot', 'Бот', 'Подключение и ссылки на сайт', true]]],
   ['Сайт', [['settings/home', 'Главная страница', 'Рассказ о клане, новости, каналы'], ['settings/chats', 'Чаты Discord', 'Какие чаты видны на сайте и кому', true], ['settings/status', 'Статусы', 'Роли гражданина, резерва и рекрута'], ['settings/ranks', 'Ранги и права', 'Какая роль Discord что открывает'], ['settings/upkeep', 'Надбавка', 'Правила расчёта в Топе']]],
 ];
-const PIC = { meets: 'meets', 'meets/came': 'done', 'meets/send': 'telegram', 'meets/log': 'chronicle', settings: 'auth', 'settings/applications': 'tickets', 'settings/usage': 'chart', telegram: 'players', 'telegram/main': 'me', 'telegram/gone': 'out', 'telegram/bot': 'bot', 'settings/home': 'home', 'settings/chats': 'discord', 'settings/status': 'hq', 'settings/ranks': 'shield', 'settings/upkeep': 'plus' };
+const PIC = { board: 'board', meets: 'meets', 'meets/came': 'done', 'meets/send': 'telegram', 'meets/log': 'chronicle', settings: 'auth', 'settings/applications': 'tickets', 'settings/usage': 'chart', telegram: 'players', 'telegram/main': 'me', 'telegram/gone': 'out', 'telegram/bot': 'bot', 'settings/home': 'home', 'settings/chats': 'discord', 'settings/status': 'hq', 'settings/ranks': 'shield', 'settings/upkeep': 'plus' };
 const SAME = { 'meets/new': 'meets', 'meets/edit': 'meets', 'meets/call': 'meets', 'meets/past': 'meets' };
 const pathOf = (route) => { const two = route.slice(0, 2).join('/'); return SAME[two] || (SECTIONS.some(([, l]) => l.some(([k]) => k === two)) ? two : route[0]); };
 export const manageBadges = (st, waiting, meets) => ({ meets, settings: waiting - (st.applications || []).filter((a) => a.status === 'new').length, 'settings/applications': (st.applications || []).filter((a) => a.status === 'new').length, 'telegram/main': st.tgTodo || 0 });

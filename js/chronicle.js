@@ -103,6 +103,17 @@ export function HomeChronicle({ st }) {
       ${rest.length > 0 && html`<div class="panel"><${Feed} list=${rest.slice(0, 4)} talks=${talks} /></div>`}</div></section>`;
 }
 
+/* Блок на главной для своих: свежая запись целиком в кадре и ещё три строкой */
+export function ChronicleBlock({ st, isAdmin }) {
+  const talks = useMemo(() => byEntry(st.chronicle_comments), [st.chronicle_comments]);
+  const [top, ...rest] = latest(st);
+  return html`<section class="panel home-saga"><header class="home-block-head"><h2>Летопись</h2><a class="act" href="#/chronicle">${ic('chronicle')}Все записи</a></header>
+    ${!top ? html`<p class="muted">${isAdmin ? 'Здесь появятся записи о вайпах. Первую пишут в «Летописи».' : 'Записей пока нет. Они появятся после вайпа.'}</p>`
+      : html`<a class="home-entry" href=${`#/chronicle/${top.id}`}>${top.pictures?.length > 0 && html`<${Cover} key=${top.pictures[0]} path=${top.pictures[0]} />`}
+        <time datetime=${top.created_at}>${fmtDay(top.created_at)}</time><h3>${top.title}</h3><p class="saga-cut">${top.body}</p><span class="feed-talk">${top.author_name}. ${talk((talks.get(top.id) || []).length)}</span></a>
+      ${rest.length > 0 && html`<${Feed} list=${rest.slice(0, 3)} talks=${talks} />`}`}</section>`;
+}
+
 export function ChroniclePage({ st, isAdmin, sub }) {
   const [edit, setEdit] = useState(null);
   const talks = useMemo(() => byEntry(st.chronicle_comments), [st.chronicle_comments]);

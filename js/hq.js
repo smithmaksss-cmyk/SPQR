@@ -46,6 +46,15 @@ export function HqPage({ st, sub, third }) {
   </section>`;
 }
 
+/* Блок на главной для своих */
+export function OrderBlock({ st }) {
+  const o = st.hq?.now, start = o?.starts_at && new Date(o.starts_at);
+  return html`<section class="panel home-order"><header class="home-block-head"><h2>Приказ на вайп</h2>${o && html`<a class="act" href="#/hq">${ic('hq')}Весь приказ</a>`}</header>
+    ${!st.hq ? html`<p class="muted">Загрузка…</p>` : !o ? html`<p class="muted">Приказа на этот вайп ещё нет.${st.hq.can ? html` <a href="#/hq/new">Написать</a>` : ''}</p>`
+      : html`<h3>${o.server_name}</h3>${start && html`<p class="hq-start"><b>${start > new Date() ? 'Начинаем' : 'Начали'} ${fmtMsk(start)}</b></p>`}${o.goal && html`<p>${o.goal}</p>`}
+        ${(o.home?.square || o.server_addr) && html`<div class="home-order-foot">${o.server_addr && html`<a class="btn btn-main" href=${`steam://connect/${o.server_addr}`}>Зайти на сервер</a>`}${o.home?.square && html`<span class="muted">Живём в квадрате <b>${o.home.square}</b></span>`}</div>`}`}</section>`;
+}
+
 /* ---------- Действующий приказ ---------- */
 function useLook(addr) {
   const [d, setD] = useState(null);
