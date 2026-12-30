@@ -2299,3 +2299,4 @@ p > .act { margin-block: 3px; }
   .play-top .btn { min-height: 42px; }
   .play-ours { display: block; width: fit-content; margin: 5px 0 0; }
 }
+@media (max-width: 380px) { .play-top { flex-wrap: wrap; } .play-top h3 { flex: 1 1 150px; } }
