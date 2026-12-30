@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Busy, Avatar, Icon, copy, ic } from './ui.js';
-import { useDrag, shift } from './drag.js';
+import { store, attempt, fail, PageHead, Avatar, copy, ic } from './ui.js';
+import { Cubes } from './cubes.js';
 import { ChronicleBlock } from './chronicle.js';
 import { MeetsBlock } from './meets.js';
 import { OrderBlock } from './hq.js';
@@ -48,8 +48,8 @@ function News({ st }) {
   const list = (st.pub?.news || []).slice(0, 3);
   return html`<section class="panel"><${Head} title="Новости" />${list.length ? html`<ul class="home-news">${list.map((n) => html`<li key=${n.id}><time class="muted" datetime=${n.published_at}>${fmtDay(n.published_at)}</time><h3>${n.title}</h3><p>${n.body}</p></li>`)}</ul>` : html`<p class="muted">Новостей пока нет.</p>`}</section>`;
 }
-function Tube({ st }) {
-  const list = [...(st.pub?.videos || [])].filter((v) => v.kind !== 'short').sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, 2);
+function Tube({ st, w }) {
+  const list = [...(st.pub?.videos || [])].filter((v) => v.kind !== 'short').sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, w > 1 ? w + 1 : 2);
   return html`<section class="panel tube home-tubes"><${Head} title="YouTube" href="#/youtube" more=${html`${ic('youtube')}Все ролики`} />${list.length ? html`<ul>${list.map((v) => html`<${Video} key=${v.id} v=${v} by=${st.pub.channels.find((c) => c.id === v.channel_id)} />`)}</ul>` : html`<p class="muted">Роликов пока нет.</p>`}</section>`;
 }
 
@@ -58,49 +58,18 @@ const BLOCKS = {
   chron: ['Летопись', 'chronicle', 'Последние записи о вайпах', ChronicleBlock], meets: ['Сборы', 'meets', 'Ближайшие, ответить можно сразу', MeetsBlock], news: ['Новости', 'tickets', 'Объявления клана', News],
   wipe: ['До вайпа', 'clock', 'Отсчёт до глобального вайпа', ({ st }) => html`<${Countdown} time=${st.pub?.site?.wipe_time} />`], top: ['Топ вайпа', 'wipe', 'Пятеро лучших по убийствам', TopBlock], tube: ['YouTube', 'youtube', 'Свежие ролики каналов', Tube],
 };
-const START = { l: ['order', 'play', 'chron', 'news'], r: ['voice', 'meets', 'wipe', 'top', 'tube'], off: [] };
-// На телефоне один столбец. Пока человек не расставил его сам, берём из двух столбцов по очереди
-const weave = (l, r) => Array.from({ length: Math.max(l.length, r.length) }, (_, i) => [l[i], r[i]]).flat().filter(Boolean);
-// Новые блоки, которых в сохранённом наборе ещё нет, показываем в конце. Незнакомые пропускаем
+const WIDE = { order: 2, play: 2, chron: 2 };
+const START = { d: ['order', 'voice', 'play', 'meets', 'chron', 'wipe', 'top', 'news', 'tube'], off: [] };
+// Новые блоки, которых в сохранённом наборе ещё нет, встают в конец. Незнакомые пропускаем
 function tidy(saved) {
-  const seen = new Set(), take = (l) => (l || []).filter((k) => BLOCKS[k] && !seen.has(k) && seen.add(k));
-  const x = saved || START, out = { l: take(x.l), r: take(x.r), off: take(x.off) };
-  out.r.push(...Object.keys(BLOCKS).filter((k) => !seen.has(k)));
-  const on = new Set([...out.l, ...out.r]), m = [...new Set(x.m || [])].filter((k) => on.has(k));
-  if (x.m) out.m = [...m, ...[...on].filter((k) => !m.includes(k))];
-  return out;
-}
-const NARROW = matchMedia('(max-width: 900px)');
-function useNarrow() {
-  const [n, setN] = useState(NARROW.matches);
-  useEffect(() => { const on = () => setN(NARROW.matches); NARROW.addEventListener('change', on); return () => NARROW.removeEventListener('change', on); }, []);
-  return n;
-}
-
-function Arrange({ now, one, onSave, onClose }) {
-  const [x, setX] = useState(() => (one ? { m: now.m || weave(now.l, now.r), off: now.off } : { l: now.l, r: now.r, off: now.off }));
-  const drag = useDrag((id, to, before) => setX((o) => shift(o, id, to, before)));
-  const main = one ? ['m'] : ['l', 'r'];
-  const step = (k, id, d) => setX((o) => { const l = [...o[k]], i = l.indexOf(id), j = i + d; if (j < 0 || j >= l.length) return o; [l[i], l[j]] = [l[j], l[i]]; return { ...o, [k]: l }; });
-  const save = () => {
-    if (!one) return onSave({ ...x, ...(now.m ? { m: now.m.filter((k) => !x.off.includes(k)) } : {}) });
-    // На телефоне меняем только порядок одного столбца. Скрытые блоки общие, вернувшиеся встают на компьютере справа
-    const off = new Set(x.off), had = new Set([...now.l, ...now.r]);
-    return onSave({ l: now.l.filter((k) => !off.has(k)), r: [...now.r.filter((k) => !off.has(k)), ...x.m.filter((k) => !had.has(k))], off: x.off, m: x.m });
-  };
-  const tile = (k, id, i, n) => { const [title, icon, why] = BLOCKS[id]; return html`<li key=${id} data-item=${id} class=${`tile-move ${drag.held === id ? 'is-held' : ''}`} ...${drag.grab(id)}>
-      <span class="tile-grip" ...${drag.grab(id, true)} aria-hidden="true"><${Icon} name=${icon} size=${20} /></span><span class="tile-text"><b>${title}</b><small>${why}</small></span>
-      <span class="tile-tools">${k === 'off' ? html`<button type="button" class="act" onClick=${() => setX((o) => shift(o, id, main[main.length - 1], null))}>${ic('plus')}Вернуть</button>`
-        : html`<button type="button" class="icon-btn" disabled=${!i} aria-label=${`Выше: ${title}`} title="Выше" onClick=${() => step(k, id, -1)}><${Icon} name="up" /></button><button type="button" class="icon-btn" disabled=${i === n - 1} aria-label=${`Ниже: ${title}`} title="Ниже" onClick=${() => step(k, id, 1)}><${Icon} name="down" /></button>
-          <button type="button" class="icon-btn" aria-label=${`Скрыть: ${title}`} title="Скрыть" onClick=${() => setX((o) => shift(o, id, 'off', null))}><${Icon} name="x" /></button>`}</span></li>`; };
-  const col = (k) => { const l = drag.view(k, x[k]); return html`<ul class=${`home-col drop-col ${k === 'off' ? 'drop-off' : ''}`} data-list=${k} key=${k}>${l.map((id, i) => tile(k, id, i, l.length))}${!l.length && html`<li class="drop-empty">${k === 'off' ? 'Перетащи сюда то, что не нужно' : 'Перетащи блок сюда'}</li>`}</ul>`; };
-  return html`<div class="arrange"><div class="arrange-bar"><p>Перетащи блоки, как удобно. Так главная будет выглядеть только у тебя.</p>
-      <div class="arrange-act"><${Busy} class="btn" onClick=${() => onSave(null)}>Как было вначале</${Busy}><button type="button" class="btn" onClick=${onClose}>Отмена</button><${Busy} class="btn btn-main" onClick=${save}>Сохранить</${Busy}></div></div>
-    <div class=${one ? 'home-one' : 'home-two'}>${main.map(col)}</div><h2>Скрытые блоки</h2>${col('off')}</div>`;
+  const x = saved || { ...START, two: Object.keys(WIDE), three: [] }, known = (l) => [...new Set(l || [])].filter((k) => BLOCKS[k]);
+  const off = known(x.off), fill = (l) => { const on = known(l).filter((k) => !off.includes(k)); return [...on, ...START.d.filter((k) => !on.includes(k) && !off.includes(k))]; };
+  const d = fill(x.d);
+  return { d, m: x.m ? fill(x.m) : d, off, two: known(x.two), three: known(x.three) };
 }
 
 export function InsidePage(props) {
-  const { st } = props, one = useNarrow();
+  const { st } = props;
   const [edit, setEdit] = useState(false);
   useEffect(() => {
     const load = () => store.loadHome().catch(() => {});
@@ -109,13 +78,10 @@ export function InsidePage(props) {
     document.addEventListener('visibilitychange', back);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); };
   }, []);
-  const now = tidy(st.homeLayout), n = st.home?.playing.length || 0;
-  const block = (k) => { const B = BLOCKS[k][3]; return html`<${B} key=${k} ...${props} />`; };
-  const save = async (x) => { if (await attempt(() => store.arrangeHome(x), x ? 'Расположение сохранено' : 'Блоки стоят как вначале')) setEdit(false); };
+  const n = st.home?.playing.length || 0;
+  const save = async (x) => { if (await attempt(() => store.arrangeHome(x), x ? 'Главная сохранена' : 'Блоки стоят как вначале')) setEdit(false); };
   return html`<section class="inside"><${PageHead} title=${`Аве, ${(nickOf(st, st.me.discord_id)?.nick || st.me.display_name).replace(/\s*\(.*\)\s*$/, '')}`} lead=${n && st.home.all ? `${plural(n, 'Сейчас играет', 'Сейчас играют', 'Сейчас играют')} ${n} из клана.` : 'Что происходит в клане прямо сейчас.'}>
-      ${!edit && html`<button type="button" class="btn" onClick=${() => setEdit(true)}>Настроить блоки</button>`}</${PageHead}>
-    ${edit ? html`<${Arrange} key=${one} now=${now} one=${one} onSave=${save} onClose=${() => setEdit(false)} />`
-      : one ? html`<div class="home-one">${(now.m || weave(now.l, now.r)).map(block)}</div>`
-      : html`<div class="home-two">${['l', 'r'].map((k) => html`<div class="home-col" key=${k}>${now[k].map(block)}</div>`)}</div>`}
-    <p class="home-out"><a class="act" href="#/">${ic('home')}Страница клана для гостей</a></p></section>`;
+      ${!edit && html`<button type="button" class="btn" onClick=${() => { setEdit(true); setTimeout(() => { const y = document.querySelector('.cubes').getBoundingClientRect().top + scrollY - (innerWidth > 900 ? 92 : 12); scrollTo({ top: y, behavior: 'smooth' }); }, 60); }}>Настроить блоки</button>`}</${PageHead}>
+    <${Cubes} now=${tidy(st.homeLayout)} edit=${edit} info=${(k) => BLOCKS[k]} render=${(k, w) => { const B = BLOCKS[k][3]; return html`<${B} ...${props} w=${w} />`; }} onSave=${save} onClose=${() => setEdit(false)} />
+    ${!edit && html`<p class="home-out"><a class="act" href="#/">${ic('home')}Страница клана для гостей</a></p>`}</section>`;
 }

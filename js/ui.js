@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { LiveStore } from './store.js';
-import { playerName, playerAvatar, otherNames, steamStatus, whereabouts, fmt } from './logic.js';
+import { playerName, playerAvatar, steamStatus, whereabouts, fmt } from './logic.js';
 
 const params = new URLSearchParams(location.search);
 // Возврат со страницы Steam: код забираем из адреса сразу, чтобы он там не остался
@@ -146,13 +146,15 @@ export function Status({ p }) {
   return html`<span class=${`status status-${s.kind}`} title=${s.kind === 'game' && p.game_name ? `Играет в ${p.game_name}` : s.text}><span>${s.text}</span></span>`;
 }
 
+// Ники в Steam и Telegram под именем, каждый целиком и на своём месте
+export const Aka = ({ name, steam, tg }) => { const t = tg && (tg.username ? `@${tg.username}` : tg.name); return (steam && steam !== name) || t ? html`<span class="who-aka">${steam && steam !== name && html`<span>Steam: ${steam}</span>`}${t && html`<span>Telegram: ${t}</span>`}</span>` : null; };
 export function Who({ p, rank, onOpen, sub, tag }) {
-  const name = playerName(p), aka = p.discord_id && !p.main_id ? otherNames({ name, steam: p.nickname, tg: store.state.tgNames?.[p.discord_id] }) : '';
+  const name = playerName(p);
   return html`<button class="who" onClick=${onOpen} title="Открыть карточку">
     <${Avatar} src=${playerAvatar(p)} name=${name} key=${playerAvatar(p)} />
     <span class="who-text">
       <span class="who-name">${name}${tag && html`<span class="who-tag">${tag}</span>`}</span>
-      ${aka && html`<span class="who-aka">${aka}</span>`}<span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
+      ${p.discord_id && !p.main_id && html`<${Aka} name=${name} steam=${p.nickname} tg=${store.state.tgNames?.[p.discord_id]} />`}<span class="who-sub">${sub ?? html`<${Rank} rank=${rank} /><${Status} p=${p} />${p.in_discord === false && html`<span class="gone">Нет в Discord</span>`}`}</span>
     </span>
   </button>`;
 }

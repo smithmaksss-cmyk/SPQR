@@ -3,7 +3,7 @@ import {
   store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Rank, Status, Who, Where, Bans, Search, hours, CopyId, WriteTo, ic,
 } from './ui.js';
 import {
-  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, otherNames, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
+  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, tgLine, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
 } from './logic.js';
 import { SteamDesk } from './steam.js';
 import { PlayHistory } from './sessions.js';
@@ -157,7 +157,7 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
         <div><dt>Всего</dt><dd>${p.steam_hours != null || p.rust_hours != null ? [p.steam_hours != null && `${hours(p.steam_hours)} в Steam`, p.rust_hours != null && `${hours(p.rust_hours)} в Rust`].filter(Boolean).join(', ') : 'Скрыто настройками Steam'}</dd></div>
         ${p.vac_bans != null && html`<div><dt>Баны</dt><dd>${p.vac_bans || p.game_bans ? html`<${Bans} p=${p} />, последний ${p.days_since_ban} дн. назад` : 'Нет'}</dd></div>`}
         ${p.steam_created_at && html`<div><dt>Аккаунт создан</dt><dd>${new Date(p.steam_created_at).getFullYear()}</dd></div>`}
-        ${st.tgNames?.[p.discord_id] && html`<div><dt>Telegram</dt><dd>${otherNames({ tg: st.tgNames[p.discord_id] }).replace('Telegram: ', '')}</dd></div>`}
+        ${st.tgNames?.[p.discord_id] && html`<div><dt>Telegram</dt><dd>${tgLine(st.tgNames[p.discord_id])}</dd></div>`}
         <div><dt>SteamID</dt><dd><${CopyId} id=${p.steam_id} /></dd></div>
         ${p.discord_id && html`<div><dt>Discord</dt><dd>${member ? html`<button class="name" onClick=${() => openMember(member.id)}>${member.nick}</button>` : p.discord_nick || p.discord_id}${p.in_discord === false && html`, <span class="gone">нет на сервере</span>`}</dd></div>`}
         ${homes.length > 0 && html`<div><dt>Авторизован</dt><dd class="homes">${homes.map((a) => html`<a class="act" key=${a.building_id} href=${`#/auth/${a.building_id}`}>${ic('auth')}${names.get(a.building_id)}</a>`)}</dd></div>`}

@@ -76,10 +76,3 @@ export function useDrag(onDrop) {
   };
   return { held: held?.id, grab, view };
 }
-// Переставляет карточку в наборе столбцов { столбец: [карточки] }
-export function shift(lists, id, to, before) {
-  const out = Object.fromEntries(Object.entries(lists).map(([k, l]) => [k, l.filter((x) => x !== id)]));
-  const i = before ? out[to].indexOf(before) : -1;
-  out[to].splice(i < 0 ? out[to].length : i, 0, id);
-  return out;
-}
