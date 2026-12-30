@@ -1,10 +1,10 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, fail, PageHead, Dialog, Busy, Confirm, Avatar } from './ui.js';
+import { store, attempt, fail, PageHead, Dialog, Confirm, Avatar } from './ui.js';
 import { NeedRights } from './discord.js';
 import { Applications } from './apply.js';
 import { ChatSettings } from './chat.js';
-import { StatusSettings, clanStatus } from './status.js';
-import { NewLogin, useMissing } from './links.js';
+import { StatusSettings } from './status.js';
+import { AccessList } from './access.js';
 import { UsagePage } from './usage.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
@@ -13,7 +13,8 @@ const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы
 const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
 
 export function SettingsPage({ st, area, isOwner, sub }) {
-  const pages = isOwner ? [PAGES[0], ...OWNER, ...PAGES.slice(1)] : PAGES;
+  const first = [...PAGES[0], st.profiles.length], apps = [...OWNER[0], (st.applications || []).length];
+  const pages = isOwner ? [first, apps, ...OWNER.slice(1), ...PAGES.slice(1)] : [first, ...PAGES.slice(1)];
   const current = pages.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
   return html`<section class="settings">
     <${PageHead} title="Настройки" area=${area} nav=${pages} current=${current} />
@@ -26,45 +27,6 @@ export function SettingsPage({ st, area, isOwner, sub }) {
     ${current === 'settings/home' && st.pub?.site && html`<${HomeEditor} st=${st} />`}
     ${current === 'settings/upkeep' && html`<${Upkeep} key=${UPKEEP.map(([k]) => st.settings[k]).join()} s=${st.settings} />`}
   </section>`;
-}
-
-/* Доступ */
-const ACCESS = { owner: 'Владелец', admin: 'Админ', viewer: 'Участник', pending: 'Нет доступа' };
-// Рекруты и резерв решения не ждут: у них свой, урезанный доступ
-const limited = (st, p) => {
-  const m = p.access === 'pending' && !p.manual && st.discord_members.find((x) => x.id === p.discord_id);
-  const s = m && clanStatus(st, m);
-  return s === 'Рекрут' || s === 'Резерв' ? s : null;
-};
-// Решения ждёт тот, кто уже всё привязал. Остальным сначала нужно закончить привязку
-export const isWaiting = (st, p) => p.access === 'pending' && !p.manual && !p.held && !limited(st, p) && !(st.logins?.on && !(p.discord_id && p.steam_id));
-
-function AccessList({ st, isOwner }) {
-  const order = (p) => (isWaiting(st, p) ? 0 : { owner: 1, admin: 2, viewer: 3, pending: 4 }[p.access]);
-  const missing = useMissing(st);
-  const list = [...st.profiles].sort((a, b) => order(a) - order(b) || a.display_name.localeCompare(b.display_name, 'ru'));
-  const change = (p, v) => attempt(() => store.setAccess(p.id, v), v === 'auto' ? `${p.display_name}: доступ по роли Discord` : `${p.display_name}: ${ACCESS[v].toLowerCase()}`);
-  const without = (p, on) => attempt(async () => { await store.setNoTelegram(p.id, on); await missing.load(); }, on ? `${p.display_name}: Telegram больше не нужен` : `${p.display_name}: Telegram снова нужен`);
-  return html`<div class="block">
-    ${isOwner && html`<${NewLogin} st=${st} />`}
-    <p class="muted">Здесь все, кто входил на сайт. Участник смотрит, админ редактирует. Доступ по роли меняется вместе с Discord, выставленный вручную остаётся как есть.</p>
-    <ul class="rows panel list-panel">${list.map((p) => {
-      const fixed = p.access === 'owner' || p.id === st.me.id || (!isOwner && p.access === 'admin');
-      return html`<li key=${p.id} class="row access-row">
-        <span class="who who-static"><${Avatar} src=${p.avatar_url} name=${p.display_name || '?'} /><span class="who-text"><span class="who-name">${p.display_name}</span><span class="who-sub">${p.held ? `${ACCESS[p.held]}, ждёт привязок` : isWaiting(st, p) ? 'Ждёт одобрения' : { Рекрут: 'Рекрут: только свой чат', Резерв: 'Резерв: свой чат и летопись' }[limited(st, p)] || ACCESS[p.access]}${p.access !== 'owner' && !p.held && !isWaiting(st, p) ? (p.manual ? ', вручную' : ', по роли Discord') : ''}</span>${missing.names(p.id) && html`<span class="who-miss">Нет: ${missing.names(p.id)}</span>`}${missing.of(p.id).includes('no_telegram') && html`<span class="who-sub">Пускаем без Telegram</span>`}</span></span>
-        ${isOwner && st.logins?.on && missing.of(p.id).includes('telegram') && html`<${Confirm} cls="" ask=${missing.of(p.id).length > 1 ? 'Не требовать Telegram' : 'Пустить без Telegram'} sure="Да, без Telegram" onYes=${() => without(p, true)} />`}
-        ${isOwner && st.logins?.on && missing.of(p.id).includes('no_telegram') && html`<${Confirm} ask="Требовать Telegram" sure="Точно требовать" onYes=${() => without(p, false)} />`}
-        ${!fixed && isWaiting(st, p) && html`<${Busy} class="btn btn-main" onClick=${() => change(p, 'viewer')}>Одобрить</${Busy}>`}
-        ${!fixed && html`<select aria-label=${`Доступ: ${p.display_name}`} value=${p.manual ? p.held || p.access : 'auto'} onChange=${async (e) => {
-            const el = e.target;
-            if (!await change(p, el.value)) el.value = p.manual ? p.held || p.access : 'auto';
-          }}>
-            <option value="auto">По роли Discord</option><option value="viewer">Участник</option>
-            ${isOwner && html`<option value="admin">Админ</option>`}
-            <option value="pending">Закрыть доступ</option></select>`}
-      </li>`;
-    })}</ul>
-  </div>`;
 }
 
 /* Ранги */

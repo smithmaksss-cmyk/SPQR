@@ -187,7 +187,7 @@ export function SubNav({ items, current }) {
     const el = nav.current.querySelector('[aria-current]');
     if (el) nav.current.scrollLeft = el.offsetLeft - nav.current.offsetLeft - (nav.current.clientWidth - el.offsetWidth) / 2;
   }, [current]);
-  return html`<nav class="subnav" ref=${nav} aria-label="Подразделы">${items.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}${href === current && html`<i class="line subline"></i>`}</a>`)}</nav>`;
+  return html`<nav class="subnav" ref=${nav} aria-label="Подразделы">${items.map(([href, label, n]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}${n != null && html` <span class="tab-num">${n}</span>`}${href === current && html`<i class="line subline"></i>`}</a>`)}</nav>`;
 }
 
 // Текст, в котором ссылки можно нажать

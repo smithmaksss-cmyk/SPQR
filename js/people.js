@@ -33,7 +33,8 @@ export function PlayersPage({ st, isAdmin, open }) {
   const ranks = new Map(st.ranks.map((r) => [r.id, r]));
   // Сюда входят и те, кто сам привязал Steam, но в клан ещё не принят
   const clan = roster(st.players);
-  const fits = (p) => !rank || (rank === 'guest' ? p.side === 'guest' : rank === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === rank);
+  const inRank = (p, r) => (r === 'guest' ? p.side === 'guest' : r === 'none' ? !p.rank_id && p.side === 'clan' : p.rank_id === r);
+  const fits = (p) => !rank || inRank(p, rank), num = (r) => clan.filter((p) => inRank(p, r)).length;
   const shown = clan.filter((p) => matchPerson(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
     <${PageHead} title="Игроки" count=${clan.length} lead=${isAdmin ? 'Все, кто играет с кланом. Статус и сервер видят только админы.' : 'Все, кто играет с кланом. Часы обновляются из Steam.'}>
@@ -43,8 +44,9 @@ export function PlayersPage({ st, isAdmin, open }) {
       <${Search} value=${q} onInput=${setQ} label="Ник, SteamID или ссылка на профиль" />
       <select aria-label="Ранг" value=${rank} onChange=${(e) => setRank(e.target.value)}>
         <option value="">Все ранги</option>
-        ${st.ranks.map((r) => html`<option value=${r.id}>${r.name}</option>`)}
-        <option value="none">Без ранга</option>${clan.some((p) => p.side === 'guest') && html`<option value="guest">Не в клане</option>`}</select>
+        ${st.ranks.map((r) => html`<option value=${r.id}>${r.name}: ${num(r.id)}</option>`)}
+        <option value="none">Без ранга: ${num('none')}</option>${num('guest') > 0 && html`<option value="guest">Не в клане: ${num('guest')}</option>`}</select>
+      <p class="muted filters-num" aria-live="polite">${shown.length === clan.length ? `Всего ${clan.length}` : `Показано ${shown.length} из ${clan.length}`}</p>
     </div>`}
     ${!clan.length ? html`<div class="empty"><p>${isAdmin ? 'Вставь SteamID или ссылки на профили, можно сразу списком. Другой путь: открой вкладку Discord и привяжи Steam к участнику сервера.' : 'Админ ещё не добавил игроков.'}</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск или ранг.</p>`

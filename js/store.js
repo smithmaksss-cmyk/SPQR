@@ -338,6 +338,8 @@ export class LiveStore extends Base {
     return data;
   }
   async dropGift(p_id) { await this.run(this.db.rpc('gift_drop', { p_id })); await this.loadSupport(); }
+  peopleBoard() { return this.run(this.db.rpc('people_board')); }
+  personLog(p_who) { return this.run(this.db.rpc('person_log', { p_who })); }
   linksBoard() { return this.run(this.db.rpc('links_board')); }
   setNoTelegram(p_who, p_on) { return this.run(this.db.rpc('set_no_telegram', { p_who, p_on }), 'profiles'); }
   async signOut() { await this.db.auth.signOut({ scope: 'local' }); }

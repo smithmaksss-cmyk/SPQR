@@ -154,6 +154,13 @@ export class DemoStore extends Base {
   async saveGift(p) { const g = { ...p, id: p.id || crypto.randomUUID(), i: null, who: p.who || null, aim: p.aim || null, amount: Number(p.amount), by: 'Ты' }; this.gifts = [...this.gifts.filter((x) => x.id !== g.id), g]; await this.loadSupport(); }
   async dropGift(id) { this.gifts = this.gifts.filter((x) => x.id !== id); await this.loadSupport(); }
   async connectDonations() { return { no_keys: true, back: 'https://example.supabase.co/functions/v1/donations' }; }
+  peopleLog() {
+    const at = (h) => new Date(Date.now() - h * 36e5).toISOString();
+    return [['u5', 'out', null, 1], ['u4', 'unlink', 'google', 5], ['u5', 'in', null, 6], ['u3', 'access', 'viewer', 26, 'Децим'], ['u3', 'access', 'viewer', 27, null, true], ['u3', 'link', 'google', 27.1], ['u4', 'left', null, 30], ['u4', 'link', 'google', 47], ['u4', 'new', null, 47.1], ['u3', 'link', 'discord', 99], ['u3', 'new', null, 99.1]]
+      .map(([who, kind, what, h, by, held], i) => ({ id: 100 - i, who: who === 'u5' ? 'u3' : who, kind, what, at: at(h), by: by || null, held: !!held }));
+  }
+  async peopleBoard() { const log = this.peopleLog(); return { log, marks: { u3: { out: true, out_at: log[0].at }, u4: { left: true, left_at: log[6].at, lost: { google: log[1].at } } } }; }
+  async personLog(who) { return this.peopleLog().filter((e) => e.who === who); }
   async linksBoard() { const free = this.noTelegram || {}, put = (id, list) => list.map((k) => (k === 'telegram' && free[id] ? 'no_telegram' : k)); return { u3: put('u3', ['telegram']), u4: put('u4', ['google', 'steam', 'telegram']) }; }
   async setNoTelegram(id, on) { this.noTelegram = { ...this.noTelegram, [id]: on }; }
   async signOut() { location.href = './'; }

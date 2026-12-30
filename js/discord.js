@@ -22,7 +22,7 @@ export function DiscordPage(props) {
   // Раздел открывается сразу чатом. У кого открытых чатов нет, видит участников
   if (sub === 'chat' || (sub !== 'members' && page === 'members' && st.myChats.length)) return html`<${ChatApp} ...${props} id=${sub === 'chat' ? props.third : null} />`;
   const count = (label) => st.discord_members.filter((m) => clanStatus(st, m) === label).length;
-  const nav = [['discord/chat', 'Чат'], ['discord/members', 'Участники'], ...(isAdmin ? [['discord/recruits', 'Рекруты'], ['discord/reserve', 'Резерв']] : [])];
+  const nav = [['discord/chat', 'Чат'], ['discord/members', 'Участники', st.discord_members.length], ...(isAdmin ? [['discord/recruits', 'Рекруты', count('Рекрут')], ['discord/reserve', 'Резерв', count('Резерв')]] : [])];
   return html`<section><${PageHead} title=${{ members: 'Discord', recruits: 'Рекруты', reserve: 'Резерв' }[page]} count=${page === 'members' ? st.discord_members.length : count(page === 'reserve' ? 'Резерв' : 'Рекрут')} nav=${nav} current=${`discord/${page}`} lead=${LEAD[page](st)}>
       ${isAdmin && html`<${Busy} class="btn" onClick=${() => attempt(() => store.syncDiscord(true), 'Список обновлён')}>Обновить сейчас</${Busy}>`}</${PageHead}>
     ${page === 'members' ? html`<${Members} ...${props} />` : html`<${TierList} key=${page} ...${props} kind=${page === 'reserve' ? 'reserve' : 'recruit'} />`}</section>`;
