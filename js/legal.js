@@ -92,7 +92,7 @@ export function SignInButton({ back, big }) {
   if (!newLogin(st)) return html`<${Agree} ...${a} />${button('discord', 'Войти через Discord')}`;
   return html`<${Agree} ...${a} />
     ${st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён.</p>` : button('google', 'Войти через Google')}
-    <p class="muted old-way">Раньше входил через Discord? <button type="button" class="link" disabled=${!a.ok} onClick=${() => go('discord')}>Войди по-старому</button> и привяжи Google. Профиль останется прежним.</p>`;
+    <p class="muted old-way">Уже есть профиль без Google? <button type="button" class="link" disabled=${!a.ok} onClick=${() => go('discord')}>Войди через Discord</button> и сразу привяжи Google. Новый профиль так не создать.</p>`;
 }
 
 // Уже вошёл, но нынешнюю редакцию ещё не принимал

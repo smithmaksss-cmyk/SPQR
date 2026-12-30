@@ -80,10 +80,10 @@ export class DemoStore extends Base {
     this.loadHq();
     this.set({ logins: { on: true, ok: true, waits: false, clan: true, google: true, discord: true, steam: true, telegram: true } });
     // Только что вошёл и ещё не всё привязал
-    const half = this.access === 'half';
+    const bare = this.access === 'nogoogle', half = this.access === 'half' || bare;
     if (this.access === 'new' || half) {
       this.set({ phase: 'pending', tier: null, guild: null, myChats: [], me: { ...me, display_name: 'novichok', access: 'pending', manual: false, steam_id: null, discord_id: null }, mine: {}, settings: null,
-        logins: half ? { on: true, ok: false, waits: true, clan: true, google: false, discord: true, steam: true, telegram: false } : { on: true, ok: false, waits: false, google: true, discord: false, steam: false, telegram: false },
+        logins: half ? { on: true, ok: false, waits: true, clan: true, google: !bare, discord: true, steam: bare, telegram: bare } : { on: true, ok: false, waits: false, google: true, discord: false, steam: false, telegram: false },
         links: { tg_clan: null, tg_reserve: null, tg_senate: null }, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', 'chronicle', 'chronicle_comments'].map((k) => [k, []])) });
     }
     // Урезанный доступ: база таким людям больше ничего и не отдаёт

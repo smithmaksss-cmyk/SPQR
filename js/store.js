@@ -34,9 +34,11 @@ function explain(error) {
 function loginError(q) {
   const code = q.get('error_code') || q.get('error');
   if (!code) return null;
-  if (code === 'identity_already_exists') return 'Этот аккаунт уже привязан к другому профилю на сайте. Если это твой прежний вход, выйди и выбери «Раньше входил через Discord».';
+  if (code === 'identity_already_exists') return 'Этот аккаунт уже привязан к другому профилю на сайте. Если это твой прежний вход, выйди и выбери «Войди через Discord».';
   if (code === 'access_denied') return 'Вход отменён. Можно попробовать ещё раз.';
   const text = q.get('error_description') || '';
+  // Новый профиль через один Discord не создаём: база отвечает на это ошибкой сохранения
+  if (/saving new user|google_first/i.test(text)) return 'Через Discord входят только в уже созданный профиль. Войди через Google, а Discord привяжешь следующим шагом.';
   return /[а-я]/i.test(text) ? text : `Не получилось войти: ${text || code}`;
 }
 

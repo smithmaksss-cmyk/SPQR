@@ -1,9 +1,12 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, Busy, Confirm, copy } from './ui.js';
+import { store, attempt, Busy, Confirm, Wordmark, copy } from './ui.js';
 
 /* Вход и обязательные привязки. Что закрыто, решает база: здесь только подсказки и кнопки */
 // Без Discord профиль ни к чему не привязан, остальное нужно только при новом входе
 export const needLinks = (st) => st.phase === 'pending' && !!st.logins && (!st.logins.discord || (st.logins.on && !st.logins.ok));
+
+// Google обязателен всем, кроме владельца: без него открыты только документы и тикеты
+export const noGoogle = (st) => ['pending', 'ready'].includes(st.phase) && !!st.logins?.on && !st.logins.google && st.me?.access !== 'owner';
 
 // Сайт узнал своего: есть роль клана или он в составе. Таким заявку не предлагаем
 export const isOurs = (st) => ['pending', 'ready'].includes(st.phase) && !!st.logins?.clan;
@@ -11,6 +14,17 @@ export const leftLinks = (st) => { const l = st.logins; return [['Google', !l.on
 
 const link = (provider) => attempt(() => store.linkLogin(provider));
 const LinkGoogle = ({ st }) => (st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён в Supabase.</p>` : html`<${Busy} class="btn btn-main" onClick=${() => link('google')}>Привязать Google</${Busy}>`);
+
+/* Экран вместо сайта: пока нет Google, дальше не пускаем */
+export function GoogleGate({ st }) {
+  useEffect(() => { store.loadProviders(); }, []);
+  return html`<main class="gate"><div class="gate-panel panel google-gate"><${Wordmark} /><h1>Привяжи Google</h1>
+    <p>${st.me?.display_name || 'Привет'}, на сайт теперь входят через Google. Привяжи его, чтобы продолжить: пока разделы закрыты.</p>
+    ${st.linkError && html`<p class="notice">${st.linkError}</p>`}
+    ${st.googleOff ? html`<p class="muted">Вход через Google ещё не подключён в Supabase.</p>` : html`<${Busy} class="btn btn-main btn-big" onClick=${() => link('google')}>Привязать Google</${Busy}>`}
+    <p class="muted">Твой профиль, роль и статистика останутся. Google передаст сайту имя, аватар и почту, пароль вводится на его странице.</p>
+    <p class="gate-foot"><a href="#/tickets">Не получается, написать админам</a><button type="button" class="link" onClick=${() => store.signOut()}>Выйти</button></p></div></main>`;
+}
 
 /* Привязка Telegram. Обычно хватает кнопки, но «Старт» доходит до бота не у всех: на этот случай даём ту же команду текстом */
 export async function openBot() {
@@ -68,7 +82,7 @@ export function MyLogins({ st }) {
 export function NewLogin({ st }) {
   const on = st.logins?.on === true, ready = st.logins?.google;
   return html`<section class="panel new-login"><div><h2>Вход через Google</h2>
-      <p class="muted">${on ? 'Включён. Пока не привязаны Discord, Steam и Telegram, открыты только YouTube, тикеты и профиль. Если у кого-то не работает Telegram, его можно пустить без него кнопкой в списке ниже.'
+      <p class="muted">${on ? 'Обязателен для всех. Без Google человек видит только экран с кнопкой привязки, а новый профиль через один Discord не создаётся. Без Discord, Steam и Telegram открыты YouTube, тикеты и профиль. Если у кого-то не работает Telegram, его можно пустить без него кнопкой в списке ниже.'
       : 'Выключен, все входят через Discord. Когда включишь, для доступа к базе понадобятся Google, Discord, Steam и Telegram. У кого чего-то нет, видно в списке ниже. Тебя это не закроет.'}</p>
       ${!on && !ready && html`<p class="notice">Сначала привяжи Google <a href="#/me">в своём профиле</a>: так проверим, что вход работает.</p>`}</div>
     <${Confirm} cls="" ask=${on ? 'Выключить' : 'Включить'} sure=${on ? 'Точно выключить' : 'Точно включить'} disabled=${!on && !ready} onYes=${() => attempt(() => store.setNewLogin(!on), on ? 'Новый вход выключен' : 'Новый вход включён')} /></section>`;

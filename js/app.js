@@ -13,6 +13,7 @@ import { StatusDialog } from './status.js';
 import { ApplyPage } from './apply.js';
 import { SettingsPage } from './settings.js';
 import { isWaiting } from './access.js';
+import { noGoogle, GoogleGate } from './links.js';
 import { YoutubePage, tubeNews } from './youtube.js';
 import { RaidPage } from './raid.js';
 import { GenesPage } from './genes.js';
@@ -43,7 +44,7 @@ function SignIn({ st }) {
 function Pending({ st, route }) {
   const n = ticketNews(st);
   return html`<header class="top"><div class="top-in"><${Wordmark} />
-      <div class="me me-right"><a href="#/me">Профиль</a><a href="#/tickets">Тикеты${n > 0 && html`<span class="badge">${n}</span>`}</a><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
+      <div class="me me-right"><a href="#/me">${noGoogle(st) ? 'Назад' : 'Профиль'}</a><a href="#/tickets">Тикеты${n > 0 && html`<span class="badge">${n}</span>`}</a><button class="link" onClick=${() => store.signOut()}>Выйти</button></div></div></header>
     <main class="page">${route[0] === 'tickets' ? html`<${TicketsPage} st=${st} sub=${route[1]} third=${route[2]} />` : html`<${MePage} st=${st} waiting />`}</main>`;
 }
 
@@ -124,10 +125,12 @@ function App() {
 
   const demoBar = demo && html`<p class="demo-bar">Пример с вымышленными людьми, изменения не сохраняются. <a href="./">Открыть настоящий сайт</a></p>`;
   let body;
-  if (!route[0]) body = html`${demoBar}<${Home} st=${st} />`;
+  if (!route[0] && !(noGoogle(st) && st.me?.agreed_version === TERMS)) body = html`${demoBar}<${Home} st=${st} />`;
   else if (isDoc(route[0])) body = html`<${LegalPage} kind=${route[0]} />`;
   // Без согласия дальше главной и открытых страниц не пускаем
   else if (route[0] !== 'youtube' && ['ready', 'pending'].includes(st.phase) && st.me && st.me.agreed_version !== TERMS) body = html`<${AgreeGate} st=${st} />`;
+  // Google обязателен. Тикеты оставили, чтобы можно было попросить помощи
+  else if (noGoogle(st) && route[0] !== 'tickets') body = html`${demoBar}<${GoogleGate} st=${st} />`;
   else if (route[0] === 'apply') body = html`${demoBar}<${ApplyPage} st=${st} />`;
   // Каналы клана открыты всем, вход для них не нужен
   else if (route[0] === 'youtube' && st.phase !== 'ready' && !st.tier) body = html`${demoBar}<header class="top"><div class="top-in"><${Wordmark} /><div class="me me-right"><a class="btn" href="#/players">Вход для своих</a></div></div></header><main class="page"><${YoutubePage} st=${st} sub=${route[1]} third=${route[2]} /></main>`;
