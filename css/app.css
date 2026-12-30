@@ -2300,20 +2300,22 @@ p > .act { margin-block: 3px; }
 .play-ours { display: inline-block; margin-left: 10px; padding: 1px 8px; border-radius: 3px; background: #3a3222; color: var(--gold); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .play-go { display: flex; align-items: center; gap: 6px; flex: none; }
 .play-top .btn { min-height: 38px; padding: 0 15px; }
-/* Кто в игре: одна игра или сервер в одну строку */
-.runs { list-style: none; display: grid; gap: 6px; }
-.run { --live: #8fd17a; position: relative; display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; min-height: 42px; padding: 4px 6px 4px 98px; border: 1px solid var(--line); border-radius: 4px; background: linear-gradient(100deg, rgb(143 209 122 / .1), transparent 60%) var(--field); overflow: hidden; }
-.run::before { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 3px; background: var(--live); }
-.run-art { position: absolute; inset: 0 auto 0 0; width: 92px; display: grid; place-items: center; background: var(--raised); -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); }
-.run-art img { width: 100%; height: 100%; object-fit: cover; }
-.run-art b { font: 800 26px/1 var(--display); color: var(--edge); }
-.run h3 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; line-height: 1.25; }
-.run h3::before { content: ''; flex: none; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px rgb(143 209 122 / .2); }
-.run h3 > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.run .play-ours { flex: none; margin: 0; padding: 0 6px; font-size: 12px; }
-.run .faces { gap: 0 2px; margin: 0; }
-.run .avatar { width: 22px; height: 22px; font-size: 13px; box-shadow: 0 0 0 1.500px var(--live); }
-.run .face { gap: 7px; padding: 4px 6px 4px 3px; font-size: 14px; }
+/* Кто в игре: сначала ник, потом игра зелёным или плашка сервера Rust */
+.runs { list-style: none; display: grid; }
+.run { --live: #8fd17a; display: grid; grid-template-columns: minmax(130px, 32%) minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; min-height: 42px; padding: 4px 0; }
+.run + .run { border-top: 1px solid var(--line); }
+.run .faces { gap: 0 4px; margin: 0 0 0 -4px; }
+.run .avatar { width: 26px; height: 26px; font-size: 15px; box-shadow: 0 0 0 2px var(--live); }
+.run .face { gap: 10px; padding: 4px 8px 4px 6px; font-size: 16px; font-weight: 600; }
+.run-game { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--live); font-size: 14px; }
+.run-game img { flex: none; width: 48px; height: 22px; border-radius: 3px; object-fit: cover; }
+.run-game span, .run-srv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-srv { display: flex; align-items: center; width: fit-content; max-width: 100%; height: 26px; border: 1px solid #7d3427; border-radius: 4px; background: rgb(205 65 43 / .12); color: #f0c9c1; font-size: 13px; overflow: hidden; }
+.run-srv b { flex: none; align-self: stretch; display: grid; place-items: center; padding: 0 8px; background: #b83a26; color: #fff; font-size: 12px; font-weight: 600; }
+.run-srv span { padding: 0 9px; }
+.run-srv small { flex: none; padding-right: 9px; color: var(--gold); font-size: 12px; font-weight: 600; }
+.run-srv.is-ours { border-color: #8a6a24; }
+.run-srv.is-off span { color: var(--dim); }
 .run-go { display: flex; align-items: center; gap: 4px; }
 .run-go .btn { min-height: 28px; padding: 0 10px; font-size: 13px; }
 .run-go .act { min-height: 28px; height: 28px; }
@@ -2387,12 +2389,11 @@ p > .act { margin-block: 3px; }
 .cubes-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 /* Содержимое подстраивается под ширину своего кубика */
 @container (max-width: 560px) {
-  .run { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding-left: 74px; }
-  .run-art { width: 68px; }
-  .run h3 { grid-column: 1 / -1; padding-top: 3px; }
-  .run .faces:last-child { grid-column: 1 / -1; }
+  .run { grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: 4px 12px; }
+  .run.is-rust { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 0 8px; }
+  .run-srv { grid-row: 2; grid-column: 1 / -1; }
 }
-@container (max-width: 330px) { .run-go .act { display: none; } .home-meet .meet-say { padding-inline: 6px; font-size: 14px; } .home-meet .meet-answers { gap: 6px; } }
+@container (max-width: 330px) { .run-game img { display: none; } .home-meet .meet-say { padding-inline: 6px; font-size: 14px; } .home-meet .meet-answers { gap: 6px; } }
 @container (min-width: 600px) {
   .home-news { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; }
   .home-news li + li { border-top: 0; padding-top: 0; }

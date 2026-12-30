@@ -18,14 +18,13 @@ function Face({ st, id, name, openMember, brief, children }) {
 }
 const Head = ({ title, count, href, more }) => html`<header class="home-block-head"><h2>${title}${count > 0 && html` <span class="head-count">${count}</span>`}</h2>${href && html`<a class="act" href=${href} ...${/^http/.test(href) ? blank : {}}>${more}</a>`}</header>`;
 
-/* Кто в игре. Раст собираем по серверам: видно, к кому можно зайти */
-const RUST = '252490';
-function Cover({ app, name }) {
+/* Кто в игре: сначала люди, потом во что играют. Раст собираем по серверам: видно, к кому можно зайти */
+function Thumb({ app }) {
   const [broken, setBroken] = useState(false);
-  return html`<span class="run-art" aria-hidden="true">${/^\d{1,8}$/.test(app || '') && !broken ? html`<img src=${`https://cdn.cloudflare.steamstatic.com/steam/apps/${app}/header.jpg`} alt="" width="460" height="215" onError=${() => setBroken(true)} />` : html`<b>${[...name][0]}</b>`}</span>`;
+  return /^\d{1,8}$/.test(app || '') && !broken && html`<img src=${`https://cdn.cloudflare.steamstatic.com/steam/apps/${app}/header.jpg`} alt="" width="460" height="215" onError=${() => setBroken(true)} />`;
 }
-const Run = ({ app, game, title, tag, live, children, go }) => html`<li class="run"><${Cover} app=${app} name=${game} key=${app} />
-  <h3 title=${`${title}. ${live}`}><span>${title}</span>${tag}</h3>${children}${go && html`<span class="run-go">${go}</span>`}</li>`;
+// Сервер Rust: плашка с красной меткой. Без адреса сервер не виден
+const Server = ({ name, ours }) => html`<span class=${`run-srv ${ours ? 'is-ours' : ''} ${name ? '' : 'is-off'}`} title=${name ? `Сервер Rust: ${name}` : null}><b>Rust</b><span>${name || 'сервер не виден'}</span>${ours && html`<small>Наш сервер</small>`}</span>`;
 function Play({ st, openMember }) {
   const b = st.home;
   if (!b) return html`<section class="panel"><${Head} title="Кто в игре" /><p class="muted">Загрузка…</p></section>`;
@@ -35,13 +34,12 @@ function Play({ st, openMember }) {
   const most = (x, y) => y[1].length - x[1].length;
   const ours = st.hq?.now?.server_addr, list = [...servers].sort((a, c) => (c[0] === ours) - (a[0] === ours) || most(a, c));
   const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} brief />`)}</div>`;
-  const say = (l, where = '') => (l.length > 1 ? `Играют${where}: ${l.length}` : `Играет${where}`);
   return html`<section class="panel"><${Head} title="Кто в игре" count=${b.playing.length} />
     ${!b.playing.length ? html`<p class="muted">Сейчас никто не играет.</p>` : html`<ul class="runs">
-      ${list.map(([addr, l]) => html`<${Run} key=${addr} app=${RUST} game="Rust" live=${say(l, ' в Rust')} title=${l[0].server || addr} tag=${addr === ours && html`<span class="play-ours">Сервер клана</span>`}
-        go=${html`<a class="btn btn-main" href=${`steam://connect/${addr}`}>Залететь</a><button type="button" class="act act-icon" title="Скопировать команду для консоли" aria-label="Скопировать команду для консоли" onClick=${() => copy(`client.connect ${addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>${ic('copy')}</button>`}>${faces(l)}</${Run}>`)}
-      ${idle.length > 0 && html`<${Run} app=${RUST} game="Rust" live=${`${say(idle)}, сервер не виден`} title="Rust">${faces(idle)}</${Run}>`}
-      ${[...games].sort(most).map(([g, l]) => html`<${Run} key=${g} app=${l[0].app} game=${g} live=${say(l)} title=${g}>${faces(l)}</${Run}>`)}</ul>`}</section>`;
+      ${list.map(([addr, l]) => html`<li class="run is-rust" key=${addr}>${faces(l)}<${Server} name=${l[0].server || addr} ours=${addr === ours} />
+        <span class="run-go"><a class="btn btn-main" href=${`steam://connect/${addr}`}>Залететь</a><button type="button" class="act act-icon" title="Скопировать команду для консоли" aria-label="Скопировать команду для консоли" onClick=${() => copy(`client.connect ${addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>${ic('copy')}</button></span></li>`)}
+      ${idle.length > 0 && html`<li class="run is-rust">${faces(idle)}<${Server} /></li>`}
+      ${[...games].sort(most).map(([g, l]) => html`<li class="run" key=${g}>${faces(l)}<span class="run-game" title=${g}><${Thumb} app=${l[0].app} key=${l[0].app} /><span>${g}</span></span></li>`)}</ul>`}</section>`;
 }
 
 function Voice({ st, openMember }) {
