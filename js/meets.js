@@ -100,7 +100,7 @@ export function MeetsBlock({ st, isAdmin }) {
   const list = (st.meets?.list || []).filter((m) => isLive(m)).slice(0, 2);
   return html`<section class="panel"><header class="home-block-head"><h2>Сборы</h2><a class="act" href="#/meets">${ic('meets')}Все сборы</a></header>
     ${!st.meets ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Ближайших сборов нет.${isAdmin ? html` <a href="#/meets/new">Назначить</a>` : ''}</p>`
-      : html`<div class="home-meets">${list.map((m) => { const mine = myAnswer(st, m), yes = m.answers.filter((a) => a.answer === 'yes').length; return html`<div class="home-meet" key=${m.id}><h3>${m.title}</h3><p class="muted">${fmtMsk(m.starts_at)}. ${until(time(m))}</p>
+      : html`<div class="home-meets">${list.map((m) => { const mine = myAnswer(st, m), yes = m.answers.filter((a) => a.answer === 'yes').length; return html`<div class="home-meet" key=${m.id}><h3>${m.title}</h3><p class="muted">${fmtMsk(m.starts_at)}. ${until(time(m)).replaceAll(' ', '\u00a0')}</p>
         <div class="meet-answers" role="group" aria-label="Твой ответ">${ANSWERS.map(([k, t]) => html`<${Busy} key=${k} class=${`meet-say meet-${k}`} aria-pressed=${mine?.answer === k} disabled=${!st.meets.me} onClick=${() => attempt(() => store.answerMeet(m.id, k, k === 'yes' ? mine?.role : null))}>${t}</${Busy}>`)}</div><p class="muted">Идут: ${yes}</p></div>`; })}</div>`}</section>`;
 }
 

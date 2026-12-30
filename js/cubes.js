@@ -49,10 +49,13 @@ export function Cubes({ now, info, render, edit, onSave, onClose }) {
   const [held, setHeld] = useState(null);
   const [tall, setTall] = useState({});
   const [soft, setSoft] = useState(false);
-  const cells = useRef(new Map()), live = useRef({});
+  const cells = useRef(new Map()), live = useRef({}), seq = useRef([]);
   useEffect(() => { if (edit) { setDraft(now); setSoft(true); return undefined; } const t = setTimeout(() => setSoft(false), 450); return () => clearTimeout(t); }, [edit]);
   const x = edit ? draft : now, ids = x[key];
   const width = (id, y = x) => (y.three.includes(id) ? 3 : y.two.includes(id) ? 2 : 1);
+  // В разметке блоки идут как на экране. Пока человек их двигает, разметку не трогаем, иначе движение оборвётся
+  if (!edit && !soft) seq.current = ids;
+  const line = [...seq.current.filter((id) => ids.includes(id)), ...ids.filter((id) => !seq.current.includes(id))];
   // Настоящая высота содержимого: по ней кубики и складываются
   useLayoutEffect(() => {
     const read = () => setTall((o) => { const n = {}; let same = true; for (const [id, el] of cells.current) { for (const k of [id, id + el.dataset.w]) { n[k] = el.offsetHeight; if (n[k] !== o[k]) same = false; } } return same ? o : { ...o, ...n }; });
@@ -122,7 +125,7 @@ export function Cubes({ now, info, render, edit, onSave, onClose }) {
     <div class="cubes-room" style=${{ height: `${map.height * s}px`, width: `${full * s}px` }}>
       <div class="cubes-map" style=${{ width: `${full}px`, height: `${map.height}px`, transform: `scale(${s})` }}>
         ${spot && html`<div class="cube-spot" style=${css(spot)}></div>`}
-        ${full > 0 && [...ids].sort().map((id) => { const p = map.at.get(id), [title, icon, why] = info(id), up = held?.id === id && !held.pull, st = css(p); if (up) delete st.transform;
+        ${full > 0 && line.map((id) => { const p = map.at.get(id), [title, icon, why] = info(id), up = held?.id === id && !held.pull, st = css(p); if (up) delete st.transform;
           return html`<div key=${id} class=${`cube ${up ? 'is-up' : ''} ${held?.id === id && held.pull ? 'is-pull' : ''}`} data-cube=${id} style=${st} ...${edit ? { onPointerDown: grab(id), onKeyDown: keys(id), tabindex: 0, role: 'group', 'aria-label': `${title}. Стрелки двигают блок, плюс и минус меняют ширину, Delete скрывает` } : {}}>
             <div class="cube-in" data-w=${p.w} ref=${(el) => { if (el) cells.current.set(id, el); else cells.current.delete(id); }} inert=${edit}>${render(id, p.w)}</div>
             ${edit && html`<div class="cube-over"><span class="cube-name"><i><${Icon} name=${icon} size=${20} /></i><b>${title}</b></span>

@@ -2280,6 +2280,7 @@ p > .act { margin-block: 3px; }
 .cubes-plus { margin-left: 12px; color: var(--gold); font-size: 14px; }
 .cubes-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 /* Содержимое подстраивается под ширину своего кубика */
+@container (max-width: 330px) { .home-meet .meet-say { padding-inline: 6px; font-size: 14px; } .home-meet .meet-answers { gap: 6px; } }
 @container (min-width: 600px) {
   .home-news { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; }
   .home-news li + li { border-top: 0; padding-top: 0; }
