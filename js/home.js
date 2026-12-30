@@ -1,4 +1,4 @@
-import { html, useState } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { Linkify, Wordmark } from './ui.js';
 import { Video, ChannelHead, Dot, tubeNews, forHome } from './youtube.js';
 import { fmtDay } from './logic.js';
@@ -15,6 +15,26 @@ const Standard = ({ url }) => {
   return html`<img class="standard" src=${url && !broken ? url : 'img/standard.webp'} alt="Штандарт клана SPQR" loading="lazy" onError=${() => setBroken(true)} />`;
 };
 
+// Фон главной: речь перед кланом. Крутится по кругу без звука, за пределами экрана стоит, чтобы не грузить компьютер
+const STILL = 'spqr-still';
+function HeroFilm() {
+  const film = useRef(null), small = matchMedia('(max-width: 820px)').matches, m = small ? '-m' : '';
+  const [still, setStill] = useState(() => { try { const s = localStorage.getItem(STILL); if (s) return s === '1'; } catch { /* решит браузер */ } return matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true; });
+  useEffect(() => {
+    const v = film.current;
+    if (!v) return;
+    v.muted = true;
+    const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); });
+    eye.observe(v);
+    return () => { eye.disconnect(); v.pause(); };
+  }, [still]);
+  const flip = () => { try { localStorage.setItem(STILL, still ? '0' : '1'); } catch { /* запомнить негде */ } setStill(!still); };
+  return html`<div class="hero-art">${still ? html`<img src=${`img/hero-end${m}.webp`} alt="" />`
+      : html`<video ref=${film} poster=${`img/hero-start${m}.webp`} muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true">
+        ${!small && html`<source src="img/hero-av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />`}<source src=${`img/hero${m}.mp4`} type="video/mp4" /></video>`}</div>
+    <button type="button" class="hero-stop" onClick=${flip} title=${still ? 'Включить видео' : 'Остановить видео'} aria-label=${still ? 'Включить видео на фоне' : 'Остановить видео на фоне'}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d=${still ? 'M4 2.5v11l9-5.5z' : 'M4 3h3v10H4zM9 3h3v10H9z'} fill="currentColor" /></svg></button>`;
+}
+
 export function Home({ st }) {
   const pub = st.pub;
   const inside = st.phase === 'ready' || !!st.tier;
@@ -25,7 +45,7 @@ export function Home({ st }) {
   const out = { target: '_blank', rel: 'noopener noreferrer' };
   return html`<div class="home">
     <header class="hero">
-      <picture class="hero-art"><source media="(max-width: 820px)" srcset="img/testudo-m.webp" /><img src="img/testudo.webp" alt="" width="2400" height="1060" fetchpriority="high" /></picture>
+      <${HeroFilm} />
       <div class="home-top"><${Wordmark} />
         <nav aria-label="Вход">${channels.length > 0 && html`<a class="home-tube" href="#/youtube">YouTube<${Dot} n=${tubeNews(st)} /></a>`}${isAdmin && html`<a class="home-edit" href="#/settings/home">Изменить страницу</a>`}${site.join_url && html`<a href=${site.join_url} ...${out}>Наш Discord</a>`}
           <a class="btn" href="#/players">${inside ? 'База клана' : 'Вход для своих'}</a></nav></div>

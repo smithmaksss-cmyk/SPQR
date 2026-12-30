@@ -818,10 +818,13 @@ dialog::backdrop { background: rgb(8 9 12 / .76); }
 .toast-error { background: #ffd0c5; }
 
 /* Главная */
-.hero { position: relative; overflow: hidden; min-height: 790px; isolation: isolate; }
-.hero-art { position: absolute; z-index: -1; left: 0; right: 0; top: calc(500px - 16.8vw); }
-.hero-art img { width: 100%; height: auto; display: block; }
-.hero::after { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 120px; background: linear-gradient(transparent, var(--ground)); }
+.hero { position: relative; overflow: hidden; min-height: max(790px, min(50vw, 100svh)); isolation: isolate; }
+.hero-art { position: absolute; z-index: -2; inset: 0; background: var(--ground); }
+.hero-art video, .hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; display: block; }
+/* Слева и сверху темнее: там заголовок и меню. Снизу кадр уходит в страницу */
+.hero::after { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(transparent calc(100% - 170px), var(--ground)), linear-gradient(rgb(18 20 25 / .82), transparent 190px), linear-gradient(90deg, rgb(18 20 25 / .86), rgb(18 20 25 / .62) 30%, rgb(18 20 25 / .12) 56%, rgb(18 20 25 / .3)); }
+.hero-stop { position: absolute; right: var(--gap); bottom: 26px; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid rgb(255 255 255 / .22); border-radius: 50%; background: rgb(18 20 25 / .6); color: var(--text); cursor: pointer; }
+.hero-stop:hover { background: rgb(18 20 25 / .9); }
 .home-top { max-width: calc(var(--wide) + var(--gap) * 2); margin: 0 auto; padding: 20px var(--gap); display: flex; align-items: center; justify-content: space-between; }
 .home-top nav { display: flex; align-items: center; gap: 24px; }
 .home-top nav a:not(.btn) { color: var(--text); font-weight: 500; text-decoration: none; }
@@ -1335,8 +1338,9 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .hero h1 { font-size: clamp(150px, 50vw, 330px); }
   .hero-line { margin-top: 24px; }
   .hero .btn-plate { width: 100%; }
-  .hero-art { order: 2; position: relative; top: 0; height: 272px; margin-top: -22px; overflow: hidden; }
-  .hero-art img { position: absolute; left: 50%; bottom: -34px; width: max(100%, 860px); max-width: none; transform: translateX(-50%); }
+  .hero-art { order: 2; position: relative; z-index: -1; inset: auto; aspect-ratio: 5 / 4; margin-top: -26px; overflow: hidden; }
+  .hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--ground), transparent 24%, transparent 66%, var(--ground)); }
+  .hero-stop { top: auto; right: 16px; bottom: auto; order: 2; position: relative; align-self: flex-end; margin: -84px 0 40px; }
   .hero::after { display: none; }
   .hero .countdown { order: 3; margin: -18px 16px 0; background: var(--panel); position: relative; }
   .home-body { padding: 52px 16px 64px; gap: 60px; }
@@ -1520,7 +1524,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .to-names { display: grid; gap: 8px; max-height: 34vh; overflow-y: auto; margin-bottom: 14px; }
 @media (max-width: 1180px) { .compose-meet { grid-template-columns: minmax(0, 1fr); } .compose-meet .compose-text { max-height: none; } }
 
-/* Штаб: указ на вайп */
+/* Штаб: приказ на вайп */
 .hq-order { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
 .hq-send { grid-column: 1 / -1; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .hq-main, .hq-side { display: grid; gap: 20px; min-width: 0; }

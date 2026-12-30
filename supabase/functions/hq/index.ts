@@ -1,4 +1,4 @@
-// Штаб: поиск серверов Rust, сведения о сервере и карте, публикация указа в Discord.
+// Штаб: поиск серверов Rust, сведения о сервере и карте, публикация приказа в Discord.
 // Серверы ищем в Steam. Каждый сервер Rust сам объявляет файл своей карты, этот ответ показывает lagnetic.net. Картинки: RustMaps и сама игра.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -186,7 +186,7 @@ const plain = (t: string) => t.replace(/[`|]/g, "ʼ");
 function letter(o: any, ping: string[], embed: boolean) {
   const tags = ping.map((id) => `<@&${id}>`).join(" "), quiet = { parse: [] as string[] };
   if (o.closed_at) {
-    const text = `Указ снят: ${o.server_name}`;
+    const text = `Приказ снят: ${o.server_name}`;
     return { content: embed ? "" : text, embeds: embed ? [{ title: text.slice(0, 250), description: o.goal ? `Цель была: ${o.goal}` : undefined, color: 0x6b7384 }] : [], allowed_mentions: quiet };
   }
   const at = o.starts_at ? Math.floor(Date.parse(o.starts_at) / 1000) : 0;
@@ -200,14 +200,14 @@ function letter(o: any, ping: string[], embed: boolean) {
   ].filter(Boolean) as { name: string; value: string }[];
   const mentions = { parse: [] as string[], roles: ping };
   if (embed) {
-    return { content: tags, allowed_mentions: mentions, embeds: [{ title: "Указ на вайп", description: o.body || undefined, color: 0xf0b63c, fields, image: o.map?.image ? { url: o.map.image } : undefined, footer: { text: `Подписал ${o.by_name}` } }] };
+    return { content: tags, allowed_mentions: mentions, embeds: [{ title: "Приказ на вайп", description: o.body || undefined, color: 0xf0b63c, fields, image: o.map?.image ? { url: o.map.image } : undefined, footer: { text: `Подписал ${o.by_name}` } }] };
   }
-  const text = [`${tags}\n**Указ на вайп**`, ...fields.map((f) => `**${f.name}**\n${f.value}`), o.body].filter(Boolean).join("\n\n");
+  const text = [`${tags}\n**Приказ на вайп**`, ...fields.map((f) => `**${f.name}**\n${f.value}`), o.body].filter(Boolean).join("\n\n");
   return { content: text.slice(0, 1990), embeds: [], allowed_mentions: mentions };
 }
 const WHY: Record<number, string> = { 401: "Discord не принял ключ бота", 403: "Боту нельзя писать в канал Штаба. Дай ему там права «Просматривать канал», «Отправлять сообщения» и «Встраивать ссылки»", 404: "Канал Штаба в Discord не найден" };
 
-// fresh: этот указ разрешили отправить новым сообщением. Остальные только правим
+// fresh: этот приказ разрешили отправить новым сообщением. Остальные только правим
 async function post(fresh: string | null) {
   const place = await sql("hq_place");
   let error: string | null = null;
@@ -222,8 +222,8 @@ async function post(fresh: string | null) {
         if (message) {
           const r = await discord("PATCH", `/channels/${channel}/messages/${message}`, letter(o, place.ping ?? [], may.embed));
           // Сообщение удалили в Discord: само оно заново не появится
-          if (r.status === 404) { message = null; if (!o.closed_at) bad = "Сообщение с указом удалили в Discord"; } else if (r.status !== 200) bad = WHY[r.status] ?? `Discord ответил ошибкой ${r.status}`;
-        } else if (!place.channel) bad = "Канал для указов не выбран";
+          if (r.status === 404) { message = null; if (!o.closed_at) bad = "Сообщение с приказом удалили в Discord"; } else if (r.status !== 200) bad = WHY[r.status] ?? `Discord ответил ошибкой ${r.status}`;
+        } else if (!place.channel) bad = "Канал для приказов не выбран";
         else {
           channel = place.channel;
           // По этой метке Discord не примет то же сообщение дважды
@@ -239,7 +239,7 @@ async function post(fresh: string | null) {
   return error ? reply({ error }, 502) : reply({ ok: true });
 }
 
-// Сервер вайпнулся: ставим его карту в указ и правим уже отправленное сообщение. Новых сообщений и тегов отсюда не бывает
+// Сервер вайпнулся: ставим его карту в приказ и правим уже отправленное сообщение. Новых сообщений и тегов отсюда не бывает
 async function tick() {
   const due = await sql("order_map_due");
   if (!due) return reply({ ok: true });
@@ -254,7 +254,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({ error: "Нужен POST" }, 405);
   const body: any = await req.json().catch(() => null);
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  // Служебная проверка источников: ключ знает только база, публиковать указ с ним нельзя
+  // Служебная проверка источников: ключ знает только база, публиковать приказ с ним нельзя
   const probe = !!req.headers.get("x-cron-token") && await sql("discord_cron_ok", { token: req.headers.get("x-cron-token") }).catch(() => false) === true;
   const { data: auth } = probe ? { data: null as any } : await db.auth.getUser(jwt).catch(() => ({ data: null as any }));
   if (!probe && !auth?.user) return reply({ error: "Нужно войти" }, 401);

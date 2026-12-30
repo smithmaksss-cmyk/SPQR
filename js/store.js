@@ -565,7 +565,7 @@ export class LiveStore extends Base {
     if (data.no_token) throw new AppError('Ключ бота ещё не сохранён. Добавь секрет TELEGRAM_BOT_TOKEN в Supabase.');
     return data;
   }
-  /* Штаб: указ на вайп */
+  /* Штаб: приказ на вайп */
   async loadHq() { this.merge({ hq: await this.run(this.db.rpc('hq_board')) }); }
   async hqDo(body) {
     const { data, error } = await this.db.functions.invoke('hq', { body });

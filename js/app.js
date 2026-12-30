@@ -164,7 +164,7 @@ function App() {
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый указ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>

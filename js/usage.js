@@ -17,7 +17,7 @@ const NAMES = {
   raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка',
 };
 const TABS = {
-  'hq/main': 'Указ', 'hq/plan': 'План', 'hq/old': 'Прошлые', 'hq/new': 'Новый указ', 'hq/edit': 'Правка указа',
+  'hq/main': 'Приказ', 'hq/plan': 'План', 'hq/old': 'Прошлые', 'hq/new': 'Новый приказ', 'hq/edit': 'Правка приказа',
   'discord/main': 'Чат', 'discord/chat': 'Чат', 'discord/members': 'Участники', 'discord/recruits': 'Рекруты', 'discord/reserve': 'Резерв',
   'wipe/main': 'Rust', 'wipe/cs': 'CS2', 'wipe/dota': 'Dota 2', 'wipe/all': 'Все игры', 'wipe/recap': 'Итоги вайпа',
   'meets/main': 'Ближайшие', 'meets/past': 'Прошедшие', 'meets/came': 'Явка', 'meets/send': 'Рассылка', 'meets/log': 'История', 'meets/new': 'Новый сбор', 'meets/edit': 'Правка сбора', 'meets/call': 'Позвать ещё',
@@ -25,7 +25,7 @@ const TABS = {
   'auth/main': 'Постройки', 'auth/wipe': 'За вайп', 'settings/main': 'Доступ', 'settings/applications': 'Заявки', 'settings/chats': 'Чаты', 'settings/status': 'Статусы', 'settings/ranks': 'Ранги и Discord', 'settings/home': 'Главная страница', 'settings/upkeep': 'Надбавка', 'settings/usage': 'Статистика',
 };
 const ACTS = {
-  message: 'Сообщения в чат', meet: 'Создание и правка сборов', answer: 'Ответы на сборы', notice: 'Рассылки', order: 'Указы', mark: 'Отметки на плане', plan: 'Новые карты', house: 'Выбор места жительства',
+  message: 'Сообщения в чат', meet: 'Создание и правка сборов', answer: 'Ответы на сборы', notice: 'Рассылки', order: 'Приказы', mark: 'Отметки на плане', plan: 'Новые карты', house: 'Выбор места жительства',
   stock: 'Изменения склада', entry: 'Записи в летопись', comment: 'Комментарии в летописи', ticket: 'Новые тикеты', reply: 'Ответы в тикетах', status: 'Смена статуса игроку', enemy: 'Враги народа', steam: 'Обновление данных Steam', apply: 'Заявки',
 };
 const SPANS = [[1, 'Сегодня'], [7, '7 дней'], [30, '30 дней'], [90, '90 дней']];

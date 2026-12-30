@@ -78,7 +78,7 @@ function NewPlan({ st, first }) {
   const maps = [], add = (m, name) => { if (m?.image && m.size && !maps.some((x) => x.m.image === m.image)) maps.push({ m, name }); };
   add(d?.next?.map, d?.next?.open ? 'Лидер голосования за следующий вайп' : 'Победила в голосовании за следующий вайп');
   add(d?.map, 'Сейчас на сервере');
-  if (o?.map) add(o.map, 'Из указа');
+  if (o?.map) add(o.map, 'Из приказа');
   const make = (map) => attempt(async () => { await store.addPlan(key.current, title.trim() || 'План', map ? null : pics.list[0], map); location.hash = `#/hq/plan/${key.current}`; });
   return html`<div class="hq-form plan-new" onPaste=${pics.onPaste} onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}>
     <section class="panel"><h2>Новая карта</h2><label class="field"><span>Название</span><input maxlength="60" value=${title} onInput=${(e) => setTitle(e.target.value)} /></label></section>
@@ -254,8 +254,8 @@ function Board({ plan, can, order }) {
   const pins = [...places.filter((m) => m.id !== edit?.id), ...(edit ? [edit] : [])].map((m) => (live2?.id === m.id ? { ...m, p: live2.p } : m));
   const number = (m) => { const i = places.findIndex((x) => x.id === m.id); return i < 0 ? places.length + 1 : i + 1; };
   const live1 = (m) => store.setHome(m.square, [m.t, m.note].filter(Boolean).join('. ').slice(0, 600), m.id);
-  const settle = (m) => attempt(() => live1(m), 'Место жительства записано в указ');
-  // Место, где живём, поправили на карте: указ меняется следом
+  const settle = (m) => attempt(() => live1(m), 'Место жительства записано в приказ');
+  // Место, где живём, поправили на карте: приказ меняется следом
   const follow = async (m, isNew) => { const ok = await put(m, isNew); if (ok && home?.place === m.id) await attempt(() => live1(m)); return ok; };
 
   const H = 1000 * ratio, unit = 1000 / now.w;
