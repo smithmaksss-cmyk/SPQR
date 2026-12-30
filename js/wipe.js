@@ -1,11 +1,11 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, PageHead, Dialog, Busy, smooth, Avatar, ic } from './ui.js';
 import {
-  OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, playerName, playerAvatar, plural, people, fmt, fmtDate, fmtDay, fmtFull,
+  OPEN_STATS, noRust, NO_RUST, roster, sumStats, accountsWord, STAT_GROUPS, TOP, gain, statOf, otherStats, isTime, forceWipes, fmtMsk, lasted, playerName, playerAvatar, plural, people, fmt, fmtDate, fmtDay, fmtFull,
 } from './logic.js';
 import { Board } from './board.js';
 import { GamesTop, TOPS } from './games.js';
-import { RecapPage, recapDue } from './recap.js';
+import { RecapPage, recapDue, WipeClock } from './recap.js';
 
 export const currentWipe = (st) => st.wipes.find((w) => !w.ended_at);
 const whole = (n) => Math.round(n).toLocaleString('ru-RU');
@@ -18,9 +18,8 @@ export function Countdown({ time }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const { next } = forceWipes(time, now);
-  const s = Math.floor((next - now) / 1000);
-  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
-  const parts = [d && [d, plural(d, 'день', 'дня', 'дней')], [h, plural(h, 'час', 'часа', 'часов')], [m, plural(m, 'минута', 'минуты', 'минут')], !d && [s % 60, plural(s % 60, 'секунда', 'секунды', 'секунд')]].filter(Boolean);
+  const [d, h, m, s] = lasted(next - now);
+  const parts = d[0] ? [d, h, m] : [h, m, s];
   return html`<div class="countdown panel"><h2>Глобальный вайп Rust</h2>
     <p class="count-in">Через</p>
     <p class="count-parts" role="timer">${parts.map(([n, w]) => html`<span key=${w[0]}><b>${n}</b> ${w}</span>`)}</p>
@@ -86,7 +85,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a class="act" href=${`#/wipe/recap/${due.id}`}>${ic('chronicle')}Посмотреть и опубликовать</a></p>`}
     <div class="wipe-line"><div>
         <h2>Топ игроков</h2>
-        <p class="muted">${ever ? 'За всё время в Rust' : isNow ? `Вайп идёт с ${fmtDate(wipe.started_at)}` : `Вайп ${fmtDay(wipe.started_at)} – ${fmtDay(wipe.ended_at)}`}</p></div>
+        <p class="muted">${ever ? 'За всё время в Rust' : html`<${WipeClock} wipe=${wipe} />`}</p></div>
       ${!ever && st.wipes.length > 1 && html`<select aria-label="Какой вайп показать" value=${wipe.id} onChange=${(e) => setId(e.target.value === cur?.id ? null : e.target.value)}>
         ${[...st.wipes].reverse().map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? `${fmtDay(w.started_at)} – ${fmtDay(w.ended_at)}` : 'Текущий вайп'}</option>`)}</select>
         ${isOwner && html`<button class="btn btn-quiet" onClick=${() => setRemoving(wipe)}>Удалить этот вайп</button>`}`}
@@ -111,6 +110,7 @@ export function TopBlock({ st, open }) {
   const make = (f) => roster(st.players).map((p) => { const l = [p, ...(p.more || [])].map((x) => byId.get(x.id)).filter(Boolean); return l.length ? { p, n: statOf(sumStats(l.map(f)), 'kill_player') || 0 } : null; }).filter((x) => x?.n > 0).sort((a, b) => b.n - a.n).slice(0, 5);
   const now = make(gain), list = now.length ? now : make((r) => r.last), max = list[0]?.n;
   return html`<section class="panel"><header class="home-block-head"><h2>${now.length || !list.length ? 'Топ вайпа' : 'Топ за всё время'}</h2><a class="act" href="#/wipe">${ic('wipe')}Весь топ</a></header>
+    ${now.length > 0 && html`<p class="muted home-period"><${WipeClock} wipe=${cur} /></p>`}
     ${!rows ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Пока никто не отличился.</p>` : html`<ol class="home-top5">${list.map(({ p, n }, i) => html`<li key=${p.id}><span class="place-n">${i + 1}</span><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} /><button type="button" class="name" onClick=${() => open(p.id)}>${playerName(p)}</button><b>${whole(n)}</b><i style=${{ width: `${(n / max) * 100}%` }}></i></li>`)}</ol><p class="muted">Убийства игроков по данным Steam.</p>`}</section>`;
 }
 

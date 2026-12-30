@@ -508,7 +508,7 @@ export class DemoStore extends Base {
     return {
       lib: { player_id: p.id, hidden: false, total_minutes: games.reduce((n, g) => n + g.min, 0), recent_minutes: Math.round(p.steam_hours_2w * 60), rust_minutes: rust, cs_minutes: cs, dota_minutes: dota, played: games.length, games, synced_at: at },
       cs: { player_id: p.id, game: 'cs', status: !cs ? 'none' : i === 4 ? 'hidden' : 'ok', stats: { total_kills: kills, total_deaths: Math.round(kills / (.7 + (i % 7) / 10)), total_kills_headshot: Math.round(kills * (.28 + (i % 9) / 40)), total_shots_hit: kills * 4, total_shots_fired: kills * (17 + i % 8), total_matches_played: Math.round(rounds / 22), total_matches_won: Math.round(rounds / (43 + i % 6)), total_mvps: Math.round(rounds / 8), total_rounds_played: rounds, total_wins: Math.round(rounds * .5), total_kills_ak47: Math.round(kills * .31), total_kills_awp: Math.round(kills * .12), total_kills_m4a1: Math.round(kills * .16), total_kills_deagle: Math.round(kills * .07), total_planted_bombs: 200 + i * 31, total_defused_bombs: 40 + i * 9, total_damage_done: kills * 130, total_rounds_map_de_dust2: 900, total_wins_map_de_dust2: 470, total_rounds_map_de_inferno: 400, total_wins_map_de_inferno: 190 } },
-      dota: { player_id: p.id, game: 'dota', status: !dota ? 'none' : i % 5 === 4 ? 'hidden' : 'ok', stats: { rank: i % 7 ? 10 * (2 + i % 7) + 1 + i % 5 : null, place: null, win: 300 + i * 41, lose: 320 + i * 33, avg: { kills: 5 + i % 6, deaths: 5 + i % 4, assists: 9 + i % 8, gold_per_min: 330 + i * 17, xp_per_min: 420 + i * 19, last_hits: 110 + i * 9, denies: 6.4, level: 21.3, hero_damage: 15200 + i * 700, tower_damage: 2100 + i * 90, hero_healing: 600, duration: 2280 }, heroes: ['Pudge', 'Invoker', 'Juggernaut', 'Lion', 'Sniper'].map((name, k) => ({ name, games: 180 - k * 30, win: 95 - k * 14, last: 0 })) } },
+      dota: { player_id: p.id, game: 'dota', status: !dota ? 'none' : i % 5 === 4 ? 'hidden' : 'ok', stats: !dota ? {} : i % 5 === 4 ? { rank: 34 } : { rank: i % 7 ? 10 * (2 + i % 7) + 1 + i % 5 : null, place: null, win: 300 + i * 41, lose: 320 + i * 33, avg: { kills: 5 + i % 6, deaths: 5 + i % 4, assists: 9 + i % 8, gold_per_min: 330 + i * 17, xp_per_min: 420 + i * 19, last_hits: 110 + i * 9, denies: 6.4, level: 21.3, hero_damage: 15200 + i * 700, tower_damage: 2100 + i * 90, hero_healing: 600, duration: 2280 }, heroes: ['Pudge', 'Invoker', 'Juggernaut', 'Lion', 'Sniper'].map((name, k) => ({ name, games: 180 - k * 30, win: 95 - k * 14, last: 0 })) } },
     };
   }
   async loadGamesTop() {
@@ -517,6 +517,7 @@ export class DemoStore extends Base {
   }
   async loadPlayerGames(id) { this.set({ playerGames: { ...this.state.playerGames, [id]: this.gamesOf(this.state.players.find((p) => p.id === id)) } }); }
   async syncGames() {}
+  async checkDota() { throw new AppError('Матчей пока не видно. Если настройку включил только что, проверь ещё раз через час.'); }
   async syncStats() {}
   async setAccess(id, access) {
     await this.update('profiles', { id }, access === 'auto' ? { manual: false } : { access, manual: true });

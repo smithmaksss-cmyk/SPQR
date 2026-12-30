@@ -424,13 +424,21 @@ export class LiveStore extends Base {
     const wrap = (rows) => rows.map(({ player_id, status, ...stats }) => ({ player_id, status, stats }));
     this.set({ gamesTop: { libs, cs: wrap(cs), dota: wrap(dota) } });
   }
+  // Просит OpenDota поискать мои матчи прямо сейчас
+  async checkDota() {
+    const r = await this.games('me', { dota: true });
+    if (r.skipped) throw new AppError('Проверка была только что. Подожди 20 секунд.');
+    await this.loadGamesTop();
+    const own = new Set(this.state.players.filter((p) => p.steam_id === this.state.me.steam_id).flatMap((p) => this.state.players.filter((x) => (x.main_id || x.id) === (p.main_id || p.id)).map((x) => x.id)));
+    if (!this.state.gamesTop.dota.some((x) => own.has(x.player_id) && x.status === 'ok')) throw new AppError('Матчей пока не видно. Если настройку включил только что, проверь ещё раз через час.');
+  }
   async loadPlayerGames(id) {
     const [libs, rows] = await Promise.all([
       this.run(this.db.from('player_games').select('*').eq('player_id', id)), this.run(this.db.from('game_stats').select('*').eq('player_id', id))]);
     this.set({ playerGames: { ...this.state.playerGames, [id]: { lib: libs[0], cs: rows.find((r) => r.game === 'cs'), dota: rows.find((r) => r.game === 'dota') } } });
   }
-  async games(action) {
-    const { data, error } = await this.db.functions.invoke('games', { body: { action } });
+  async games(action, more = {}) {
+    const { data, error } = await this.db.functions.invoke('games', { body: { action, ...more } });
     if (error) throw new AppError('Другие игры сейчас не обновились. Попробуй позже.');
     return data;
   }

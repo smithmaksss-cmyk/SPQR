@@ -4,11 +4,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const STEAM = "https://api.steampowered.com";
 const DOTA = "https://api.opendota.com/api";
+// Без этого OpenDota не считает Turbo, а у некоторых в клане это почти все матчи
+const ALL_MODES = "?significant=0";
 const RUST = 252490, CS = 730, DOTA2 = 570;
 // OpenDota без ключа: 60 запросов в минуту. На игрока уходит до четырёх
 const PER_RUN = 10;
 const FRESH_MIN = 360;
-const DOTA_FRESH_MS = 20 * 3_600_000;
+const DOTA_FRESH_MS = 5 * 3_600_000;
 const ME_PAUSE_MS = 20_000;
 
 const cors = {
@@ -95,8 +97,8 @@ function heroes() {
 }
 
 // Steam не у всех показывает Dota 2 в списке игр, поэтому спрашиваем OpenDota про каждого. seen: Steam видит часы в Dota 2
-async function dota(p: Due, seen: boolean) {
-  const blank = () => save("game_stats", { player_id: p.id, game: "dota", status: seen ? "hidden" : "none", stats: {}, updated_at: now() });
+const SEARCH_MS = 15_000;
+async function dota(p: Due, seen: boolean, wait: boolean) {
   const account = String(BigInt(p.steam_id) - 76561197960265728n);
   const get = async (path: string, method = "GET") => {
     let res: Response;
@@ -104,19 +106,28 @@ async function dota(p: Due, seen: boolean) {
     if (res.status === 429) throw new SourceError("OpenDota просит подождать");
     return res;
   };
+  const score = async () => { const r = await get(`/wl${ALL_MODES}`); return r.ok ? await r.json() : null; };
   const about = await get("");
-  if (about.status === 404) {
-    // Либо история матчей закрыта, либо OpenDota ещё не искал этого игрока. Просим поискать
+  if (!about.ok && about.status !== 404) return;
+  let info = about.ok ? await about.json() : null, wl = info && await score();
+  if (info && !wl) return;
+  if (!info || !(wl.win + wl.lose)) {
+    // OpenDota не ищет матчи сам, пока не попросят. Просим и смотрим ещё раз: если история открыта, матчи появляются за секунды
     await get("/refresh", "POST").catch(() => {});
-    return await blank();
+    if (wait) {
+      await new Promise((ok) => setTimeout(ok, SEARCH_MS));
+      const again = await get("");
+      if (again.ok) { info = await again.json(); wl = await score(); }
+    }
   }
-  if (!about.ok) return;
-  const info = await about.json();
+  if (!wl || !(wl.win + wl.lose)) {
+    // Матчей не видно. Звание бывает открыто и без них: значит, человек играет, а история закрыта
+    const rank = info?.rank_tier ?? null;
+    return await save("game_stats", { player_id: p.id, game: "dota", status: seen || rank ? "hidden" : "none", stats: rank ? { rank, place: info.leaderboard_rank ?? null } : {}, updated_at: now() });
+  }
   const names = await heroes();
-  const [wl, totals, played] = await Promise.all(["/wl", "/totals", "/heroes"].map(async (x) => { const r = await get(x); return r.ok ? await r.json() : null; }));
-  if (!wl || !Array.isArray(totals) || !Array.isArray(played)) return;
-  const matches = (wl.win ?? 0) + (wl.lose ?? 0);
-  if (!matches) return await blank();
+  const [totals, played] = await Promise.all(["/totals", "/heroes"].map(async (x) => { const r = await get(x + ALL_MODES); return r.ok ? await r.json() : null; }));
+  if (!Array.isArray(totals) || !Array.isArray(played)) return;
   const avg: Record<string, number> = {}, sum: Record<string, number> = {};
   for (const t of totals) if (t.n > 0) { avg[t.field] = Math.round((t.sum / t.n) * 100) / 100; sum[t.field] = Math.round(t.sum); }
   await save("game_stats", {
@@ -128,11 +139,11 @@ async function dota(p: Due, seen: boolean) {
   });
 }
 
-async function one(p: Due, askDota: boolean) {
+async function one(p: Due, askDota: boolean, wait = true) {
   const lib = await library(p);
   if (lib === undefined) return;
   if (lib) await (lib.cs_minutes ? cs(p) : save("game_stats", { player_id: p.id, game: "cs", status: "none", stats: {}, updated_at: now() }));
-  if (askDota) await dota(p, !!lib?.dota_minutes);
+  if (askDota) await dota(p, !!lib?.dota_minutes, wait);
 }
 
 async function sync() {
@@ -184,7 +195,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
       const mine = (all ?? []).filter((x: any) => !x.player_games?.synced_at || Date.now() - Date.parse(x.player_games.synced_at) >= ME_PAUSE_MS);
       if (!mine.length) return reply({ skipped: true });
-      const res = await Promise.allSettled(mine.map((x: any) => one({ id: x.id, steam_id: x.steam_id, dota_at: null }, true)));
+      const res = await Promise.allSettled(mine.map((x: any) => one({ id: x.id, steam_id: x.steam_id, dota_at: null }, true, body.dota === true)));
       const bad = res.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
       if (bad && res.every((r) => r.status === "rejected")) throw bad.reason;
       return reply({ updated: res.filter((r) => r.status === "fulfilled").length });

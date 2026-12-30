@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, fail, PageHead, smooth } from './ui.js';
+import { store, attempt, fail, PageHead, Busy, smooth } from './ui.js';
 import { fmt, plural, playerName, people, OPEN_STATS, roster, sumStats, accountsWord } from './logic.js';
 import { Board } from './board.js';
 import { PlayerStats } from './wipe.js';
@@ -29,18 +29,19 @@ const csOf = (s, min) => ({
   matches: s && (s.total_matches_played || 0), won: s && pct(s.total_matches_won || 0, s.total_matches_played), mvps: s && (s.total_mvps || 0), hours: hrs(min),
 });
 const dotaOf = (s, min) => {
-  const a = s?.avg || {}, n = s && s.win + s.lose;
-  return { rank: s && (s.rank || 0), place: s?.place, matches: n, won: s && pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: hrs(min || null) };
+  // Бывает видно только звание, а матчи закрыты
+  const a = s?.avg || {}, n = s?.win == null ? null : s.win + s.lose;
+  return { rank: s && (s.rank || 0), place: s?.place, matches: n, won: n == null ? null : pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: hrs(min || null) };
 };
 const allOf = (l) => ({ total: hrs(l.total_minutes), recent: hrs(l.recent_minutes), rust: hrs(l.rust_minutes), cs: hrs(l.cs_minutes), dota: hrs(l.dota_minutes), played: l.played });
 
 const PCT = new Set(['hs', 'acc', 'won']), TENTH = new Set(['k', 'd', 'a', 'recent']);
 const show = (k, v) => (k === 'rank' ? medal(v) : PCT.has(k) ? share(v) : k === 'kd' || k === 'kda' ? fmt(v) : TENTH.has(k) ? Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : whole(v));
 
-const DOTA_OPEN = 'Чтобы открыть: Dota 2 → настройки → вкладка Social → Expose Public Match Data. Статистика подтянется в течение суток.';
+const DOTA_OPEN = 'Чтобы открыть: Dota 2 → настройки → вкладка Social → Expose Public Match Data.';
 const PAGES = {
   cs: { title: 'Топ по CS2', lead: 'Статистика за всё время из Steam.', cols: CS_COLS, start: 'kills', of: csOf, min: 'cs_minutes', name: 'CS2', foot: 'Steam складывает все режимы вместе, включая бой насмерть и CS:GO, поэтому цифры отличаются от сайтов, которые считают только рейтинговые матчи.', hidden: OPEN_STATS },
-  dota: { title: 'Топ по Dota 2', lead: 'Звание, победы и средние цифры за матч.', cols: DOTA_COLS, start: 'rank', of: dotaOf, min: 'dota_minutes', name: 'Dota 2', foot: 'Матчи считает OpenDota: Steam статистику Dota 2 не отдаёт. Turbo не входит. Часы из Steam.', hidden: DOTA_OPEN },
+  dota: { title: 'Топ по Dota 2', lead: 'Звание, победы и средние цифры за матч.', cols: DOTA_COLS, start: 'rank', of: dotaOf, min: 'dota_minutes', name: 'Dota 2', foot: 'Матчи считает OpenDota: Steam статистику Dota 2 не отдаёт. Входят все режимы, и Turbo тоже: там золото и опыт идут быстрее, поэтому GPM и XPM выше.', hidden: DOTA_OPEN },
   all: { title: 'Топ по часам', lead: 'Сколько каждый наиграл во всех играх Steam.', cols: ALL_COLS, start: 'total' },
 };
 
@@ -54,15 +55,18 @@ export function GamesTop({ st, kind, open }) {
   const stats = new Map((data?.[kind] || []).map((r) => [r.player_id, r]));
   const crew = roster(st.players).map((p) => { const own = [p, ...(p.more || [])], l = own.map((x) => libs.get(x.id)).filter((x) => x && !x.hidden); return { p, own, lib: l.length ? together(l) : null }; });
   // Dota 2 бывает не видна в списке игр Steam, а матчи у OpenDota есть
-  const list = crew.filter((x) => (kind === 'all' ? x.lib : x.lib?.[page.min] > 0 || x.own.some((o) => stats.get(o.id)?.status === 'ok'))).map(({ p, own, lib }) => {
+  const list = crew.filter((x) => (kind === 'all' ? x.lib : x.lib?.[page.min] > 0 || x.own.some((o) => { const s = stats.get(o.id); return s?.status === 'ok' || s?.stats?.rank; }))).map(({ p, own, lib }) => {
     const sub = own.length > 1 && accountsWord(own.length);
     if (kind === 'all') return { p, sub, g: allOf(lib) };
     const rows = own.map((x) => stats.get(x.id)).filter(Boolean), ok = rows.filter((r) => r.status === 'ok').map((r) => r.stats);
     // Счётчики CS2 складываются, а звание и средние Dota 2 берём с аккаунта, где больше матчей
-    const best = !ok.length ? null : kind === 'cs' ? sumStats(ok) : ok.reduce((a, b) => (b.win + b.lose > a.win + a.lose ? b : a));
-    return { p, sub, closed: !ok.length && rows.some((r) => r.status === 'hidden'), g: page.of(best, lib?.[page.min]) };
+    const rank = kind === 'dota' && rows.find((r) => r.stats?.rank)?.stats, best = !ok.length ? rank || null : kind === 'cs' ? sumStats(ok) : ok.reduce((a, b) => (b.win + b.lose > a.win + a.lose ? b : a));
+    return { p, sub: sub || (!ok.length && rank && 'Матчи закрыты'), closed: !ok.length && rows.some((r) => r.status === 'hidden'), g: page.of(best, lib?.[page.min]) };
   });
   const closed = list.filter((x) => x.closed);
+  // Матчей не видно совсем: играет ли человек, узнать нельзя
+  const unseen = kind === 'dota' && data ? crew.filter((x) => !list.some((y) => y.p === x.p)) : [];
+  const mine = unseen.concat(crew.filter((x) => closed.some((y) => y.p === x.p))).some((x) => x.own.some((o) => o.steam_id === st.me.steam_id));
   const noHours = crew.filter((x) => !x.lib && x.own.some((o) => libs.get(o.id)?.hidden)).map((x) => x.p);
   return html`<section>
     <${PageHead} title=${page.title} lead=${page.lead} nav=${TOPS} current=${`wipe/${kind}`} />
@@ -71,6 +75,8 @@ export function GamesTop({ st, kind, open }) {
     <div class="stats-foot">
       <p class="muted">${page.foot ? `${page.foot} ` : ''}Обновляется несколько раз в день.</p>
       ${closed.length > 0 && html`<p><strong>Статистика ${page.name} закрыта: ${people(closed.length)}.</strong> ${closed.slice(0, 30).map((x) => playerName(x.p)).join(', ')}. ${page.hidden}</p>`}
+      ${unseen.length > 0 && html`<p><strong>Матчей не видно: ${people(unseen.length)}.</strong> ${unseen.slice(0, 30).map((x) => playerName(x.p)).join(', ')}. Либо человек не играет в Dota 2 с этого Steam, либо закрыл историю матчей. ${closed.length ? '' : page.hidden}</p>`}
+      ${kind === 'dota' && mine && html`<p class="dota-me"><${Busy} class="btn" onClick=${() => attempt(() => store.checkDota(), 'Матчи нашлись, ты в топе')}>Проверить мои матчи</${Busy}><span class="muted">Займёт около 20 секунд.</span></p>`}
       ${kind === 'all' && noHours.length > 0 && html`<p><strong>Нет в топе, часы скрыты: ${people(noHours.length)}.</strong> ${noHours.slice(0, 30).map(playerName).join(', ')}. ${OPEN_STATS}</p>`}
     </div>
   </section>`;
@@ -141,6 +147,7 @@ export function PlayerGames({ st, p }) {
   else if (!data) body = html`<p class="muted">Загрузка…</p>`;
   else if (!lib) body = html`<p class="muted">Данные ещё не загружены. Обычно это занимает до 15 минут.</p>`;
   else if (kind === 'dota' && stat?.status === 'ok') body = html`<${Dota} s=${stat.stats} min=${lib.dota_minutes} />`;
+  else if (kind === 'dota' && stat?.stats?.rank) body = html`<${Figures} list=${[['Звание', medal(stat.stats.rank)]]} /><p class="muted">Видно только звание, история матчей закрыта. ${DOTA_OPEN}</p>`;
   else if (lib.hidden) body = html`<p class="muted">Steam не показывает часы и игры. ${OPEN_STATS}</p>`;
   else if (kind === 'all') body = html`<${Library} lib=${lib} />`;
   else {

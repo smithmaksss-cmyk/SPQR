@@ -171,6 +171,11 @@ export function forceWipes(mskTime, now = Date.now()) {
   const all = [-1, 0, 1, 2].map((i) => wipeOf(d.getUTCFullYear(), d.getUTCMonth() + i, mskTime));
   return { next: all.find((t) => t > now), last: all.filter((t) => t <= now).pop() };
 }
+// Сколько прошло: [[2, 'дня'], [13, 'часов'], …]
+export function lasted(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return [[d, plural(d, 'день', 'дня', 'дней')], [h, plural(h, 'час', 'часа', 'часов')], [m, plural(m, 'минута', 'минуты', 'минут')], [s % 60, plural(s % 60, 'секунда', 'секунды', 'секунд')]];
+}
 export const fmtMsk = (t) => `${new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' в ', ', ')} МСК`;
 
 /* Показатели Steam. Каждый показатель: сумма счётчиков; «a|b» значит, что в разное время
