@@ -86,8 +86,7 @@ export function InsidePage(props) {
   }, []);
   const n = st.home?.playing.length || 0;
   const save = async (x) => { if (await attempt(() => store.arrangeHome(x), x ? 'Главная сохранена' : 'Блоки стоят как вначале')) setEdit(false); };
-  return html`<section class="inside"><${PageHead} title=${`Аве, ${(nickOf(st, st.me.discord_id)?.nick || st.me.display_name).replace(/\s*\(.*\)\s*$/, '')}`} lead=${n ? `${plural(n, 'Сейчас играет', 'Сейчас играют', 'Сейчас играют')} ${n} из клана.` : 'Что происходит в клане прямо сейчас.'}>
-      ${!edit && html`<button type="button" class="btn" onClick=${() => { setEdit(true); setTimeout(() => { const y = document.querySelector('.cubes').getBoundingClientRect().top + scrollY - (innerWidth > 900 ? 92 : 12); scrollTo({ top: y, behavior: 'smooth' }); }, 60); }}>Настроить блоки</button>`}</${PageHead}>
+  return html`<section class="inside"><${PageHead} title=${`Аве, ${(nickOf(st, st.me.discord_id)?.nick || st.me.display_name).replace(/\s*\(.*\)\s*$/, '')}`} lead=${n ? `${plural(n, 'Сейчас играет', 'Сейчас играют', 'Сейчас играют')} ${n} из клана.` : 'Что происходит в клане прямо сейчас.'} />
     <${Cubes} now=${tidy(st.homeLayout)} edit=${edit} info=${(k) => BLOCKS[k]} render=${(k, w) => { const B = BLOCKS[k][3]; return html`<${B} ...${props} w=${w} />`; }} onSave=${save} onClose=${() => setEdit(false)} />
-    ${!edit && html`<p class="home-out"><a class="act" href="#/">${ic('home')}Страница клана для гостей</a></p>`}</section>`;
+    ${!edit && html`<p class="home-out"><a class="act" href="#/">${ic('home')}Страница клана для гостей</a><button type="button" class="act" onClick=${() => { setEdit(true); setTimeout(() => { const y = document.querySelector('.cubes').getBoundingClientRect().top + scrollY - (innerWidth > 900 ? 92 : 12); scrollTo({ top: y, behavior: 'smooth' }); }, 60); }}>${ic('board')}Настроить блоки</button></p>`}</section>`;
 }
