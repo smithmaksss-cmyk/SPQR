@@ -99,7 +99,7 @@ function EnemyCard({ e, isAdmin, isOwner, onClose }) {
     ${e.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${e.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />
       ${a.steam_id && html`<${CopyId} id=${a.steam_id} />`}</li>`)}</ul></section>`}
     <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Пусто</span>`}</p></section>
-    ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Бан в Discord снимается отдельно: Настройки → Статусы')) onClose(); }} />`}</div>
+    ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Бан в Discord снимается отдельно: Управление → Статусы')) onClose(); }} />`}</div>
       <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}
   </${Dialog}>`;
 }

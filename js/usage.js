@@ -8,7 +8,7 @@ import { fmt, fmtDay, ago } from './logic.js';
 export function partOf(route) {
   const [a, b] = route;
   if (!a) return 'home/main';
-  if (['rules', 'consent', 'notify'].includes(a)) return null;
+  if (['rules', 'consent', 'notify', 'manage'].includes(a)) return null;
   return `${a}/${a !== 'chat' && /^[a-z]{2,14}$/.test(b || '') ? b : 'main'}`;
 }
 
@@ -20,7 +20,7 @@ const TABS = {
   'hq/main': 'Приказ', 'hq/plan': 'План', 'hq/old': 'Прошлые', 'hq/new': 'Новый приказ', 'hq/edit': 'Правка приказа',
   'discord/main': 'Чат', 'discord/chat': 'Чат', 'discord/members': 'Участники', 'discord/recruits': 'Рекруты', 'discord/reserve': 'Резерв',
   'wipe/main': 'Rust', 'wipe/cs': 'CS2', 'wipe/dota': 'Dota 2', 'wipe/all': 'Все игры', 'wipe/recap': 'Итоги вайпа',
-  'meets/main': 'Ближайшие', 'meets/past': 'Прошедшие', 'meets/came': 'Явка', 'meets/send': 'Рассылка', 'meets/log': 'История', 'meets/new': 'Новый сбор', 'meets/edit': 'Правка сбора', 'meets/call': 'Позвать ещё',
+  'meets/main': 'Ближайшие', 'meets/past': 'Прошедшие', 'meets/came': 'Явка', 'meets/send': 'Написать', 'meets/log': 'Отправленные', 'meets/new': 'Новый сбор', 'meets/edit': 'Правка сбора', 'meets/call': 'Позвать ещё',
   'telegram/main': 'Гражданство', 'telegram/gone': 'Исключённые', 'telegram/bot': 'Бот', 'raid/main': 'Взрывчатка', 'raid/eco': 'Экорейд', 'raid/stock': 'Склад', 'genes/main': 'Подбор', 'genes/check': 'Проверить посадку',
   'auth/main': 'Постройки', 'auth/wipe': 'За вайп', 'settings/main': 'Доступ', 'settings/applications': 'Заявки', 'settings/chats': 'Чаты', 'settings/status': 'Статусы', 'settings/ranks': 'Ранги и Discord', 'settings/home': 'Главная страница', 'settings/upkeep': 'Надбавка', 'settings/usage': 'Статистика',
 };

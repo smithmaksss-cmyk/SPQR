@@ -563,11 +563,19 @@ export class LiveStore extends Base {
   tgUnlink() { return this.run(this.db.rpc('tg_unlink')); }
   notices() { return this.run(this.db.rpc('notices_list')); }
   stopNotice(p_id) { return this.run(this.db.rpc('notice_stop', { p_id })); }
-  async sendNotice(p_id, p_body, pics, p_targets) {
+  recallNotice(p_id) { return this.run(this.db.rpc('notice_recall', { p_id })).then(() => { this.tgDo({ action: 'work' }).catch(() => {}); }); }
+  // Что ждёт отправки. Минуту можно передумать, потом будим бота. Закрыли страницу раньше: отправит расписание
+  async loadOutbox() { this.set({ outbox: await this.run(this.db.rpc('notices_out')) }); }
+  runOutbox() {
+    if (this.outRun) return;
+    this.outRun = setTimeout(async () => { let wait = 5000; try { await this.tgDo({ action: 'work' }); await this.loadOutbox(); } catch { wait = 30_000; /* отправит расписание */ } setTimeout(() => { this.outRun = null; }, wait); }, 1200);
+  }
+  async undoOutbox(x) { for (const p_id of x.ids) await this.run(this.db.rpc('notice_stop', { p_id })); await this.loadOutbox(); }
+  personCard(p_who) { return this.run(this.db.rpc('person_card', { p_who })); }
+  async sendNotice(p_id, p_body, pics, p_targets, p_opts = {}) {
     const p_pictures = pics.length ? await this.uploadPictures(pics) : [];
-    try { await this.run(this.db.rpc('notice_create', { p_id, p_body, p_pictures, p_targets })); } catch (e) { this.dropPictures(p_pictures); throw e; }
-    // Не запустилось сразу: очередь подхватит расписание в течение минуты
-    this.tgDo({ action: 'work' }).catch(() => {});
+    try { await this.run(this.db.rpc('notice_create', { p_id, p_body, p_pictures, p_targets, p_opts })); } catch (e) { this.dropPictures(p_pictures); throw e; }
+    this.loadOutbox().catch(() => {});
     return true;
   }
   async tgDo(body) {
@@ -622,11 +630,11 @@ export class LiveStore extends Base {
   async meetDo(fn, args) { const r = await this.run(this.db.rpc(fn, args)); await this.loadMeets(); return r; }
   answerMeet(p_id, p_answer, p_role = null) { return this.meetDo('meet_answer', { p_id, p_answer, p_role }); }
   // Возвращает, сколько сообщений уйдёт. Не запустилось сразу: очередь подхватит расписание
-  async saveMeet(p) { const n = await this.meetDo('meet_save', { p }); if (n) this.tgDo({ action: 'work' }).catch(() => {}); return n; }
-  async cancelMeet(p_id, p_targets) { if (await this.meetDo('meet_cancel', { p_id, p_targets })) this.tgDo({ action: 'work' }).catch(() => {}); }
+  async saveMeet(p) { const n = await this.meetDo('meet_save', { p }); if (n) this.loadOutbox().catch(() => {}); if (!p.fresh) this.tgDo({ action: 'work' }).catch(() => {}); return n; }
+  async cancelMeet(p_id, p_targets) { await this.meetDo('meet_cancel', { p_id, p_targets }); this.loadOutbox().catch(() => {}); this.tgDo({ action: 'work' }).catch(() => {}); }
   meetSeen(p_id) { return this.run(this.db.rpc('meet_seen', { p_id })); }
   markMeet(p_id, p_ids) { return this.meetDo('meet_mark', { p_id, p_ids }); }
-  async postRooms(p_id, p_body, p_pictures, p_rooms) { await this.run(this.db.rpc('rooms_post', { p_id, p_body, p_pictures, p_rooms })); this.tgDo({ action: 'work' }).catch(() => {}); }
+  async postRooms(p_id, p_body, p_pictures, p_rooms) { await this.run(this.db.rpc('rooms_post', { p_id, p_body, p_pictures, p_rooms })); this.loadOutbox().catch(() => {}); }
   recapDone(p_id) { return this.run(this.db.rpc('wipe_recapped', { p_id }), 'wipes'); }
   async loadStock() { this.merge({ stock: await this.run(this.db.rpc('stock_board')) }); }
   async setStock(p) { await this.run(this.db.rpc('stock_set', { p })); await this.loadStock(); }

@@ -4,11 +4,11 @@ import { ago, fmtFull } from './logic.js';
 
 /* Когда человек последний раз был в сети. Видят только владелец и админы. В базе лежит одна последняя отметка на каждый сервис */
 const COLS = [['last', 'Последний раз'], ['telegram', 'Telegram'], ['steam', 'Steam'], ['discord', 'Discord'], ['site', 'Сайт']];
-const NAME = { telegram: 'Telegram', steam: 'Steam', discord: 'Discord', site: 'Сайт' };
-const HOW = { chat: 'Писал в чат', bot: 'Писал боту', button: 'Нажал кнопку', reaction: 'Поставил реакцию', online: 'Был в сети', rust: 'Играл в Rust', message: 'Писал в чат', voice: 'Был в голосовом' };
+export const NAME = { telegram: 'Telegram', steam: 'Steam', discord: 'Discord', site: 'Сайт' };
+export const HOW = { chat: 'Писал в чат', bot: 'Писал боту', button: 'Нажал кнопку', reaction: 'Поставил реакцию', online: 'Был в сети', rust: 'Играл в Rust', message: 'Писал в чат', voice: 'Был в голосовом' };
 const NOW = { online: 'В сети', rust: 'Играет в Rust', voice: 'В голосовом' };
 // Steam и голосовые проверяем раз в 5 минут, поэтому свежая отметка значит «сейчас»
-const isNow = (x) => !!NOW[x?.how] && Date.now() - new Date(x.at) < 7 * 60_000;
+export const isNow = (x) => !!NOW[x?.how] && Date.now() - new Date(x.at) < 7 * 60_000;
 
 function ready(p) {
   const all = { ...p.seen, site: p.site ? { at: p.site, how: null } : undefined };

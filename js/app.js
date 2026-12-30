@@ -14,6 +14,7 @@ import { ApplyPage } from './apply.js';
 import { SettingsPage } from './settings.js';
 import { isWaiting } from './access.js';
 import { noGoogle, GoogleGate } from './links.js';
+import { ManagePage, ManageNav, manageBadges, Outbox } from './manage.js';
 import { YoutubePage, tubeNews } from './youtube.js';
 import { RaidPage } from './raid.js';
 import { GenesPage } from './genes.js';
@@ -51,7 +52,8 @@ function Pending({ st, route }) {
 const PLAYERS = ['players', 'Игроки'];
 const TABS = [['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
-const AREA = [['meets', 'Сборы'], ['telegram', 'Telegram'], ['settings', 'Настройки']];
+const MEETS = ['meets', 'Сборы'];
+const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram']];
 const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
@@ -147,7 +149,7 @@ function App() {
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [...chatTabs, ...(isAdmin ? [...TABS, ...AREA] : [...TABS.map((t) => (t[0] === 'players' ? AREA[0] : t)), PLAYERS]), ...EXTRA];
+      : [...chatTabs, ...(isAdmin ? [...TABS, ...AREA] : [...TABS.map((t) => (t[0] === 'players' ? MEETS : t)), PLAYERS]), ...EXTRA];
     const full = st.tier !== 'recruit' && st.tier !== 'reserve';
     const area = isAdmin && full ? AREA : null;
     const hidden = full ? [...(area ? [] : [PLAYERS]), ...EXTRA] : [];
@@ -159,24 +161,27 @@ function App() {
     const waiting = isAdmin ? st.profiles.filter((p) => isWaiting(st, p) && !fresh.some((a) => a.profile_id === p.id)).length + fresh.length : 0;
     const badges = { settings: waiting, hq: tab === 'hq' ? 0 : hqNews(st), youtube: tab === 'youtube' ? 0 : tubeNews(st), tickets: ticketNews(st), meets: tab === 'meets' ? 0 : meetNews(st), telegram: tab === 'telegram' || !isAdmin ? 0 : st.tgTodo || 0 };
     const inArea = area?.some(([k]) => k === tab), todo = (area || []).reduce((n, [k]) => n + (badges[k] || 0), 0);
+    const desk = area && manageBadges(st, waiting, badges.meets);
     const page = {
-      area: area && { items: area.map(([k, label]) => [k, label, badges[k] || 0]), current: tab },
+      area: !!area,
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} />
         <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
-          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/meets" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
+          ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/manage" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
           <button class="icon-btn" title=${demo ? 'Закрыть пример' : 'Выйти'} aria-label=${demo ? 'Закрыть пример' : 'Выйти'} onClick=${() => store.signOut()}><${Icon} name="out" /></button></div>
       </div></header>
       <${Dock} tabs=${tabs} tab=${tab} badges=${badges} area=${area} />
       ${demoBar}
-      <main class="page"><${Page} key=${tab} ...${page} id=${tab.startsWith('chat/') ? tab.slice(5) : route[1]} waiting=${tab === 'me' && st.phase === 'pending'} /></main>
+      ${inArea ? html`<main class="page desk"><${ManageNav} route=${route} isOwner=${isOwner} badges=${desk} /><${Page} key=${tab} ...${page} badges=${desk} /></main>`
+        : html`<main class="page"><${Page} key=${tab} ...${page} id=${tab.startsWith('chat/') ? tab.slice(5) : route[1]} waiting=${tab === 'me' && st.phase === 'pending'} /></main>`}
+      ${isAdmin && html`<${Outbox} st=${st} />`}
       ${card && (card.member
         ? html`<${MemberCard} key=${`m${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`
         : html`<${PlayerCard} key=${`p${card.id}`} id=${card.id} ...${page} onClose=${() => setCard(null)} />`)}

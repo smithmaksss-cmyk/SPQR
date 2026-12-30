@@ -339,6 +339,7 @@ export class DemoStore extends Base {
     const row = { title: p.title.trim(), body: p.body.trim(), starts_at: p.starts_at, roles: p.roles, remind: p.remind };
     if (p.fresh) this.meetList.push({ ...row, id: p.id, by_name: 'Ты', canceled_at: null, answers: [], came: [], came_n: 0, i_came: false, told: [] });
     await this.meetEdit(p.id, (m) => ({ ...row, told: [...m.told, ...p.targets] }));
+    if (p.targets.length) this.hold(p.id, row.title, p.targets, true);
     return p.targets.length;
   }
   cancelMeet(id) { return this.meetEdit(id, () => ({ canceled_at: new Date().toISOString() })); }
@@ -384,16 +385,27 @@ export class DemoStore extends Base {
     return { ok: true, total: 58 };
   }
   async notices() {
-    this.sentNotes ||= [{ id: 'n0', by_name: 'Децим', body: 'Сбор сегодня в 21:30, сбор у карьера.', pictures: [], at: new Date(Date.now() - 2e8).toISOString(), targets: [['Маркус', 'discord', 'sent'], ['Флавия', 'telegram', 'sent'], ['Секст', 'discord', 'closed']].map(([name, via, state], i) => ({ id: String(i), name, via, state })) }];
+    this.sentNotes ||= [{ id: 'n0', by_name: 'Децим', body: 'Сбор сегодня в 21:30, сбор у карьера.', pictures: [], at: new Date(Date.now() - 2e8).toISOString(), targets: [['Маркус', 'discord', 'sent'], ['Флавия', 'telegram', 'sent'], ['Секст', 'discord', 'closed']].map(([name, via, state], i) => ({ id: String(i), name, via, state, can: state === 'sent' })) }];
     // В примере письма «доходят» по одному
-    this.sentNotes = this.sentNotes.map((n) => { let k = 2; return { ...n, targets: n.targets.map((t) => (t.state === 'wait' && k-- > 0 ? { ...t, state: 'sent' } : t)) }; });
+    this.sentNotes = this.sentNotes.map((n) => { let k = 2; return { ...n, targets: n.targets.map((t) => (t.state === 'wait' && !(Date.parse(n.go_at) > Date.now()) && k-- > 0 ? { ...t, state: 'sent', can: true, off: n.keep_hours && !t.via.startsWith('chat') ? new Date(Date.now() + n.keep_hours * 36e5).toISOString() : null } : t)) }; });
     return this.sentNotes;
   }
   async stopNotice(id) { this.sentNotes = this.sentNotes.map((n) => (n.id === id ? { ...n, targets: n.targets.map((t) => (t.state === 'wait' ? { ...t, state: 'stop' } : t)) } : n)); }
-  async sendNotice(id, body, pics, targets) {
+  async recallNotice(id) { this.sentNotes = this.sentNotes.map((n) => (n.id === id ? { ...n, targets: n.targets.map((t) => (t.can ? { ...t, can: false, erase: 'done' } : t)) } : n)); }
+  hold(id, title, targets, meet) { const at = new Date(Date.now() + 60_000).toISOString(); this.set({ outbox: [...(this.state.outbox || []), { id, ids: [id], title, meet, dm: targets.filter((t) => !t.via.startsWith('chat')).length, rooms: targets.filter((t) => t.via.startsWith('chat')).length, first_at: at, last_at: at, over_limit: [], dup: [] }] }); return at; }
+  async loadOutbox() {}
+  runOutbox() { this.set({ outbox: this.state.outbox.filter((x) => Date.parse(x.first_at) > Date.now()) }); }
+  async undoOutbox(x) { if (this.sentNotes) await this.stopNotice(x.id); this.set({ outbox: this.state.outbox.filter((o) => o !== x) }); }
+  async personCard(id) {
+    const p = this.state.profiles.find((x) => x.id === id), i = this.state.discord_members.findIndex((m) => m.id === p.discord_id), back = (h) => new Date(Date.now() - h * 36e5).toISOString();
+    return { made: back(900), agreed: back(899), google: true, site: back(5), tg: i < 0 || i === 3 ? null : { id: String(500 + i), name: this.state.discord_members[i].nick, username: i % 2 ? `user_${i}` : null, started: true, chats: ['Граждане SPQR'] },
+      seen: { steam: { at: back(0.05), how: 'rust' }, telegram: { at: back(3), how: 'chat' }, discord: { at: back(30), how: 'voice' } }, meets: { yes: 4, came: 3 } };
+  }
+  async sendNotice(id, body, pics, targets, opts = {}) {
     await this.notices();
-    this.sentNotes = [{ id, by_name: 'Ты', body, pictures: await this.uploadPictures(pics), at: new Date().toISOString(), targets: targets.map((t) => ({ ...t, name: (this.state.discord_members.find((m) => m.id === t.id)?.nick || this.state.meets.rooms.find((r) => r.id === t.id).title), state: 'wait' })) }, ...this.sentNotes];
-    return true;
+    const go_at = this.hold(id, body.slice(0, 60) || 'Картинка', targets, false);
+    this.sentNotes = [{ id, kind: 'post', by_name: 'Ты', body, pictures: await this.uploadPictures(pics), go_at, keep_hours: opts.keep, at: new Date().toISOString(), targets: targets.map((t) => ({ ...t, name: (this.state.discord_members.find((m) => m.id === t.id)?.nick || this.state.meets.rooms.find((r) => r.id === t.id).title), state: 'wait' })) }, ...this.sentNotes];
+    return targets.length;
   }
   async voiceNow() {
     const ids = this.state.discord_members.map((m) => m.id), man = (i, more) => ({ id: ids[i], mute: false, deaf: false, live: false, cam: false, bot: false, name: null, ...more });

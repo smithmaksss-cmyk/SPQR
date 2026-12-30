@@ -1,7 +1,8 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, SendKind, MessageForm, Log } from './notify.js';
+import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, Care, MessageForm, Log } from './notify.js';
 import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify } from './ui.js';
 import { plural, people, fmtMsk, fmtFull } from './logic.js';
+import { toPeople } from './notify.js';
 import { clanStatus } from './status.js';
 
 const ANSWERS = [['yes', 'Буду'], ['maybe', 'Может быть'], ['no', 'Не буду']];
@@ -28,8 +29,8 @@ const away = () => new Date().getTimezoneOffset() !== -180;
 const nickOf = (st, id) => st.discord_members.find((m) => m.id === id);
 
 const LEAD = { '': 'Когда играем и кто будет. Ответить можно здесь или кнопкой под сообщением бота.', past: 'Что было и кто пришёл.', came: 'Кто ходит на сборы, а кто только обещает. Видят админы.',
-  new: 'Назначь сбор и отметь, кого позвать: каждого отдельно, всех сразу или только чат.', send: 'Сообщение от бота клана каждому, кого отметишь, и в чаты.', edit: 'Поправь сбор и отметь, кому об этом сообщить.', call: 'Отметь, кого позвать ещё.',
-  log: 'Последние 20 отправок и что дошло: сборы, напоминания, сообщения.' };
+  new: 'Обычно хватает чата. В личку пиши, только если без человека никак.', send: 'Сообщение от бота клана. Обычно хватает чата, в личку пиши только важное.', edit: 'Поправь сбор и отметь, кому об этом сообщить.', call: 'Отметь, кого позвать ещё.',
+  log: 'Последние 30 отправок. Любую можно убрать у всех, кому она пришла.' };
 export function MeetsPage({ st, area, isAdmin, isOwner, sub, third, openMember }) {
   useEffect(() => {
     store.loadMeets().catch(fail);
@@ -37,14 +38,15 @@ export function MeetsPage({ st, area, isAdmin, isOwner, sub, third, openMember }
     return () => clearInterval(t);
   }, []);
   const page = sub === 'past' || (isAdmin && ['came', 'new', 'send', 'edit', 'call', 'log'].includes(sub)) ? sub : '';
-  const nav = [['meets', 'Ближайшие'], ['meets/past', 'Прошедшие'], ...(isAdmin ? [['meets/came', 'Явка'], ['meets/send', 'Рассылка'], ['meets/log', 'История']] : [])];
+  const nav = ['', 'past'].includes(page) ? [['meets', 'Ближайшие'], ['meets/past', 'Прошедшие']] : null;
+  const title = { came: 'Явка', new: 'Новый сбор', send: 'Написать', edit: 'Изменить сбор', call: 'Позвать ещё', log: 'Отправленные' }[page] || 'Сборы';
   const list = st.meets?.list;
   const soon = (list || []).filter((m) => isLive(m)), past = (list || []).filter((m) => !isLive(m)).reverse();
   const cards = (l) => html`<div class="meets">${l.map((m) => html`<${Meet} key=${m.id} st=${st} m=${m} isAdmin=${isAdmin} openMember=${openMember} />`)}</div>`;
   const one = soon.find((m) => m.id === third);
   const fresh = html`<a class="btn btn-main" href="#/meets/new">Новый сбор</a>`;
   return html`<section class="notify">
-    <${PageHead} title="Сборы" area=${area} lead=${LEAD[page]} nav=${nav} current=${{ '': 'meets', new: 'meets/send', edit: 'meets', call: 'meets' }[page] || `meets/${page}`}>
+    <${PageHead} title=${title} area=${area} lead=${LEAD[page]} nav=${nav} current=${page ? `meets/${page}` : 'meets'}>
       ${isAdmin && ['', 'past', 'came'].includes(page) && fresh}</${PageHead}>
     ${page === 'log' ? html`<${Log} st=${st} />` : page === 'send' ? html`<${WithBoard} st=${st} isOwner=${isOwner} openMember=${openMember} />`
       : !list ? html`<p class="muted">Загрузка…</p>`
@@ -94,11 +96,12 @@ function Meet({ st, m, isAdmin, openMember }) {
 }
 
 function CancelDialog({ st, m, onClose }) {
-  // Сразу отмечены те, кто собирался, и чаты, куда звали
-  const p = usePick(st, [...bestVia(st, going(m)), ...m.told.filter((t) => t.via.startsWith('chat'))]);
+  // Сразу отмечены только те, кто собирался. В чатах само приглашение просто исчезнет
+  const p = usePick(st, bestVia(st, going(m)));
   const [list, setList] = useState(false);
   return html`<${Dialog} title="Отменить сбор?" onClose=${onClose} wide><p>${m.title}, ${fmtMsk(m.starts_at)}</p>
-    <p>${p.total ? html`Бот сообщит об отмене. ${pickLine(p)}.` : 'Бот никому не напишет, сбор просто отменится на сайте.'}</p>
+    <p>Приглашения и напоминания бот удалит у всех: и в личке, и в чатах.</p>
+    <p>${p.total ? html`Об отмене напишет только тем, кто собирался. ${pickLine(p)}.` : 'Об отмене никому не напишет.'}</p>
     ${list ? html`<${Recipients} st=${st} p=${p} meet=${m} start="going" />` : html`<${PickNames} st=${st} p=${p} /><p><button type="button" class="link" onClick=${() => setList(true)}>Выбрать, кому сообщить</button></p>`}
     <div class="actions"><button class="btn" onClick=${onClose}>Назад</button><${Busy} class="btn btn-danger" onClick=${async () => { if (await attempt(() => store.cancelMeet(m.id, p.targets), 'Сбор отменён')) onClose(); }}>${p.total ? 'Отменить сбор и сообщить' : 'Отменить сбор'}</${Busy}></div></${Dialog}>`;
 }
@@ -114,6 +117,7 @@ function MeetForm({ st, meet = {}, more, openMember }) {
   const [roles, setRoles] = useState(meet.roles || []);
   const [own, setOwn] = useState('');
   const [asking, setAsking] = useState(false);
+  const [urgent, setUrgent] = useState(false);
   const p = usePick(st);
   const put = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const need = (name, n) => setRoles(n < 1 ? roles.filter((r) => r.name !== name) : roles.some((r) => r.name === name) ? roles.map((r) => (r.name === name ? { ...r, need: Math.min(99, n) } : r)) : [...roles, { name, need: 1 }]);
@@ -124,16 +128,16 @@ function MeetForm({ st, meet = {}, more, openMember }) {
   const save = async () => {
     // Время не трогали: отправляем как было, с точностью до секунды
     const starts_at = !fresh && f.at === toInput(new Date(meet.starts_at)) ? meet.starts_at : when.toISOString();
-    const r = await attempt(() => store.saveMeet({ id: draft.current, fresh, title: f.title, body: f.body, starts_at, roles, remind: f.remind ? Number(f.remind) : null, targets: p.targets }).then((n) => ({ n })));
+    const r = await attempt(() => store.saveMeet({ id: draft.current, fresh, title: f.title, body: f.body, starts_at, roles, remind: f.remind ? Number(f.remind) : null, targets: p.targets, urgent }).then((n) => ({ n })));
     if (!r) return;
     p.remember();
     const what = fresh ? 'Сбор создан' : moved ? 'Сбор изменён' : 'Сохранено';
-    toast(r.n ? `${what}, отправляю ${letters(r.n)}` : what);
+    toast(r.n ? `${what}. ${letters(r.n)} уйдёт через минуту` : p.total ? `${what}. Писать некому: этим людям сегодня уже писали` : what);
     location.hash = '#/meets';
   };
   const submit = (e) => { e.preventDefault(); if (late) return toast('Время сбора должно быть впереди', { error: true }); if (p.total) setAsking(true); else save(); };
   return html`<div class="compose compose-meet"><form class="panel compose-text meet-form" onSubmit=${submit}>
-      ${fresh ? html`<${SendKind} kind="new" />` : html`<h2>${more ? 'Позвать ещё' : 'Изменить сбор'}</h2>`}
+      
       <label class="field"><span>Что за сбор</span><input required maxlength="100" placeholder="Рейд на карьер" value=${f.title} onInput=${put('title')} /></label>
       <div class="meet-two"><label class="field"><span>Когда</span><input type="datetime-local" required value=${f.at} onInput=${put('at')} />${away() && !Number.isNaN(when.getTime()) && html`<small>${fmtMsk(when)}</small>`}</label>
         <label class="field"><span>Напомнить</span><select value=${f.remind} onChange=${put('remind')}>${REMIND.map(([k, t]) => html`<option key=${k} value=${k}>${t}</option>`)}</select></label></div>
@@ -145,13 +149,15 @@ function MeetForm({ st, meet = {}, more, openMember }) {
         <input class="meet-own" maxlength="30" aria-label="Своя роль" placeholder="Своя роль, Enter" value=${own} onInput=${(e) => setOwn(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); const x = own.trim(); if (x && !roles.some((r) => r.name === x)) need(x, 1); setOwn(''); } }} /></div></fieldset>
       <button class="btn btn-main btn-big" disabled=${!f.title.trim()}>${fresh ? (p.total ? 'Создать и позвать' : 'Создать сбор') : p.total ? (moved ? 'Сохранить и сообщить' : 'Позвать') : 'Сохранить'}</button>
       <p class="muted">${p.total ? `Уйдёт ${letters(p.total)}. ${pickLine(p)}` : 'Никто не отмечен: сбор будет на сайте, бот никому не напишет.'}</p>
+      ${!fresh && !more && html`<p class="muted">Уже отправленные приглашения поменяются сами, без нового уведомления. Отмечай людей, только если изменение важное.</p>`}
       ${!fresh && html`<button type="button" class="btn btn-quiet" onClick=${() => { location.hash = '#/meets'; }}>Не менять</button>`}</form>
     <${Recipients} st=${st} p=${p} openMember=${openMember} meet=${fresh ? null : meet} start=${more ? 'silent' : fresh ? 'Гражданин' : 'going'} />
     ${asking && html`<${Dialog} title=${moved ? 'Сообщить об изменении?' : 'Позвать людей?'} onClose=${() => setAsking(false)}>
       <blockquote class="letter">${`${moved && again ? 'Сбор изменился' : 'Сбор'}: ${f.title}\n${fmtMsk(when)}${f.body ? `\n\n${f.body}` : ''}${roles.length ? `\n\nНужны: ${roles.map((r) => `${r.name} (${r.need})`).join(', ')}` : ''}`}</blockquote>
       <${PickNames} st=${st} p=${p} />
-      <p class="muted">Под сообщением будут кнопки «Буду», «Может быть» и «Не буду». Отправленное вернуть нельзя.${moved && again && again < p.total ? ' Кого зовёшь впервые, получат обычное приглашение.' : ''}</p>
-      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Назад</button><${Busy} class="btn btn-main" onClick=${save}>Да, отправить</${Busy}></div></${Dialog}>`}</div>`;
+      <p class="muted">Под сообщением будут кнопки «Буду», «Может быть» и «Не буду».${moved && again && again < p.total ? ' Кого зовёшь впервые, получат обычное приглашение.' : ''} После сбора бот сам уберёт его из лички.</p>
+      <${Care} p=${p} urgent=${urgent} setUrgent=${setUrgent} soon=${when} />
+      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Назад</button><${Busy} class="btn btn-main" onClick=${save}>${p.dm ? `Да, написать ${toPeople(p.dm)} лично` : 'Да, отправить в чат'}</${Busy}></div></${Dialog}>`}</div>`;
 }
 
 /* Явка: отмечает админ, сайт подсказывает, кто в это время был в Rust */

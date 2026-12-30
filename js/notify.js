@@ -42,7 +42,10 @@ export function usePick(st, start = []) {
   return {
     reach, clan, rooms, targets, total: targets.length, by, valid: new Set(all.map(keyOf)),
     has: (via, id) => picked.has(`${via}:${id}`),
-    set: (keys, on) => setPicked((p) => { const next = new Set(p); keys.forEach((k) => (on ? next.add(k) : next.delete(k))); return next; }),
+    dm: new Set(targets.filter((t) => !t.via.startsWith('chat')).map((t) => t.id)).size,
+    // Одному человеку одно письмо: отметил Telegram, галочка Discord снимается, и наоборот
+    set: (keys, on) => setPicked((p) => { const next = new Set(p); keys.forEach((k) => { if (!on) return next.delete(k); const [via, id] = k.split(':'); if (via === 'discord') next.delete(`telegram:${id}`); if (via === 'telegram') next.delete(`discord:${id}`); return next.add(k); }); return next; }),
+    noDm: () => setPicked((p) => new Set([...p].filter((k) => k.startsWith('chat')))),
     only: (keys) => setPicked(new Set(keys)),
     remember: () => { try { if (targets.length) localStorage.setItem(LAST, JSON.stringify(targets.map(keyOf))); } catch { /* без сохранения */ } },
   };
@@ -84,12 +87,22 @@ export function PickNames({ st, p }) {
   return html`<div class="to-names">${rows.map(([t, l]) => l.length > 0 && html`<p key=${t}><strong>${t}, ${l.length}:</strong> ${l.join(', ')}</p>`)}
     ${slow > 40 && html`<p class="muted">Discord не любит, когда бот быстро пишет многим, поэтому пауза между письмами чуть больше секунды. Это займёт около ${Math.ceil(slow / 35)} мин.</p>`}</div>`;
 }
-export const SendKind = ({ kind }) => html`<div class="segments send-kind" role="group" aria-label="Что отправить">${[['new', 'Сбор'], ['send', 'Сообщение']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => { location.hash = `#/meets/${k}`; }}>${t}</button>`)}</div>`;
+export const toPeople = (n) => `${n} ${plural(n, 'человеку', 'людям', 'людям')}`;
+const night = (soon) => { const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Moscow', hour: '2-digit', hour12: false })) % 24; return h < 9 && !(soon && soon - Date.now() < (10 - h) * 36e5); };
+/* Последний шаг перед отправкой: сколько людей потревожим и когда уйдёт */
+export function Care({ p, urgent, setUrgent, soon }) {
+  const rooms = p.by('chat').length;
+  return html`<div class="care">${p.dm > 0 && html`<p class="notice"><b>В личку: ${people(p.dm)}.</b> Каждый получит уведомление на телефон.${rooms > 0 ? html` <button type="button" class="link" onClick=${p.noDm}>Отправить только в чаты</button>` : ''}</p>`}
+    <p class="muted">Уйдёт через ${urgent ? '15 секунд' : 'минуту'}, до этого отправку можно отменить.${p.dm > 0 && !urgent ? `${night(soon) ? ' Сейчас ночь, личные письма подождут до 9:00 МСК.' : ''} Больше трёх писем в сутки одному человеку бот не отправит.` : ''}</p>
+    ${p.dm > 0 && html`<label class="check"><input type="checkbox" checked=${urgent} onChange=${(e) => setUrgent(e.target.checked)} /><span>Срочно: отправить сразу, даже ночью и сверх трёх писем</span></label>`}</div>`;
+}
 
 /* ---------- Обычное сообщение ---------- */
 export function MessageForm({ st, b, isOwner, openMember }) {
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
+  const [urgent, setUrgent] = useState(false);
+  const [keep, setKeep] = useState('24');
   const draft = useRef(crypto.randomUUID());
   const pics = usePictures(4, true);
   const p = usePick(st);
@@ -100,49 +113,53 @@ export function MessageForm({ st, b, isOwner, openMember }) {
     p.only(lost.map((id) => `discord:${id}`));
   };
   const send = async () => {
-    if (!await attempt(() => store.sendNotice(draft.current, text.trim(), pics.list, p.targets))) return;
+    if (!await attempt(() => store.sendNotice(draft.current, text.trim(), pics.list, p.targets, { urgent, keep: keep ? Number(keep) : null }))) return;
     p.remember();
     draft.current = crypto.randomUUID();
-    setAsking(false); setText(''); pics.clear(); p.only([]);
-    toast('Рассылка началась');
-    location.hash = '#/meets/log';
+    setAsking(false); setUrgent(false); setText(''); pics.clear(); p.only([]);
   };
   return html`<div class="compose">
-    <div class="panel compose-text" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}><${SendKind} kind="send" />
+    <div class="panel compose-text" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}>
       <textarea rows="9" value=${text} aria-label="Текст уведомления" placeholder="Например: сервер переехал, новый адрес в закрепе." onInput=${(e) => setText(e.target.value)} onPaste=${pics.onPaste}></textarea>
       <${Picked} pics=${pics} />
       <div class="compose-foot"><${PickButton} pics=${pics} cls="btn" text="Картинка" /><span class=${text.length > MAX ? 'gone' : 'muted'}>${text.length} из ${MAX}</span></div>
       ${!b.bot && html`<p class="notice">Бот Telegram ещё не подключён, пока можно отправлять только в Discord.${isOwner ? html` <a href="#/telegram/bot">Подключить</a>` : ''}</p>`}
+      <label class="field"><span>Убрать из лички</span><select value=${keep} onChange=${(e) => setKeep(e.target.value)}><option value="12">Через 12 часов</option><option value="24">Через сутки</option><option value="47">Через двое суток</option><option value="">Не убирать</option></select><small>В чатах сообщение останется.</small></label>
       <button class="btn btn-main btn-big" disabled=${!ready} onClick=${() => setAsking(true)}>Отправить сообщение</button>
       <p class="muted">${p.total ? pickLine(p) : 'Отметь, кому и куда отправить.'}</p></div>
     <div>${lost.length > 0 && html`<p class="to-call"><span class="muted">Граждан без Telegram: ${lost.length}</span><button type="button" class="btn" onClick=${call}>Позвать их привязать Telegram</button></p>`}
       <${Recipients} st=${st} p=${p} openMember=${openMember} /></div>
     ${asking && html`<${Dialog} title="Отправить сообщение?" onClose=${() => setAsking(false)}>
-      <p>Уйдёт ${msgs(p.total)}. Отправленное вернуть нельзя.</p>
       <blockquote class="letter">${text.trim() || 'Без текста'}${pics.list.length > 0 && html`<small>Картинок: ${pics.list.length}</small>`}</blockquote>
-      <${PickNames} st=${st} p=${p} />
-      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Назад</button><${Busy} class="btn btn-main" onClick=${send}>Да, отправить</${Busy}></div></${Dialog}>`}
+      <${PickNames} st=${st} p=${p} /><${Care} p=${p} urgent=${urgent} setUrgent=${setUrgent} />
+      <div class="actions"><button class="btn" onClick=${() => setAsking(false)}>Назад</button><${Busy} class="btn btn-main" disabled=${!p.total} onClick=${send}>${p.dm ? `Да, написать ${toPeople(p.dm)} лично` : 'Да, отправить в чат'}</${Busy}></div></${Dialog}>`}
   </div>`;
 }
 
-/* ---------- История ---------- */
-const STATE = { sent: 'Дошло', wait: 'В очереди', busy: 'Отправляю', closed: 'Личка закрыта', error: 'Не отправилось', stop: 'Остановлено' };
+/* ---------- Отправленные ---------- */
+const STATE = { sent: 'Дошло', wait: 'В очереди', busy: 'Отправляю', closed: 'Личка закрыта', error: 'Не отправилось', stop: 'Остановлено', limit: 'Уже три письма за сутки', dup: 'Такое уже получали' };
+const KIND = { post: 'Сообщение', invite: 'Приглашение на сбор', moved: 'Сбор изменился', remind: 'Напоминание', cancel: 'Отмена сбора' };
+const MISSED = ['closed', 'error', 'stop', 'limit', 'dup'];
 export function Log() {
   const [list, setList] = useState(null);
   const load = () => store.notices().then(setList, fail);
-  const going = !!list?.some((n) => n.targets.some((t) => t.state === 'wait' || t.state === 'busy'));
+  const going = !!list?.some((n) => n.targets.some((t) => t.state === 'busy' || t.erase === 'busy' || (t.can && t.off && new Date(t.off) <= new Date()) || (t.state === 'wait' && new Date(n.go_at) - Date.now() < 120_000)));
   useEffect(() => { load(); }, []);
   useEffect(() => { if (!going) return undefined; const t = setInterval(() => { if (!document.hidden) load(); }, 3000); return () => clearInterval(t); }, [going]);
   if (!list) return html`<p class="muted">Загрузка…</p>`;
-  if (!list.length) return html`<p class="muted">Рассылок ещё не было.</p>`;
+  if (!list.length) return html`<p class="muted">Бот ещё никому не писал.</p>`;
   return html`<ul class="cards">${list.map((n) => {
-    const count = (s) => n.targets.filter((t) => t.state === s).length, left = count('wait') + count('busy'), bad = n.targets.filter((t) => ['closed', 'error', 'stop'].includes(t.state));
-    return html`<li class="panel note" key=${n.id}><header><strong>${fmtFull(n.at)}</strong><span class="muted">${n.by_name}</span></header>
+    const count = (s) => n.targets.filter((t) => t.state === s).length, left = count('wait') + count('busy'), bad = n.targets.filter((t) => MISSED.includes(t.state)), real = n.targets.length - count('limit') - count('dup') - count('stop');
+    const can = n.targets.filter((t) => t.can).length, gone = n.targets.filter((t) => t.erase === 'done').length, line = n.targets.filter((t) => t.erase === 'edit').length, later = n.go_at && new Date(n.go_at) > new Date();
+    const off = n.targets.filter((t) => t.can && t.off && new Date(t.off) > new Date()).map((t) => t.off).sort()[0];
+    return html`<li class="panel note" key=${n.id}><header><strong>${KIND[n.kind] || KIND.post}</strong><span class="muted">${fmtFull(n.at)}, ${n.by_name}</span></header>
       ${n.body && html`<p class="note-body">${n.body}</p>`}<${Pictures} paths=${n.pictures} />
-      <p class="note-sum"><b>${left ? `Отправлено ${n.targets.length - left} из ${n.targets.length}` : `Дошло ${count('sent')} из ${n.targets.length}`}</b>
-        ${left > 0 && html`<${Confirm} ask="Остановить" sure="Точно остановить" onYes=${() => attempt(async () => { await store.stopNotice(n.id); await load(); }, 'Остальным не уйдёт')} />`}</p>
-      ${left > 0 && html`<progress value=${n.targets.length - left} max=${n.targets.length}></progress>`}
-      ${bad.length > 0 && html`<p class="muted">${['closed', 'error', 'stop'].map((s) => { const x = bad.filter((t) => t.state === s); return x.length > 0 && html`<span key=${s}>${STATE[s]}: ${x.map((t) => `${t.name} (${WHERE[t.via]})`).join(', ')}. </span>`; })}</p>`}</li>`;
+      <p class="note-sum"><b>${left ? (later ? `Ждёт отправки: ${left}, уйдёт ${fmtFull(n.go_at)}` : `Отправлено ${real - left} из ${real}`) : `Дошло ${count('sent')} из ${real}`}</b>
+        ${left > 0 && html`<${Confirm} ask="Остановить" sure="Точно остановить" onYes=${() => attempt(async () => { await store.stopNotice(n.id); await load(); }, 'Остальным не уйдёт')} />`}
+        ${!left && can > 0 && html`<${Confirm} ask="Убрать у всех" sure=${`Точно убрать: ${msgs(can)}`} cls="btn-warn" onYes=${() => attempt(async () => { await store.recallNotice(n.id); await load(); }, 'Убираю, это займёт до минуты')} />`}</p>
+      ${left > 0 && !later && html`<progress value=${real - left} max=${real}></progress>`}
+      ${(gone > 0 || line > 0 || off) && html`<p class="muted">${[gone > 0 && `Убрано: ${gone}`, line > 0 && `Заменено короткой строкой: ${line}, Telegram не даёт удалять старше двух суток`, off && `Само исчезнет из лички ${fmtFull(off)}`].filter(Boolean).join('. ')}.</p>`}
+      ${bad.length > 0 && html`<p class="muted">${MISSED.map((s) => { const x = bad.filter((t) => t.state === s); return x.length > 0 && html`<span key=${s}>${STATE[s]}: ${x.map((t) => `${t.name} (${WHERE[t.via]})`).join(', ')}. </span>`; })}</p>`}</li>`;
   })}</ul>`;
 }
 

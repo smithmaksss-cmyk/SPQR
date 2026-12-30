@@ -61,6 +61,9 @@ async function tg(method: string, body: Record<string, unknown> | FormData = {})
 }
 
 type Sent = "sent" | "closed" | "error" | "wait";
+// Номера отправленного: по ним письмо потом можно убрать или поправить
+type Msgs = { c: string; m: (string | number)[] };
+type Out = { state: Sent; msgs?: Msgs };
 type Pic = { bytes: Uint8Array; file?: string };
 
 // Ответы на сбор. Кто нажал, Telegram и Discord сообщают сами, поэтому кнопки у всех одинаковые
@@ -69,8 +72,9 @@ const tgMeet = (id: string) => [ANSWERS.map(([k, text]) => ({ text, callback_dat
 const dcMeet = (id: string) => [{ type: 1, components: ANSWERS.map(([k, label, style]) => ({ type: 2, style, label, custom_id: `m:${id}:${k}` })) }];
 
 /* ---------- Отправка в личку ---------- */
-async function toTelegram(chat: string, text: string, pics: Pic[], buttons?: unknown[][]): Promise<Sent> {
+async function toTelegram(chat: string, text: string, pics: Pic[], buttons?: unknown[][]): Promise<Out> {
   const keys = buttons ? { reply_markup: { inline_keyboard: buttons } } : {};
+  const sent: Msgs = { c: chat, m: [] };
   try {
     // Подпись к картинке у Telegram до 1024 знаков, длинный текст идёт следом отдельно
     const caption = pics.length && text.length <= 1000 ? text : "";
@@ -86,21 +90,24 @@ async function toTelegram(chat: string, text: string, pics: Pic[], buttons?: unk
       if (pics.length === 1) {
         form.append("photo", src(pics[0], 0));
         if (caption) form.append("caption", caption);
-        pics[0].file = biggest(await tg("sendPhoto", form)) ?? pics[0].file;
+        const made = await tg("sendPhoto", form);
+        sent.m.push(made.message_id);
+        pics[0].file = biggest(made) ?? pics[0].file;
       } else {
         form.append("media", JSON.stringify(pics.map((p, i) => ({ type: "photo", media: src(p, i), ...(i === 0 && caption ? { caption } : {}) }))));
         const made = await tg("sendMediaGroup", form);
         pics.forEach((p, i) => { p.file = biggest(made[i]) ?? p.file; });
+        sent.m.push(...made.map((x: any) => x.message_id));
       }
     }
-    if (text && !caption) await tg("sendMessage", { chat_id: chat, text, ...keys });
-    return "sent";
+    if (text && !caption) sent.m.push((await tg("sendMessage", { chat_id: chat, text, ...keys })).message_id);
+    return { state: "sent", msgs: sent };
   } catch (e) {
     const code = (e as TgError).code;
-    if (code === 403) { await sql("tg_silent", { p_tg: chat }).catch(() => {}); return "closed"; }
-    if (code === 400 && /chat not found|user is deactivated/i.test((e as Error).message)) return "closed";
+    if (code === 403) { await sql("tg_silent", { p_tg: chat }).catch(() => {}); return { state: "closed" }; }
+    if (code === 400 && /chat not found|user is deactivated/i.test((e as Error).message)) return { state: "closed" };
     console.error("telegram send failed", code);
-    return "error";
+    return { state: "error" };
   }
 }
 
@@ -133,9 +140,9 @@ async function discordButtons(s: any): Promise<boolean> {
 }
 
 // room: писать в чат, а не в личку
-async function toDiscord(user: string, text: string, pics: Pic[], components?: unknown[], room = false): Promise<Sent> {
+async function toDiscord(user: string, text: string, pics: Pic[], components?: unknown[], room = false): Promise<Out> {
   const key = Deno.env.get("DISCORD_BOT_TOKEN")?.trim();
-  if (!key) return "error";
+  if (!key) return { state: "error" };
   const post = async (path: string, make: () => BodyInit, json: boolean) => {
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(DISCORD + path, {
@@ -152,8 +159,8 @@ async function toDiscord(user: string, text: string, pics: Pic[], components?: u
     if (ch && !ch.ok) {
       const why = (await ch.json().catch(() => null))?.code;
       // 40003: слишком быстро открываем личные чаты. Возвращаем в очередь и делаем паузу
-      if (ch.status === 429 || why === 40003) return "wait";
-      return ch.status === 400 || ch.status === 403 ? "closed" : "error";
+      if (ch.status === 429 || why === 40003) return { state: "wait" };
+      return { state: ch.status === 400 || ch.status === 403 ? "closed" : "error" };
     }
     const id = ch ? (await ch.json()).id : user;
     const payload = { content: text, allowed_mentions: { parse: [] }, ...(components ? { components } : {}), ...(pics.length ? { attachments: pics.map((_, i) => ({ id: i, filename: `spqr-${i + 1}.jpg` })) } : {}) };
@@ -164,17 +171,79 @@ async function toDiscord(user: string, text: string, pics: Pic[], components?: u
       form.append("payload_json", JSON.stringify(payload));
       return form;
     }, !pics.length);
-    if (res.ok) return "sent";
-    if (res.status === 429) return "wait";
-    return res.status === 403 ? "closed" : "error";
+    if (res.ok) { const made = await res.json().catch(() => null); return { state: "sent", msgs: made?.id ? { c: id, m: [made.id] } : undefined }; }
+    if (res.status === 429) return { state: "wait" };
+    return { state: res.status === 403 ? "closed" : "error" };
   } catch {
-    return "error";
+    return { state: "error" };
   }
 }
 
-// Разносим очередь рассылки. Не успели за раз, продолжит расписание
+/* ---------- Уборка: удалить письмо или поправить его на месте ---------- */
+async function clean(t: any): Promise<string> {
+  const { c, m } = t.msgs as Msgs, last = m.at(-1);
+  if (!m.length) return "fail";
+  if (t.via === "telegram" || t.via === "chat_tg") {
+    // Подпись стоит под единственной картинкой, иначе текст идёт отдельным письмом
+    const change = (text: string, buttons?: unknown) => tg(t.pics > 0 && m.length === 1 ? "editMessageCaption" : "editMessageText", { chat_id: c, message_id: last, ...(t.pics > 0 && m.length === 1 ? { caption: text } : { text }), ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) });
+    const same = (e: unknown) => /not modified/i.test((e as Error).message), lost = (e: unknown) => (e as TgError).code === 403 || /not found|MESSAGE_ID_INVALID|deactivated/i.test((e as Error).message);
+    if (t.op === "edit") {
+      try { await change(t.text, t.meet ? tgMeet(t.meet) : undefined); } catch (e) { if (lost(e)) return "fail"; if (!same(e)) return "retry"; }
+      return "fixed";
+    }
+    try { await tg("deleteMessages", { chat_id: c, message_ids: m }); return "done"; } catch (e) {
+      if (/not found/i.test((e as Error).message)) return "done";
+      if (lost(e)) return "fail";
+      if ((e as TgError).code !== 400) return "retry";
+    }
+    // Письму больше двух суток: Telegram его удалить не даёт, поэтому оставляем одну короткую строку
+    try { await change(t.text); } catch (e) { if (!same(e)) return "fail"; }
+    return "edit";
+  }
+  const call = async (method: string, id: string | number, body?: unknown) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`${DISCORD}/channels/${c}/messages/${id}`, {
+        method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000),
+        headers: { Authorization: `Bot ${Deno.env.get("DISCORD_BOT_TOKEN")?.trim()}`, "User-Agent": `DiscordBot (${SITE}, 1.0)`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      });
+      const wait = Number(res.headers.get("retry-after") ?? 1);
+      await res.body?.cancel();
+      if (res.status === 429 && attempt < 2 && wait <= 20) { await sleep(wait * 1000 + 200); continue; }
+      return res.status;
+    }
+  };
+  try {
+    if (t.op === "edit") {
+      const code = await call("PATCH", last!, { content: t.text, allowed_mentions: { parse: [] } });
+      return code < 300 ? "fixed" : code === 404 || code === 403 ? "fail" : "retry";
+    }
+    for (const id of m) { const code = await call("DELETE", id); if (code >= 300 && code !== 404) return code === 403 ? "fail" : "retry"; }
+    return "done";
+  } catch { return "retry"; }
+}
+async function sweep(until: number) {
+  while (Date.now() < until) {
+    const list: any[] = (await sql("erase_take", { p_limit: 10 })) ?? [];
+    if (!list.length) return;
+    for (const t of list) {
+      const how = Date.now() < until + 10_000 ? await clean(t).catch(() => "retry") : "retry";
+      await sql("erase_done", { p_notice: t.notice, p_to: t.to, p_via: t.via, p_how: how });
+      await sleep(TELEGRAM_PAUSE);
+    }
+    // Меньше десяти: очередь кончилась
+    if (list.length < 10) return;
+  }
+}
+
+// Сначала убираем ненужное, потом шлём новое. Не успели за раз, продолжит расписание
 async function work() {
   const until = Date.now() + WORK_MS;
+  await sweep(Date.now() + 40_000).catch((e) => console.error("sweep failed", (e as Error)?.message ?? "unknown"));
+  await post(until);
+  // Новое письмо о сборе встаёт на место прошлого
+  await sweep(until).catch((e) => console.error("sweep failed", (e as Error)?.message ?? "unknown"));
+}
+async function post(until: number) {
   const shelf = new Map<string, Pic[]>();
   const load = async (paths: string[]) => {
     const k = paths.join();
@@ -197,17 +266,17 @@ async function work() {
     if (list.some((t) => t.meet && t.via.endsWith("tg") || t.meet && t.via === "telegram") && (s.hook_version ?? 1) < HOOK) await hook(s).catch(() => {});
     const dc = list.some((t) => t.meet && (t.via === "discord" || t.via === "chat_dc")) && await discordButtons(s);
     for (const t of list) {
-      let state: Sent = "wait";
+      let out: Out = { state: "wait" };
       if (Date.now() < until + 20_000 && !rest) {
         try {
           const pics = t.pictures.length ? await load(t.pictures) : [];
           const keys = t.meet ? tgMeet(t.meet) : undefined;
-          if (t.via === "chat_tg") { state = await toTelegram(t.to, t.body, pics, keys); await sleep(TELEGRAM_PAUSE); }
-          else if (t.via === "telegram") { state = t.tg_id && t.started ? await toTelegram(t.tg_id, t.body, pics, keys) : "closed"; await sleep(TELEGRAM_PAUSE); }
-          else { state = await toDiscord(t.to, t.body, pics, t.meet && dc ? dcMeet(t.meet) : undefined, t.via === "chat_dc"); if (state === "wait") rest = 1; await sleep(DISCORD_PAUSE); }
-        } catch { state = "error"; }
+          if (t.via === "chat_tg") { out = await toTelegram(t.to, t.body, pics, keys); await sleep(TELEGRAM_PAUSE); }
+          else if (t.via === "telegram") { out = t.tg_id && t.started ? await toTelegram(t.tg_id, t.body, pics, keys) : { state: "closed" }; await sleep(TELEGRAM_PAUSE); }
+          else { out = await toDiscord(t.to, t.body, pics, t.meet && dc ? dcMeet(t.meet) : undefined, t.via === "chat_dc"); if (out.state === "wait") rest = 1; await sleep(DISCORD_PAUSE); }
+        } catch { out = { state: "error" }; }
       }
-      await sql("notice_done", { p_notice: t.notice, p_to: t.to, p_via: t.via, p_state: state });
+      await sql("notice_done", { p_notice: t.notice, p_to: t.to, p_via: t.via, p_state: out.state, p_msgs: out.msgs ?? null });
     }
     // Discord попросил притормозить: остальное заберёт запуск по расписанию
     if (rest) return;
@@ -444,8 +513,8 @@ async function invite(user: string, id: string) {
   } catch (e) { return reply({ error: rightsOr(e, "Telegram не дал создать ссылку в чат") }, 502); }
   const text = "Привет! Ты теперь гражданин клана SPQR. Заходи в наш чат в Telegram. Ссылка личная, сработает один раз и действует 7 дней.";
   let via = "";
-  if (c.tg_id && c.started && await toTelegram(c.tg_id, text, [], [[{ text: "Войти в чат", url: link.invite_link }]]) === "sent") via = "telegram";
-  else if (await toDiscord(c.discord_id, `${text}\n${link.invite_link}`, []) === "sent") via = "discord";
+  if (c.tg_id && c.started && (await toTelegram(c.tg_id, text, [], [[{ text: "Войти в чат", url: link.invite_link }]])).state === "sent") via = "telegram";
+  else if ((await toDiscord(c.discord_id, `${text}\n${link.invite_link}`, [])).state === "sent") via = "discord";
   await sql("tg_invited", { p_id: id, p_via: via || "manual", p_link: name, p_by: c.by });
   // Обе лички закрыты: ссылку передаст сам админ
   return reply(via ? { ok: true, via } : { ok: true, via: "manual", link: link.invite_link });

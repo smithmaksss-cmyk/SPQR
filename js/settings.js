@@ -9,17 +9,16 @@ import { UsagePage } from './usage.js';
 import { SeenPage } from './seen.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
-const PAGES = [['settings', 'Доступ'], ['settings/status', 'Статусы'], ['settings/ranks', 'Ранги и Discord'], ['settings/home', 'Главная страница'], ['settings/upkeep', 'Надбавка'], ['settings/usage', 'Статистика']];
+const PAGES = { '': 'Доступ', applications: 'Заявки', chats: 'Чаты Discord', status: 'Статусы', ranks: 'Ранги и права', home: 'Главная страница', upkeep: 'Надбавка', usage: 'Статистика' };
+const LEAD = { '': 'Все, кто входил на сайт. Нажми на человека, чтобы увидеть всё о нём.' };
 // Личные данные кандидатов и доступ к чатам: только владелец
-const OWNER = [['settings/applications', 'Заявки'], ['settings/chats', 'Чаты']];
+const OWNER = ['applications', 'chats'];
 
-export function SettingsPage({ st, area, isOwner, sub }) {
-  const first = [...PAGES[0], st.profiles.length], apps = [...OWNER[0], (st.applications || []).length];
-  const pages = isOwner ? [first, apps, ...OWNER.slice(1), ...PAGES.slice(1)] : [first, ...PAGES.slice(1)];
-  const current = pages.some(([h]) => h === `settings/${sub}`) ? `settings/${sub}` : 'settings';
+export function SettingsPage({ st, area, isOwner, sub, open, openMember }) {
+  const page = PAGES[sub] && (isOwner || !OWNER.includes(sub)) ? sub : '', current = page ? `settings/${page}` : 'settings';
   return html`<section class="settings">
-    <${PageHead} title="Настройки" area=${area} nav=${pages} current=${current} />
-    ${current === 'settings' && html`<${AccessList} st=${st} isOwner=${isOwner} />`}
+    <${PageHead} title=${PAGES[page]} count=${page ? null : st.profiles.length} area=${area} lead=${LEAD[page]} />
+    ${current === 'settings' && html`<${AccessList} st=${st} isOwner=${isOwner} open=${open} openMember=${openMember} />`}
     ${current === 'settings/applications' && html`<${Applications} st=${st} />`}
     ${current === 'settings/chats' && html`<${ChatSettings} st=${st} />`}
     ${current === 'settings/ranks' && html`<${Ranks} st=${st} isOwner=${isOwner} />`}

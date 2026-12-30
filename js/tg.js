@@ -12,9 +12,9 @@ export function TgPage({ st, area, isOwner, sub, openMember }) {
   const page = ['gone', 'main'].includes(sub) || (sub === 'bot' && isOwner) ? sub : '';
   const load = () => store.loadRooms();
   useEffect(() => { load().catch(fail); const t = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30_000); return () => clearInterval(t); }, []);
-  const r = st.rooms, todo = st.tgTodo || 0;
+  const r = st.rooms;
   return html`<section class="notify tg">
-    <${PageHead} title="Telegram" area=${area} lead=${LEAD[page]} nav=${[['telegram', 'Люди в чатах'], ['telegram/gone', 'Исключённые'], ['telegram/main', todo ? `Гражданство (${todo})` : 'Гражданство'], ...(isOwner ? [['telegram/bot', 'Бот']] : [])]} current=${page ? `telegram/${page}` : 'telegram'} />
+    <${PageHead} title=${{ gone: 'Исключённые', main: 'Гражданство и чат', bot: 'Бот Telegram' }[page] || 'Кто в чатах Telegram'} area=${area} lead=${LEAD[page]} />
     ${page === 'main' || page === 'bot' ? html`<${WithBoard} page=${page} st=${st} isOwner=${isOwner} openMember=${openMember} />`
       : !r ? html`<p class="muted">Загрузка…</p>`
       : !r.bot || !r.chats.length ? html`<div class="empty"><p>${r.bot ? 'Бота пока нет ни в одном чате. Добавь его в чат и сделай админом.' : 'Бот Telegram ещё не подключён.'}</p>${isOwner && html`<a class="btn btn-main" href="#/telegram/bot">Настроить бота</a>`}</div>`

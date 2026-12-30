@@ -166,9 +166,9 @@ export function PlayerCard({ st, id, isAdmin, isOwner, onClose, open: openPlayer
     ${group.length > 1 && html`<${Accounts} group=${group} p=${p} open=${openPlayer} />`}
     ${isAdmin && !p.main_id && html`<${StatusPanel} st=${st} member=${member} isOwner=${isOwner} openStatus=${openStatus}
       onEnemy=${() => openBan({ steam_id: p.steam_id, discord_id: p.discord_id, name: playerName(p), avatar: playerAvatar(p) })} />`}
+    ${p.discord_id && html`<${WriteTo} id=${p.discord_id} isAdmin=${isAdmin} />`}
     <p class="card-links">
       <a href=${`https://steamcommunity.com/profiles/${p.steam_id}`} target="_blank" rel="noopener noreferrer">Steam</a>
-      ${p.discord_id && html`<a href=${`https://discord.com/users/${p.discord_id}`} target="_blank" rel="noopener noreferrer">Discord</a>`}
       ${p.bm_id ? html`<a href=${`https://www.battlemetrics.com/players/${p.bm_id}`} target="_blank" rel="noopener noreferrer">BattleMetrics</a>`
         : isAdmin && p.nickname && html`<a href=${`https://www.battlemetrics.com/players?${new URLSearchParams({ 'filter[search]': p.nickname })}`} target="_blank" rel="noopener noreferrer">Искать на BattleMetrics</a>`}
     </p>

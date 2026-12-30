@@ -1,5 +1,5 @@
 import { html, useState, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross } from './ui.js';
+import { store, attempt, byName, PageHead, Dialog, Busy, Avatar, Search, Cross, WriteTo } from './ui.js';
 import { parseSteam, playerName, playerAvatar, matchPlayer, fmtDay } from './logic.js';
 import { ChatApp } from './chat.js';
 import { MemberTelegram } from './notify.js';
@@ -121,7 +121,7 @@ export function MemberCard({ st, id, isAdmin, isOwner, onClose, open, openBan, o
       </dl></div>
     ${isAdmin && html`<${StatusPanel} st=${st} member=${m} isOwner=${isOwner} openStatus=${openStatus}
       onEnemy=${() => openBan({ steam_id: steam[0]?.steam_id, discord_id: m.id, name: steam[0] ? playerName(steam[0]) : m.nick, avatar: m.avatar_url })} />`}
-    <p class="card-links"><a href=${`https://discord.com/users/${m.id}`} target="_blank" rel="noopener noreferrer">Профиль Discord</a></p>
+    <${WriteTo} id=${m.id} isAdmin=${isAdmin} />
     <section class="roles"><h3>Роли</h3>
       <div class="chips">${mine.length ? mine.map((r) => html`<${Chip} key=${r.id} role=${r} onRemove=${can(r) && (() => setRole(r, false))} />`) : html`<span class="muted">Ролей нет</span>`}</div>
       ${free.length > 0 && html`<label class="field"><span>Выдать роль</span><select value="" onChange=${async (e) => { const el = e.target, r = free.find((x) => x.id === el.value); el.value = ''; if (r) { el.disabled = true; await setRole(r, true); el.disabled = false; } }}>

@@ -211,6 +211,7 @@ const ICONS = {
   meets: 'M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M8.500 15.500l2.500 2.250 4.500-4.250',
   recycle: 'M9 5l3-1.500 3 1.500 2 3.500M18.500 12l1.500 3-1.500 3.500H15M9 18.500H5.500L4 15l2-3.500M17.500 5.500l-.5 3-3-.5M16.500 16.500l-2 2 2 2M3.500 12.500l2.500-1.500 1.500 2.500',
   cams: 'M4 5l13 3.500-1.500 5.500L2.500 10.500zM17 9.500l4 1-1 3.500-4-1M8 12.500l-1.500 5.500H3M3 15.500v5',
+  manage: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   auth: 'M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.250 12.250L20 3.5M16.5 7l3 3M14 9.5l2 2',
   copy: 'M9 9h11v11H9zM5.5 15H4V4h11v1.5',
@@ -226,13 +227,28 @@ export function CopyId({ id, what = 'SteamID' }) {
 }
 export const Icon = ({ name, size = 20 }) => html`<svg class="icon" viewBox="0 0 24 24" width=${size} height=${size} fill="none" stroke="currentColor" stroke-width=${name === 'more' ? 3 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
 
+// Открыть личный чат с человеком. Discord открывает его профиль, там есть поле для сообщения
+export const WriteDiscord = ({ id, main }) => html`<span class="write"><a class=${main ? 'btn btn-main' : 'btn'} href=${`discord://-/users/${id}`}>Написать в Discord</a><a class="write-web" href=${`https://discord.com/users/${id}`} target="_blank" rel="noopener noreferrer">в браузере</a></span>`;
+export const WriteTelegram = ({ tg, main, wait }) => (wait ? html`<button type="button" class="btn" disabled>Telegram…</button>` : !tg ? html`<span class="write"><button type="button" class="btn" disabled>Telegram не привязан</button></span>`
+  : tg.username ? html`<span class="write"><a class=${main ? 'btn btn-main' : 'btn'} href=${`https://t.me/${tg.username}`} target="_blank" rel="noopener noreferrer">Написать в Telegram</a></span>`
+  : html`<span class="write"><a class="btn" href=${`tg://user?id=${tg.id}`} title="У человека нет @ника, поэтому чат откроется, только если вы уже есть друг у друга в Telegram">Написать в Telegram</a><small>Нет @ника, может не открыться</small></span>`);
+
+// Кнопки «написать» в карточке. Ник в Telegram сайт показывает только админам
+export function WriteTo({ id, isAdmin }) {
+  const [t, setT] = useState(null);
+  useEffect(() => { if (isAdmin) store.tgPerson(id).then((x) => setT(x.tg_id ? { id: x.tg_id, username: x.username } : 0), () => setT(0)); }, [id]);
+  return html`<div class="write-to">${isAdmin && t !== null && html`<${WriteTelegram} tg=${t || null} />`}<${WriteDiscord} id=${id} /></div>`;
+}
+
 export const Wordmark = () => html`<a class="wordmark" href="#/" aria-label="SPQR, на главную"><img src="img/shield.webp" alt="" width="21" height="40" /><span>SPQR</span></a>`;
 
 // Шапка страницы: название, пояснение, действия справа, подразделы снизу
-// area: страница входит в «Управление», рядом с названием стоит выбор раздела
+// area: страница открыта в «Управлении», где разделы стоят сбоку, поэтому шапка простая
 export function PageHead({ title, count, lead, children, nav, current, area }) {
+  if (area) return html`<header class="desk-head"><div><h1>${title}${count != null && html` <span class="head-count">${count}</span>`}</h1>${lead && html`<p class="muted">${lead}</p>`}</div>${children && html`<div class="head-actions">${children}</div>`}
+      ${nav && html`<nav class="segments" aria-label="Подразделы">${nav.map(([href, label]) => html`<a key=${href} href=${`#/${href}`} aria-current=${href === current ? 'page' : null}>${label}</a>`)}</nav>`}</header>`;
   return html`<header class="band"><div class="band-in">
-      <div class="band-row"><div class="band-text"><div class="band-title"><h1>${area ? 'Управление' : title}${count != null && html` <span class="head-count">${count}</span>`}</h1>${area && html`<nav class="segments" aria-label="Разделы управления">${area.items.map(([k, label, n]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === area.current ? 'page' : null}>${label}${n > 0 && html`<span class="badge" title="Ждут твоего решения">${n}</span>`}</a>`)}</nav>`}</div>${lead && html`<p class="band-lead">${lead}</p>`}</div>
+      <div class="band-row"><div class="band-text"><div class="band-title"><h1>${title}${count != null && html` <span class="head-count">${count}</span>`}</h1></div>${lead && html`<p class="band-lead">${lead}</p>`}</div>
         ${children && html`<div class="head-actions">${children}</div>`}</div>
       ${nav && html`<${SubNav} items=${nav} current=${current} />`}
     </div></header>`;
