@@ -21,17 +21,18 @@ export function medal(rank) {
 }
 
 const CS_COLS = [['Убийства', 'kills'], ['К/Д', 'kd'], ['В голову', 'hs'], ['Точность', 'acc'], ['Матчи', 'matches'], ['Победы', 'won'], ['MVP', 'mvps'], ['Часы', 'hours']];
-const DOTA_COLS = [['Звание', 'rank'], ['Матчи', 'matches'], ['Победы', 'won'], ['KDA', 'kda'], ['Убийства', 'k'], ['Смерти', 'd'], ['Помощь', 'a'], ['GPM', 'gpm'], ['XPM', 'xpm'], ['Часы', 'hours']];
+const DOTA_COLS = [['Звание', 'rank'], ['Матчи', 'matches'], ['Победы', 'won'], ['KDA', 'kda'], ['Убийства', 'k'], ['Смерти', 'd'], ['Помощь', 'a'], ['GPM', 'gpm'], ['XPM', 'xpm'], ['Часы в матчах', 'hours']];
 const ALL_COLS = [['Всего часов', 'total'], ['За 2 недели', 'recent'], ['Rust', 'rust'], ['CS2', 'cs'], ['Dota 2', 'dota'], ['Запускал игр', 'played']];
 
 const csOf = (s, min) => ({
   kills: s?.total_kills, kd: s && per(s.total_kills || 0, s.total_deaths), hs: s && pct(s.total_kills_headshot || 0, s.total_kills), acc: s && pct(s.total_shots_hit || 0, s.total_shots_fired),
   matches: s && (s.total_matches_played || 0), won: s && pct(s.total_matches_won || 0, s.total_matches_played), mvps: s && (s.total_mvps || 0), hours: hrs(min),
 });
-const dotaOf = (s, min) => {
+// Часы берём из матчей: Steam часы Dota 2 не отдаёт
+const dotaOf = (s) => {
   // Бывает видно только звание, а матчи закрыты
   const a = s?.avg || {}, n = s?.win == null ? null : s.win + s.lose;
-  return { rank: s && (s.rank || 0), place: s?.place, matches: n, won: n == null ? null : pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: hrs(min || null) };
+  return { rank: s && (s.rank || 0), place: s?.place, matches: n, won: n == null ? null : pct(s.win, n), kda: s && a.kills != null ? per(a.kills + a.assists, a.deaths) : null, k: a.kills, d: a.deaths, a: a.assists, gpm: a.gold_per_min, xpm: a.xp_per_min, hours: (s?.sum?.duration ?? s?.duration) / 3600 || null };
 };
 const allOf = (l) => ({ total: hrs(l.total_minutes), recent: hrs(l.recent_minutes), rust: hrs(l.rust_minutes), cs: hrs(l.cs_minutes), dota: hrs(l.dota_minutes), played: l.played });
 
@@ -108,10 +109,10 @@ function Cs({ s, min }) {
     <p class="muted games-note">${PAGES.cs.foot}</p>`;
 }
 
-function Dota({ s, min }) {
-  const g = dotaOf(s, min), a = s.avg || {};
+function Dota({ s }) {
+  const g = dotaOf(s), a = s.avg || {};
   const one = (v) => v != null && Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 1 });
-  return html`<${Figures} list=${[['Звание', s.rank ? medal(s.rank) : 'Нет'], ['Побед', share(g.won)], ['KDA', g.kda != null && fmt(g.kda)], g.hours != null ? ['Часы', whole(g.hours)] : ['Часов в матчах', s.sum?.duration && whole(s.sum.duration / 3600)]]} />
+  return html`<${Figures} list=${[['Звание', s.rank ? medal(s.rank) : 'Нет'], ['Побед', share(g.won)], ['KDA', g.kda != null && fmt(g.kda)], ['Часов в матчах', g.hours && whole(g.hours)]]} />
     <div class="stat-cols">
       <${Group} title="Матчи" list=${[['Всего', g.matches], ['Победы', s.win], ['Поражения', s.lose], ['Место в таблице лидеров', s.place], ['Средняя длина', a.duration && `${Math.round(a.duration / 60)} мин`]]} />
       <${Group} title="В среднем за матч" list=${[['Убийства', one(a.kills)], ['Смерти', one(a.deaths)], ['Помощь', one(a.assists)], ['Золото в минуту (GPM)', a.gold_per_min], ['Опыт в минуту (XPM)', a.xp_per_min], ['Добито крипов', a.last_hits], ['Не отдано крипов', one(a.denies)], ['Уровень', one(a.level)]]} />
@@ -146,7 +147,7 @@ export function PlayerGames({ st, p }) {
   if (kind === 'rust') body = html`<${PlayerStats} st=${st} p=${p} />`;
   else if (!data) body = html`<p class="muted">Загрузка…</p>`;
   else if (!lib) body = html`<p class="muted">Данные ещё не загружены. Обычно это занимает до 15 минут.</p>`;
-  else if (kind === 'dota' && stat?.status === 'ok') body = html`<${Dota} s=${stat.stats} min=${lib.dota_minutes} />`;
+  else if (kind === 'dota' && stat?.status === 'ok') body = html`<${Dota} s=${stat.stats} />`;
   else if (kind === 'dota' && stat?.stats?.rank) body = html`<${Figures} list=${[['Звание', medal(stat.stats.rank)]]} /><p class="muted">Видно только звание, история матчей закрыта. ${DOTA_OPEN}</p>`;
   else if (lib.hidden) body = html`<p class="muted">Steam не показывает часы и игры. ${OPEN_STATS}</p>`;
   else if (kind === 'all') body = html`<${Library} lib=${lib} />`;

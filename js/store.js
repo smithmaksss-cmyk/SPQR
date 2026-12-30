@@ -419,7 +419,7 @@ export class LiveStore extends Base {
     const [libs, cs, dota] = await Promise.all([
       this.run(this.db.from('player_games').select('player_id,hidden,total_minutes,recent_minutes,rust_minutes,cs_minutes,dota_minutes,played').limit(1000)),
       this.run(this.db.from('game_stats').select(`player_id,status,${pick.map((k) => `${k}:stats->${k}`).join(',')}`).eq('game', 'cs').limit(1000)),
-      this.run(this.db.from('game_stats').select('player_id,status,rank:stats->rank,place:stats->place,win:stats->win,lose:stats->lose,avg:stats->avg').eq('game', 'dota').limit(1000)),
+      this.run(this.db.from('game_stats').select('player_id,status,rank:stats->rank,place:stats->place,win:stats->win,lose:stats->lose,avg:stats->avg,duration:stats->sum->duration').eq('game', 'dota').limit(1000)),
     ]);
     const wrap = (rows) => rows.map(({ player_id, status, ...stats }) => ({ player_id, status, stats }));
     this.set({ gamesTop: { libs, cs: wrap(cs), dota: wrap(dota) } });
