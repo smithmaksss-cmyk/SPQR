@@ -3,6 +3,7 @@ import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy, Avat
 import { Home } from './home.js';
 import { PlayersPage, PlayerCard } from './people.js';
 import { EnemiesPage, BanDialog } from './enemies.js';
+import { BasePage } from './base.js';
 import { MePage } from './me.js';
 import { DiscordPage, MemberCard } from './discord.js';
 import { AuthPage } from './auth.js';
@@ -56,7 +57,9 @@ const TABS = [['home', 'Главная'], ['hq', 'Штаб'], ['chronicle', 'Л�
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const MEETS = ['meets', 'Сборы'];
 const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram'], ['board', 'Доска задач']];
-const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
+// База игроков открыта только сенату и админам
+const BASE = ['base', 'База игроков'];
+const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], BASE, ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -147,14 +150,15 @@ function App() {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
     // Чаты с отметкой «отдельная вкладка», например «Штаб», стоят в меню первыми
+    const extra = st.known ? EXTRA : EXTRA.filter((t) => t !== BASE);
     const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
       ? [...st.myChats.map((c) => [`chat/${c.id}`, c.name]), ...(st.tier === 'reserve' ? [['chronicle', 'Летопись']] : []), ['youtube', 'YouTube'], ['tickets', 'Тикеты']]
-      : [TABS[0], ...chatTabs, ...(isAdmin ? [...TABS.slice(1), ...AREA] : [...TABS.slice(1).map((t) => (t[0] === 'players' ? MEETS : t)), PLAYERS]), ...EXTRA];
+      : [TABS[0], ...chatTabs, ...(isAdmin ? [...TABS.slice(1), ...AREA] : [...TABS.slice(1).map((t) => (t[0] === 'players' ? MEETS : t)), PLAYERS]), ...extra];
     const full = st.tier !== 'recruit' && st.tier !== 'reserve';
     const area = isAdmin && full ? AREA : null;
-    const hidden = full ? [...(area ? [] : [PLAYERS]), ...EXTRA] : [];
+    const hidden = full ? [...(area ? [] : [PLAYERS]), ...extra] : [];
     const line = tabs.filter((t) => ![...hidden, ...(area || [])].some(([k]) => k === t[0]));
     const here = route[0] === 'chat' ? route.slice(0, 2).join('/') : route[0];
     const tab = here === 'me' || tabs.some(([k]) => k === here) ? here : st.phase === 'ready' ? 'home' : tabs[0][0];
@@ -169,7 +173,7 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, base: BasePage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} to=${full ? '#/home' : '#/'} />

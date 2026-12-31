@@ -256,6 +256,7 @@ export class LiveStore extends Base {
       if (['owner', 'admin'].includes(me.access)) this.run(this.db.rpc('tg_names')).then((tgNames) => this.merge({ tgNames }), () => {});
       this.loadMeets().catch(() => {});
       this.loadHq().catch(() => {});
+      this.loadKnown().catch(() => {});
       this.steamTimer = setInterval(() => { if (!document.hidden) { this.syncSteam(); this.loadTodo(); this.loadMeets().catch(() => {}); this.loadHq().catch(() => {}); } }, 120_000);
     } catch (e) {
       if (this.state.phase === 'loading') this.set({ phase: 'error', error: e.message });
@@ -605,6 +606,10 @@ export class LiveStore extends Base {
     return data;
   }
   /* Штаб: приказ на вайп */
+  // База игроков. null: раздел этому человеку закрыт
+  async loadKnown() { this.merge({ known: await this.run(this.db.rpc('known_list')) }); }
+  async saveKnown({ reason, ...e }) { await this.run(this.db.rpc('known_save', { p: { ...e, notes: reason } })); await this.loadKnown(); if (e.steam_id) setTimeout(() => this.loadKnown().catch(() => {}), 4000); }
+  async dropKnown(p_id) { await this.run(this.db.rpc('known_drop', { p_id })); await this.loadKnown(); }
   async loadHq() { this.merge({ hq: await this.run(this.db.rpc('hq_board')) }); }
   async hqDo(body) {
     const { data, error } = await this.db.functions.invoke('hq', { body });

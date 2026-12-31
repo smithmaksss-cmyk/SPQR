@@ -1,7 +1,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId, ic } from './ui.js';
+import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId, Hit, ic } from './ui.js';
 import { BanRights } from './status.js';
-import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull } from './logic.js';
+import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull, seek, snippet, people } from './logic.js';
 
 const low = (s) => (s || '').toLowerCase();
 const steamUrl = (id) => `https://steamcommunity.com/profiles/${id}`;
@@ -9,13 +9,14 @@ const discordUrl = (id) => `https://discord.com/users/${id}`;
 const bmUrl = (id) => `https://www.battlemetrics.com/players/${id}`;
 const Out = ({ href, children }) => html`<a href=${href} target="_blank" rel="noopener noreferrer">${children}</a>`;
 
-const Links = ({ e }) => html`<span class="enemy-links">
+export const Links = ({ e }) => html`<span class="enemy-links">
   ${e.steam_id && html`<${Out} href=${steamUrl(e.steam_id)}>Steam</${Out}>`}
   ${e.bm_id && html`<${Out} href=${bmUrl(e.bm_id)}>BattleMetrics</${Out}>`}
   ${e.discord_id && html`<${Out} href=${discordUrl(e.discord_id)}>Discord</${Out}>`}</span>`;
 
 const nicks = (e) => [...new Set([e.steam_name, e.discord_name].filter((n) => n && n !== e.name))].join(', ');
-const steams = (e) => [e.steam_id, ...e.accounts.map((a) => a.steam_id)].filter(Boolean);
+export const idsOf = (e) => [e, ...e.accounts].flatMap((a) => [a.steam_id, a.bm_id]).filter(Boolean);
+const parts = (e) => [e.name, e.steam_name, e.discord_name, e.reason, e.discord_id, ...idsOf(e), e.banned_by, fmtFull(e.banned_at)];
 
 export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const [q, setQ] = useState('');
@@ -23,10 +24,7 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const [fresh, setFresh] = useState(0);
   // На телефоне форма длиннее списка, поэтому открываем её по кнопке
   const [adding, setAdding] = useState(() => !matchMedia('(max-width: 1180px)').matches);
-  const t = low(q.trim());
-  const id = parseSteam(q)?.id;
-  const shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at))
-    .filter((e) => !t || (id ? steams(e).includes(id) : [e.name, e.steam_name, e.discord_name, e.reason, e.discord_id, e.bm_id, ...steams(e)].some((x) => low(x).includes(t))));
+  const words = seek(q), shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at)).filter((e) => words.fits(parts(e)));
   const current = st.blacklist.find((e) => e.id === card);
   return html`<section>
     <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа." />
@@ -35,14 +33,14 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
     ${isAdmin && adding && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
       <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
         aside=${html`<button type="button" class="act" onClick=${() => openBan({})}>${ic('players')}Выбрать из игроков или Discord</button>`} /></div>`}
-    <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, SteamID или заметка" /></div>`}
+    <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />${words.on && shown.length > 0 && html`<p class="muted" role="status">Нашлось: ${people(shown.length)}</p>`}</div>`}
     ${!st.blacklist.length ? html`<div class="empty"><p>Список пуст.</p></div>`
-      : !shown.length ? html`<p class="muted">Никого не нашлось. Измени поиск.</p>`
+      : !shown.length ? html`<p class="muted">Никого не нашлось. Попробуй часть слова или номера.</p>`
       : html`<div class="panel list-panel"><ul class="rows people enemies">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
           <button class="who" title="Открыть карточку" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
-            <span class="who-text"><span class="who-name">${e.name}</span><span class="who-sub">${[nicks(e), e.accounts.length && `ещё аккаунтов:\u00a0${e.accounts.length}`].filter(Boolean).join(', ')}</span></span></button>
-          <span class="enemy-reason">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Без заметок</span>`}</span>
-          <${Links} e=${e} /><span class="muted enemy-date">${fmtFull(e.banned_at)}</span></li>`)}</ul></div>`}</div></div>
+            <span class="who-text"><span class="who-name"><${Hit} text=${e.name} words=${words} /></span><span class="who-sub"><${Hit} text=${[nicks(e), e.accounts.length && `ещё аккаунтов:\u00a0${e.accounts.length}`, ...(words.on ? [e.discord_id, ...idsOf(e), e.banned_by && `внёс ${e.banned_by}`].filter((x) => x && words.touches(x)) : [])].filter(Boolean).join(', ')} words=${words} /></span></span></button>
+          <span class="enemy-reason">${e.reason ? html`<${Hit} text=${snippet(e.reason, words)} words=${words} links />` : html`<span class="muted">Без заметок</span>`}</span>
+          <${Links} e=${e} /><span class="muted enemy-date"><${Hit} text=${fmtFull(e.banned_at)} words=${words} /></span></li>`)}</ul></div>`}</div></div>
     ${current && html`<${EnemyCard} key=${current.id} e=${current} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
   </section>`;
 }
@@ -50,9 +48,10 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
 const blank = () => ({ key: crypto.randomUUID(), steam: '', bm: '' });
 
 // Одна форма для новой карточки и для правки. Обязателен только ник
-function EnemyForm({ e, label, onSave, onCancel, aside }) {
+export function EnemyForm({ e, label, onSave, onCancel, aside, nicks: withNicks }) {
   const [name, setName] = useState(e?.name || '');
   const [notes, setNotes] = useState(e?.reason || '');
+  const [others, setOthers] = useState((withNicks && e?.nicks || []).join('\n'));
   const [list, setList] = useState(() => [e, ...(e?.accounts || [])].map((a) => ({ ...blank(), steam: a?.steam_id ? steamUrl(a.steam_id) : '', bm: a?.bm_id ? bmUrl(a.bm_id) : '' })));
   const edit = (key, patch) => setList(list.map((a) => (a.key === key ? { ...a, ...patch } : a)));
   const save = () => attempt(async () => {
@@ -67,10 +66,11 @@ function EnemyForm({ e, label, onSave, onCancel, aside }) {
     if (lost) throw new Error(`Steam не знает профиля ${lost}`);
     const [main, ...rest] = parsed.map((a) => ({ steam_id: a.s?.id || found[a.s?.name] || null, bm_id: a.b.id }));
     const accounts = rest.filter((a) => a.steam_id || a.bm_id).map((a) => Object.fromEntries(Object.entries(a).filter(([, v]) => v)));
-    await onSave({ id: e?.id, name: name.trim(), reason: notes.trim(), ...main, accounts });
+    await onSave({ id: e?.id, name: name.trim(), reason: notes.trim(), ...main, accounts, ...(withNicks && { nicks: others.split('\n').map((x) => x.trim()).filter(Boolean) }) });
   });
   return html`<div class="enemy-form">
     <label class="field field-full"><span>Ник</span><input maxlength="80" value=${name} onInput=${(x) => setName(x.target.value)} /></label>
+    ${withNicks && html`<label class="field field-full"><span>Другие ники, каждый с новой строки</span><textarea rows="3" value=${others} onInput=${(x) => setOthers(x.target.value)}></textarea></label>`}
     ${list.map((a, i) => html`<fieldset class="enemy-account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
       <label class="field"><span>Ссылка на Steam</span><input inputmode="url" placeholder="https://steamcommunity.com/id/…" value=${a.steam} onInput=${(x) => edit(a.key, { steam: x.target.value })} /></label>
       <label class="field"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/…" value=${a.bm} onInput=${(x) => edit(a.key, { bm: x.target.value })} /></label>

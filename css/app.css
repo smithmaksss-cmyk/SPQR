@@ -2460,3 +2460,12 @@ p > .act { margin-block: 3px; }
   .cubes-off .act { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .is-soft .cubes-room, .is-soft .cubes-map, .is-soft .cube, .cube-spot { transition: none; } }
+/* Поиск по словам и цифрам: найденное подсвечено */
+mark { background: rgb(240 182 60 / .28); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px rgb(240 182 60 / .28); }
+.filters > .muted[role="status"] { align-self: center; }
+.known .who-name { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+.known .who-sub { overflow-wrap: anywhere; }
+.tag { flex: none; padding: 1px 7px; border-radius: 3px; background: rgb(143 209 122 / .16); color: #a9dd97; font-size: 13px; font-weight: 500; line-height: 1.5; }
+.tag-red { background: rgb(205 65 43 / .24); color: #f3a797; }
+.known-nick { --rank: var(--edge); max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.hit { min-width: 0; overflow-wrap: anywhere; }

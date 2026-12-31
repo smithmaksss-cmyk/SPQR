@@ -15,7 +15,7 @@ export function partOf(route) {
 
 const NAMES = {
   home: 'Главная', hq: 'Штаб', chronicle: 'Летопись', discord: 'Discord', chat: 'Отдельные чаты', wipe: 'Топ', players: 'Игроки', youtube: 'YouTube', meets: 'Сборы', telegram: 'Telegram', settings: 'Настройки',
-  raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка', support: 'Помощники',
+  raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', base: 'База игроков', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка', support: 'Помощники',
 };
 const TABS = {
   'home/main': 'Для гостей', 'home/inside': 'Для своих',

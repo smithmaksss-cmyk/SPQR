@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { LiveStore } from './store.js';
-import { playerName, playerAvatar, topTitle, steamStatus, whereabouts, fmt } from './logic.js';
+import { playerName, playerAvatar, topTitle, steamStatus, whereabouts, fmt, hits } from './logic.js';
 
 const params = new URLSearchParams(location.search);
 // Возврат со страницы Steam: код забираем из адреса сразу, чтобы он там не остался
@@ -204,6 +204,11 @@ export function SubNav({ items, current }) {
 export const Linkify = ({ text }) => String(text || '').split(/(https?:\/\/[^\s<>"]+[^\s<>"'.,;:!?)\]])/).map((bit, i) => (i % 2
   ? html`<a href=${bit} target="_blank" rel="noopener noreferrer">${bit.replace(/^https?:\/\/(www\.)?/, '')}</a>` : bit));
 
+// Текст с подсветкой найденного одним куском. words: результат seek, links: ссылки нажимаются
+const bits = (text, words) => (words?.on ? hits(text, words.words).map(([bit, on]) => (on ? html`<mark>${bit}</mark>` : bit)) : text);
+export const Hit = ({ text, words, links }) => html`<span class="hit">${!links ? bits(text || '', words) : String(text || '').split(/(https?:\/\/[^\s<>"]+[^\s<>"'.,;:!?)\]])/).map((bit, i) => (i % 2
+  ? html`<a href=${bit} target="_blank" rel="noopener noreferrer">${bits(bit.replace(/^https?:\/\/(www\.)?/, ''), words)}</a>` : bits(bit, words)))}</span>`;
+
 // Иконки одной толщины линий, рисованы на сетке 24
 const ICONS = {
   players: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.4a3.5 3.5 0 0 1 0 6.2M18 14.4c2.2.8 3.5 2.8 3.5 5.6',
@@ -229,6 +234,7 @@ const ICONS = {
   up: 'M6 15l6-6 6 6',
   right: 'M9 6l6 6-6 6',
   clock: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 7.500V12l3 2',
+  base: 'M4 6c0-1.400 3.600-2.500 8-2.500s8 1.100 8 2.500-3.600 2.500-8 2.500S4 7.400 4 6zM4 6v12c0 1.400 3.600 2.500 8 2.500s8-1.100 8-2.500V6M4 12c0 1.400 3.600 2.500 8 2.500s8-1.100 8-2.500',
   board: 'M4 4.500h4.500v15H4zM10 4.500h4.500v9H10zM16 4.500h4v12h-4z',
   left: 'M15 6l-6 6 6 6',
   redo: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5',

@@ -100,6 +100,38 @@ export function matchPlayer(p, query) {
 // Ищем человека по любому его аккаунту
 export const matchPerson = (p, q) => matchPlayer(p, q) || (p.more || []).some((x) => matchPlayer(x, q));
 
+/* Поиск по любым словам и цифрам. Ｓｕｉｃｉｄｅ и Suicide, Ё и Е считаем одинаковыми, порядок слов не важен */
+const plain = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f]/g, '');
+export function seek(q) {
+  const id = parseSteam(q)?.id || (/battlemetrics/i.test(q) && parseBattlemetrics(q).id);
+  // 7656 1199 8128 тоже номер: пробелы внутри цифр убираем
+  const words = [...new Set(id ? [id] : /^[\d\s-]{6,}$/.test(q) && !/^\s*\d{4}-\d\d-\d\d\s*$/.test(q) ? [q.replace(/\D/g, '')] : plain(q).split(/\s+/).filter(Boolean))];
+  return {
+    on: words.length > 0, words,
+    fits: (parts) => { const all = plain(parts.filter(Boolean).join('\n')); return words.every((w) => all.includes(w)); },
+    touches: (text) => { const t = plain(text); return words.some((w) => t.includes(w)); },
+  };
+}
+/* Куски текста: [кусок, совпал ли]. Сравниваем в упрощённом виде, а показываем как написано */
+export function hits(text, words) {
+  const src = [...String(text ?? '')], from = [];
+  let flat = '';
+  src.forEach((c, i) => { const p = plain(c); flat += p; for (let k = 0; k < p.length; k++) from.push(i); });
+  const on = new Set();
+  for (const w of words) for (let i = flat.indexOf(w); i >= 0; i = flat.indexOf(w, i + 1)) for (let k = 0; k < w.length; k++) on.add(from[i + k]);
+  const out = [];
+  src.forEach((c, i) => { const h = on.has(i), last = out[out.length - 1]; if (last && last[1] === h) last[0] += c; else out.push([c, h]); });
+  return out;
+}
+/* В строке списка видно две строки заметки: если совпадение дальше, начинаем с него */
+export function snippet(text, seekd) {
+  if (!seekd.on) return text;
+  const before = hits(text, seekd.words), first = before.findIndex(([, h]) => h);
+  if (first < 1 || before[0][0].length < 80) return text;
+  const cut = before[0][0].length - 40, space = text.indexOf(' ', cut);
+  return `…${text.slice(space > 0 && space < cut + 40 ? space + 1 : cut)}`;
+}
+
 export function parseBattlemetrics(raw) {
   const t = raw.trim();
   if (!t) return { id: null };
