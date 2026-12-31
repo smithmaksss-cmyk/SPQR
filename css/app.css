@@ -2474,3 +2474,21 @@ mark { background: rgb(240 182 60 / .28); color: inherit; border-radius: 2px; bo
 .enemy-form .field { min-width: 0; }
 .enemy-form .segments { display: flex; width: 100%; }
 .enemy-form .segments button { flex: 1 1 auto; padding-inline: 8px; }
+/* Разработчику: сайт глазами других людей */
+.dev-who { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 16px; }
+.dev-who .panel { padding: 18px 20px; }
+.dev-who h2 { font-size: 22px; margin-bottom: 12px; }
+.dev-who h3 { color: var(--dim); font-size: 14px; font-weight: 500; }
+.dev-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dev-nets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.dev-nets > div { display: grid; gap: 6px; align-content: start; }
+.dev-pick { min-height: 38px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--field); text-align: left; font-weight: 500; }
+.dev-pick:hover { border-color: var(--dim); }
+.dev-pick[aria-pressed=true] { border-color: var(--gold); background: rgb(240 182 60 / .12); color: var(--gold-hi); }
+.dev-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 12px; }
+.dev-stage { position: relative; overflow: hidden; border: 1px solid var(--edge); border-radius: 6px; background: var(--ground); }
+.dev-stage iframe { display: block; border: 0; transform-origin: 0 0; background: var(--ground); }
+.dev-phone { border: 0; background: none; }
+.dev-phone iframe { margin: 0 auto; border: 1px solid var(--edge); border-radius: 18px; }
+@media (max-width: 1180px) { .dev-who { grid-template-columns: minmax(0, 1fr); } .dev-picks { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 760px) { .dev-picks { grid-template-columns: 1fr 1fr; } .dev-nets { grid-template-columns: 1fr 1fr; } }

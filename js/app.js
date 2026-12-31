@@ -27,6 +27,7 @@ import { TgPage } from './tg.js';
 import { HqPage, hqNews } from './hq.js';
 import { SupportPage } from './support.js';
 import { TicketsPage, ticketNews } from './tickets.js';
+import { DevPage } from './dev.js';
 import { partOf } from './usage.js';
 import { TERMS, LegalPage, isDoc, SignInButton, AgreeGate, newLogin } from './legal.js';
 
@@ -61,7 +62,8 @@ const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сай�
 const BASE = ['base', 'База игроков'];
 // Враги народа открыты только админам, база остальным список не отдаёт
 const ENEMIES = ['enemies', 'Враги народа'];
-const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ENEMIES, BASE, ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
+const DEV = ['dev', 'Разработчику'];
+const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ENEMIES, BASE, ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники'], DEV];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -132,7 +134,7 @@ function App() {
     attempt(() => store.finishSteam(steamBack), 'Steam привязан');
   }, [st.phase, st.me?.agreed_version]);
 
-  const demoBar = demo && html`<p class="demo-bar">Пример с вымышленными людьми, изменения не сохраняются. <a href="./">Открыть настоящий сайт</a></p>`;
+  const demoBar = demo && window.top === window.self && html`<p class="demo-bar">Пример с вымышленными людьми, изменения не сохраняются. <a href="./">Открыть настоящий сайт</a></p>`;
   let body;
   if (!route[0] && !(noGoogle(st) && st.me?.agreed_version === TERMS)) body = html`${demoBar}<${Home} st=${st} />`;
   else if (isDoc(route[0])) body = html`<${LegalPage} kind=${route[0]} />`;
@@ -152,7 +154,7 @@ function App() {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
     // Чаты с отметкой «отдельная вкладка», например «Штаб», стоят в меню первыми
-    const extra = EXTRA.filter((t) => (t !== BASE || st.known) && (t !== ENEMIES || isAdmin));
+    const extra = EXTRA.filter((t) => (t !== BASE || st.known) && (![ENEMIES, DEV].includes(t) || isAdmin));
     const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'
@@ -175,7 +177,7 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, base: BasePage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, base: BasePage, dev: DevPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} to=${full ? '#/home' : '#/'} />
@@ -200,5 +202,6 @@ function App() {
 }
 
 // Чужая страница могла открыть сайт в невидимой рамке и подставить клик под нужную кнопку. В рамке не работаем
-if (window.top === window.self) render(html`<${App} />`, document.getElementById('app'));
+// Пример с вымышленными людьми показываем в рамке у «Разработчику»: настоящих данных и кнопок в нём нет
+if (window.top === window.self || demo) render(html`<${App} />`, document.getElementById('app'));
 else document.getElementById('app').textContent = 'Открой сайт в отдельной вкладке.';

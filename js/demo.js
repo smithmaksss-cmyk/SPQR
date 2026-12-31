@@ -2,7 +2,13 @@ import { Base, AppError, moved } from './store.js';
 
 // Пример с вымышленными людьми: ?demo. Ничего никуда не отправляет.
 export class DemoStore extends Base {
-  constructor(access) { super(); this.access = access; }
+  // role: кем смотрим. no-steam: свой человек без Steam, no-steam-out: чужой
+  constructor(role) {
+    super();
+    const m = /^no-(google|discord|steam|telegram)(-out)?$/.exec(role || '');
+    this.miss = m?.[1] || (role === 'nogoogle' ? 'google' : null); this.out = !!m?.[2]; this.role = role;
+    this.access = m || role === 'noclan' ? 'half' : ['guest', 'terms', 'senator'].includes(role) ? 'viewer' : ['viewer', 'admin', 'recruit', 'reserve', 'new', 'half', 'nogoogle'].includes(role) ? role : 'owner';
+  }
 
   async start() {
     const names = ['Маркус', 'Децим', 'Корнелия', 'Тит', 'Луций', 'Валерия', 'Гай Железный', 'Аврелий', 'Флавия', 'Секст', 'Публий', 'Кассия', 'Нерва', 'Квинт', 'Друз', 'Октавия', 'Руф', 'Сабина'];
@@ -81,16 +87,19 @@ export class DemoStore extends Base {
     this.loadHq(); this.loadKnown();
     this.set({ logins: { on: true, ok: true, waits: false, clan: true, google: true, discord: true, steam: true, telegram: true } });
     // Только что вошёл и ещё не всё привязал
-    const bare = this.access === 'nogoogle', half = this.access === 'half' || bare;
+    const half = this.access === 'half' || this.access === 'nogoogle', miss = this.miss, solo = !!miss || this.role === 'noclan';
     if (this.access === 'new' || half) {
-      this.set({ phase: 'pending', tier: null, guild: null, myChats: [], me: { ...me, display_name: 'novichok', access: 'pending', manual: false, steam_id: null, discord_id: null }, mine: {}, settings: null,
-        logins: half ? { on: true, ok: false, waits: true, clan: true, google: !bare, discord: true, steam: bare, telegram: bare } : { on: true, ok: false, waits: false, google: true, discord: false, steam: false, telegram: false },
+      this.set({ phase: 'pending', tier: null, guild: null, myChats: [], me: { ...me, display_name: 'novichok', access: 'pending', manual: false, steam_id: solo && miss !== 'steam' ? me.steam_id : null, discord_id: null }, mine: {}, settings: null,
+        logins: solo ? { on: true, ok: !miss, waits: !!miss && !this.out, clan: !!miss && !this.out, google: miss !== 'google', discord: miss !== 'discord', steam: miss !== 'steam', telegram: !['telegram', 'discord'].includes(miss) }
+          : half ? { on: true, ok: false, waits: true, clan: true, google: true, discord: true, steam: false, telegram: false } : { on: true, ok: false, waits: false, google: true, discord: false, steam: false, telegram: false },
         links: { tg_clan: null, tg_reserve: null, tg_senate: null }, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', 'chronicle', 'chronicle_comments'].map((k) => [k, []])) });
     }
+    if (this.role === 'terms') this.set({ me: { ...this.state.me, agreed_at: null, agreed_version: null } });
+    if (this.role === 'guest') this.set({ phase: 'signin', me: null, logins: null, tier: null, myChats: [], mine: null, settings: null, known: null, links: null, pub: { ...this.state.pub, new_login: true }, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', 'chronicle', 'chronicle_comments'].map((k) => [k, []])) });
     // Урезанный доступ: база таким людям больше ничего и не отдаёт
     if (['recruit', 'reserve'].includes(this.access)) {
       const s = this.state, mine = this.access === 'recruit' ? 'd0' : 'd7';
-      this.hidden = { discord_members: s.discord_members, chats: s.chats };
+      this.hidden = { discord_members: s.discord_members, chats: s.chats, roles: s.discord_roles };
       this.set({ phase: 'pending', tier: this.access, guild: 'Пример', me: { ...s.me, access: 'pending', manual: false }, myChats: s.chats.filter((c) => c.role_ids.includes(mine)).map(({ id, name }) => ({ id, name, tab: false })),
         links: { tg_clan: null, tg_reserve: this.access === 'reserve' ? 'https://t.me/example2' : null, tg_senate: null }, settings: null, ...Object.fromEntries(['players', 'ranks', 'buildings', 'authorizations', 'wipe_log', 'profiles', 'discord_roles', 'discord_members', 'blacklist', 'wipes', 'applications', 'chats', ...(this.access === 'recruit' ? ['chronicle', 'chronicle_comments'] : [])].map((k) => [k, []])) });
     }
@@ -431,6 +440,10 @@ export class DemoStore extends Base {
   linkSteam() { throw new AppError('В примере Steam не привязывается.'); }
   async loadMine() {
     const s = this.state, p = s.players[0], m = s.discord_members[0];
+    if (!m) {
+      const own = this.hidden?.discord_members.find((x) => x.roles.includes(this.access === 'recruit' ? 'd0' : 'd7')), here = !!own || !!s.logins?.discord;
+      return this.set({ mine: { player: null, rank: null, accounts: [], homes: [], wipe: [], member: here ? { ...(own || { id: '1', nick: 'novichok', username: 'novichok', avatar_url: null, joined_at: new Date().toISOString() }), roles: own ? this.hidden.roles.filter((r) => own.roles.includes(r.id)) : [] } : null } });
+    }
     this.set({ mine: { player: p, rank: s.ranks[0], member: { ...m, roles: s.discord_roles.filter((r) => m.roles.includes(r.id)).reverse() }, accounts: s.players.filter((x) => x.main_id === p.id), homes: ['Главный дом'], wipe: ['Главный дом', 'Передовая база'] } });
   }
   async addPlayers(ids) {
@@ -517,7 +530,7 @@ export class DemoStore extends Base {
   async loadPlayerGames(id) { this.set({ playerGames: { ...this.state.playerGames, [id]: this.gamesOf(this.state.players.find((p) => p.id === id)) } }); }
   async syncGames() {}
   async loadKnown() {
-    if (!['owner', 'admin'].includes(this.access)) return this.set({ known: null });
+    if (!['owner', 'admin'].includes(this.access) && this.role !== 'senator') return this.set({ known: null });
     const one = (id, name, more) => ({ id, name, steam_id: null, bm_id: null, accounts: [], nicks: [], notes: '', steam_name: null, avatar_url: null, noted_at: '2026-05-10', added_by: 'Маркус', ...more });
     if (!this.state.known) this.set({ known: [
       one('k1', 'Югурта', { steam_id: '76561190000081111', bm_id: '1000777', nicks: ['Ｊｕｇｕｒｔｈａ', '[NUM] Югурта', 'Король Нумидии', 'numid', 'Песчаный Лис', 'yug'], steam_name: 'Jugurtha', notes: 'Пример: союзник на вайпе 05.2026, держал ферму у карьера. Потом ушёл к соседям и рассказал им, где стоит наш дом.' }),

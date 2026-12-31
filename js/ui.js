@@ -10,7 +10,7 @@ export const steamBack = fromSteam.has('steam') || fromSteam.has('steam_error')
 if (steamBack) history.replaceState(null, '', `${location.pathname}#/me`);
 export const demo = params.has('demo');
 export const store = demo
-  ? new (await import('./demo.js')).DemoStore(['viewer', 'admin', 'recruit', 'reserve', 'new', 'half', 'nogoogle'].includes(params.get('demo')) ? params.get('demo') : 'owner')
+  ? new (await import('./demo.js')).DemoStore(params.get('demo'))
   : new LiveStore();
 
 export const byName = (a, b) => playerName(a).localeCompare(playerName(b), 'ru');
@@ -234,6 +234,7 @@ const ICONS = {
   up: 'M6 15l6-6 6 6',
   right: 'M9 6l6 6-6 6',
   clock: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 7.500V12l3 2',
+  dev: 'M8.5 7.5L4 12l4.5 4.500M15.500 7.500L20 12l-4.500 4.500M13.500 5l-3 14',
   base: 'M4 6c0-1.400 3.600-2.500 8-2.500s8 1.100 8 2.500-3.600 2.500-8 2.500S4 7.400 4 6zM4 6v12c0 1.400 3.600 2.500 8 2.500s8-1.100 8-2.500V6M4 12c0 1.400 3.600 2.500 8 2.500s8-1.100 8-2.500',
   board: 'M4 4.500h4.500v15H4zM10 4.500h4.500v9H10zM16 4.500h4v12h-4z',
   left: 'M15 6l-6 6 6 6',
