@@ -59,7 +59,9 @@ const MEETS = ['meets', 'Сборы'];
 const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram'], ['board', 'Доска задач']];
 // База игроков открыта только сенату и админам
 const BASE = ['base', 'База игроков'];
-const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ['enemies', 'Враги народа'], BASE, ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
+// Враги народа открыты только админам, база остальным список не отдаёт
+const ENEMIES = ['enemies', 'Враги народа'];
+const EXTRA = [['raid', 'Рейд'], ['genes', 'Селекционер'], ['recycle', 'Переработчик'], ['cams', 'Камеры'], ENEMIES, BASE, ['auth', 'Авторизация'], ['tickets', 'Тикеты'], ['support', 'Помощники']];
 const iconOf = (k) => (k.startsWith('chat/') ? 'hq' : k);
 
 function More({ items, tab, badges }) {
@@ -150,7 +152,7 @@ function App() {
     const isOwner = st.me.access === 'owner';
     const isAdmin = isOwner || st.me.access === 'admin';
     // Чаты с отметкой «отдельная вкладка», например «Штаб», стоят в меню первыми
-    const extra = st.known ? EXTRA : EXTRA.filter((t) => t !== BASE);
+    const extra = EXTRA.filter((t) => (t !== BASE || st.known) && (t !== ENEMIES || isAdmin));
     const chatTabs = st.myChats.filter((c) => c.tab).map((c) => [`chat/${c.id}`, c.name]);
     // Рекрут видит только свой чат, резерв ещё и летопись. Остальное для них закрыто и в самой базе
     const tabs = st.tier === 'recruit' || st.tier === 'reserve'

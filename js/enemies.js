@@ -39,7 +39,7 @@ export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const kinds = KINDS.map(([k, label]) => [k, label, st.blacklist.filter((e) => e.kind === k).length]).filter((x) => x[2]);
   const current = st.blacklist.find((e) => e.id === card);
   return html`<section>
-    <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Кидалы, воры паролей, читеры и те, кого подозреваем. Доступ на сайт для них закрыт, записи остаются и после вайпа." />
+    <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Кидалы, воры паролей, читеры и те, кого подозреваем. Доступ на сайт для них закрыт. Этот список видят только админы сайта." />
     <div class=${isAdmin ? 'with-side' : ''}>
     ${isAdmin && !adding && html`<button type="button" class="btn btn-main enemy-add" onClick=${() => setAdding(true)}>Новая карточка</button>`}
     ${isAdmin && adding && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
