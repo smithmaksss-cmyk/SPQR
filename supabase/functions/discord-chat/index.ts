@@ -284,7 +284,11 @@ async function send(guildId: string, chat: { channel_id: string; role_ids: strin
   if (files.length && !can.files) return reply({ error: "В Discord у тебя нет права отправлять картинки в этот канал" }, 403);
 
   const ago = (d: string) => (Date.now() - Date.parse(d)) / 1000;
-  if ((last ?? []).filter((x) => ago(x.created_at) < 10).length >= 5) return reply({ error: "Слишком быстро. Подожди несколько секунд" }, 429);
+  // Пять сообщений за 10 секунд: предел для обычных участников, админов сайта он не касается
+  if ((last ?? []).filter((x) => ago(x.created_at) < 10).length >= 5) {
+    const { data: me } = await db.from("profiles").select("access").eq("id", who.profile).maybeSingle();
+    if (!["owner", "admin"].includes(me?.access)) return reply({ error: "Слишком быстро. Подожди несколько секунд" }, 429);
+  }
   const slow = channel.rate_limit_per_user ?? 0, before = (last ?? []).find((x) => x.channel_id === chat.channel_id);
   if (slow && before && ago(before.created_at) < slow && !has(permsIn(guild, channel, who.discord, member.roles), MANAGE_MESSAGES)) {
     return reply({ error: `В канале медленный режим: подожди ещё ${Math.ceil(slow - ago(before.created_at))} с` }, 429);
