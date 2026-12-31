@@ -253,6 +253,7 @@ export class LiveStore extends Base {
       clearInterval(this.steamTimer);
       this.loadTodo();
       this.homeAt(me.id);
+      this.run(this.db.rpc('my_shout')).then((shout) => this.set({ shout }), () => {});
       if (['owner', 'admin'].includes(me.access)) this.run(this.db.rpc('tg_names')).then((tgNames) => this.merge({ tgNames }), () => {});
       this.loadMeets().catch(() => {});
       this.loadHq().catch(() => {});
@@ -531,6 +532,7 @@ export class LiveStore extends Base {
     return this.run(this.db.rpc('ban_person', { p_steam: who.steam_id || '', p_discord: who.discord_id || '', p_name: who.name, p_reason }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
   }
+  shoutSeen(p_id) { this.set({ shout: null }); return this.run(this.db.rpc('shout_seen', { p_id })); }
   // Карточка врага: новая или исправленная
   saveEnemy(e) {
     return this.run(this.db.rpc('enemy_put', { p: { id: e.id || null, name: e.name, steam_id: e.steam_id || '', bm_id: e.bm_id || '', accounts: e.accounts, notes: e.reason, nicks: e.nicks || [], kind: e.kind || 'enemy' } }),

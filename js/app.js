@@ -102,6 +102,14 @@ function Dock({ tabs, tab, badges, area }) {
       ${rest.length > 0 && html`<button aria-expanded=${open} class=${inRest || open ? 'on' : ''} onClick=${() => setOpen(!open)}><${Icon} name="more" size=${22} /><span>Ещё</span>${badge > 0 && !open && html`<span class="badge">${badge}</span>`}</button>`}</nav></div>`;
 }
 
+// Личное объявление во весь экран. Закрывается только кнопкой
+function Shout({ s }) {
+  const box = useRef();
+  useEffect(() => { box.current.showModal(); }, []);
+  return html`<dialog ref=${box} class="shout" aria-label=${s.title} onCancel=${(e) => e.preventDefault()}><h2>${s.title}</h2><p>${s.body}</p>
+    <button type="button" class="btn btn-main" onClick=${() => store.shoutSeen(s.id).catch(() => {})}>Понял</button></dialog>`;
+}
+
 function App() {
   const st = useStore();
   const route = useRoute();
@@ -198,7 +206,7 @@ function App() {
       ${ban && html`<${BanDialog} st=${st} target=${ban} onClose=${(done) => { setBan(null); if (done) setCard(null); }} />`}
       ${status && html`<${StatusDialog} st=${st} target=${status} onClose=${(done) => { setStatus(null); if (done) setCard(null); }} />`}`;
   }
-  return html`${body}<${Toasts} />`;
+  return html`${body}${st.shout && st.phase === 'ready' && html`<${Shout} key=${st.shout.id} s=${st.shout} />`}<${Toasts} />`;
 }
 
 // Чужая страница могла открыть сайт в невидимой рамке и подставить клик под нужную кнопку. В рамке не работаем

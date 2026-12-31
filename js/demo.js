@@ -205,6 +205,7 @@ export class DemoStore extends Base {
     this.set({ mine: { ...this.state.mine, player: { ...this.state.mine.player, hours_synced_at: now, stats_at: now } } });
     return 'open';
   }
+  async shoutSeen() { this.set({ shout: null }); }
   async saveEnemy(e) {
     const s = this.state, ids = [e.steam_id, ...e.accounts.map((a) => a.steam_id)].filter(Boolean);
     const other = s.blacklist.find((b) => b.id !== e.id && [b.steam_id, ...b.accounts.map((a) => a.steam_id)].some((x) => x && ids.includes(x)));
