@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact-htm.js';
-import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, CopyId, Hit, ic } from './ui.js';
+import { store, attempt, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, CopyId, Hit, ic } from './ui.js';
 import { BanRights } from './status.js';
 import { parseSteam, parseBattlemetrics, playerName, playerAvatar, matchPerson, roster, fmtFull, seek, snippet, people } from './logic.js';
 
@@ -14,44 +14,58 @@ export const Links = ({ e }) => html`<span class="enemy-links">
   ${e.bm_id && html`<${Out} href=${bmUrl(e.bm_id)}>BattleMetrics</${Out}>`}
   ${e.discord_id && html`<${Out} href=${discordUrl(e.discord_id)}>Discord</${Out}>`}</span>`;
 
-const nicks = (e) => [...new Set([e.steam_name, e.discord_name].filter((n) => n && n !== e.name))].join(', ');
+export const KINDS = [['enemy', 'Враги', 'Враг народа'], ['cheat', 'Читеры', 'Читер'], ['doubt', 'Подозрения', 'Подозрение']];
+const kindTag = (e) => e.kind && e.kind !== 'enemy' && html`<span class=${`tag ${e.kind === 'cheat' ? 'tag-red' : 'tag-doubt'}`}>${KINDS.find(([k]) => k === e.kind)?.[2]}</span>`;
+export const also = (e) => [...new Set([e.steam_name, e.discord_name, ...(e.nicks || [])].filter((n) => n && n !== e.name))];
 export const idsOf = (e) => [e, ...e.accounts].flatMap((a) => [a.steam_id, a.bm_id]).filter(Boolean);
-const parts = (e) => [e.name, e.steam_name, e.discord_name, e.reason, e.discord_id, ...idsOf(e), e.banned_by, fmtFull(e.banned_at)];
+const parts = (e) => [e.name, ...also(e), KINDS.find(([k]) => k === e.kind)?.[2], e.reason, e.discord_id, ...idsOf(e), e.banned_by, fmtFull(e.banned_at)];
+
+/* Под именем: совпавшие ники и номера вперёд, иначе первые несколько */
+export function Nicks({ e, words, by, extra }) {
+  const all = also(e), hit = words.on ? [...all, e.discord_id, ...idsOf(e), by && `внёс ${by}`].filter((x) => x && words.touches(x)) : [];
+  const show = [...new Set([...hit, ...all])].slice(0, Math.max(3, hit.length)), left = all.filter((x) => !show.includes(x)).length;
+  return html`<${Hit} text=${[`${show.join(', ')}${left > 0 ? ` и ещё ${left}` : ''}`, extra].filter(Boolean).join(', ')} words=${words} />`;
+}
+export const NickList = ({ e, words }) => also(e).length > 0 && html`<section class="alts"><h3>Другие ники</h3><p class="chips">${also(e).map((n) => html`<span class="chip known-nick" key=${n}><${Hit} text=${n} words=${words} /></span>`)}</p></section>`;
 
 export function EnemiesPage({ st, isAdmin, isOwner, openBan }) {
   const [q, setQ] = useState('');
+  const [kind, setKind] = useState('');
   const [card, setCard] = useState(null);
   const [fresh, setFresh] = useState(0);
   // На телефоне форма длиннее списка, поэтому открываем её по кнопке
   const [adding, setAdding] = useState(() => !matchMedia('(max-width: 1180px)').matches);
-  const words = seek(q), shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at)).filter((e) => words.fits(parts(e)));
+  const words = seek(q), shown = [...st.blacklist].sort((a, b) => b.banned_at.localeCompare(a.banned_at)).filter((e) => (!kind || e.kind === kind) && words.fits(parts(e)));
+  const kinds = KINDS.map(([k, label]) => [k, label, st.blacklist.filter((e) => e.kind === k).length]).filter((x) => x[2]);
   const current = st.blacklist.find((e) => e.id === card);
   return html`<section>
-    <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Исключены навсегда. База клана для них закрыта, записи остаются и после вайпа." />
+    <${PageHead} title="Враги народа" count=${st.blacklist.length} lead="Кидалы, воры паролей, читеры и те, кого подозреваем. Доступ на сайт для них закрыт, записи остаются и после вайпа." />
     <div class=${isAdmin ? 'with-side' : ''}>
     ${isAdmin && !adding && html`<button type="button" class="btn btn-main enemy-add" onClick=${() => setAdding(true)}>Новая карточка</button>`}
     ${isAdmin && adding && html`<div class="panel enemy-new"><h2>Новая карточка</h2>
       <${EnemyForm} key=${fresh} label="Добавить врага" onSave=${async (e) => { if (await attempt(() => store.saveEnemy(e), `${e.name}: объявлен врагом народа`)) setFresh(fresh + 1); }}
         aside=${html`<button type="button" class="act" onClick=${() => openBan({})}>${ic('players')}Выбрать из игроков или Discord</button>`} /></div>`}
-    <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />${words.on && shown.length > 0 && html`<p class="muted" role="status">Нашлось: ${people(shown.length)}</p>`}</div>`}
+    <div class="side-main">${st.blacklist.length > 0 && html`<div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />
+      ${kinds.length > 1 && html`<div class="segments" role="group" aria-label="Какие записи">${[['', 'Все', st.blacklist.length], ...kinds].map(([k, label, n]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => setKind(k)}>${label} ${n}</button>`)}</div>`}${words.on && shown.length > 0 && html`<p class="muted" role="status">Нашлось: ${people(shown.length)}</p>`}</div>`}
     ${!st.blacklist.length ? html`<div class="empty"><p>Список пуст.</p></div>`
       : !shown.length ? html`<p class="muted">Никого не нашлось. Попробуй часть слова или номера.</p>`
       : html`<div class="panel list-panel"><ul class="rows people enemies">${shown.map((e) => html`<li class="row enemy" key=${e.id}>
           <button class="who" title="Открыть карточку" onClick=${() => setCard(e.id)}><${Avatar} src=${e.avatar_url} name=${e.name} key=${e.avatar_url} />
-            <span class="who-text"><span class="who-name"><${Hit} text=${e.name} words=${words} /></span><span class="who-sub"><${Hit} text=${[nicks(e), e.accounts.length && `ещё аккаунтов:\u00a0${e.accounts.length}`, ...(words.on ? [e.discord_id, ...idsOf(e), e.banned_by && `внёс ${e.banned_by}`].filter((x) => x && words.touches(x)) : [])].filter(Boolean).join(', ')} words=${words} /></span></span></button>
+            <span class="who-text"><span class="who-name"><${Hit} text=${e.name} words=${words} />${kindTag(e)}</span><span class="who-sub"><${Nicks} e=${e} words=${words} by=${e.banned_by} extra=${e.accounts.length > 0 && `ещё аккаунтов:\u00a0${e.accounts.length}`} /></span></span></button>
           <span class="enemy-reason">${e.reason ? html`<${Hit} text=${snippet(e.reason, words)} words=${words} links />` : html`<span class="muted">Без заметок</span>`}</span>
           <${Links} e=${e} /><span class="muted enemy-date"><${Hit} text=${fmtFull(e.banned_at)} words=${words} /></span></li>`)}</ul></div>`}</div></div>
-    ${current && html`<${EnemyCard} key=${current.id} e=${current} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
+    ${current && html`<${EnemyCard} key=${current.id} e=${current} words=${words} isAdmin=${isAdmin} isOwner=${isOwner} onClose=${() => setCard(null)} />`}
   </section>`;
 }
 
 const blank = () => ({ key: crypto.randomUUID(), steam: '', bm: '' });
 
 // Одна форма для новой карточки и для правки. Обязателен только ник
-export function EnemyForm({ e, label, onSave, onCancel, aside, nicks: withNicks }) {
+export function EnemyForm({ e, label, onSave, onCancel, aside, kinds = true }) {
   const [name, setName] = useState(e?.name || '');
   const [notes, setNotes] = useState(e?.reason || '');
-  const [others, setOthers] = useState((withNicks && e?.nicks || []).join('\n'));
+  const [others, setOthers] = useState((e?.nicks || []).join('\n'));
+  const [kind, setKind] = useState(e?.kind || 'enemy');
   const [list, setList] = useState(() => [e, ...(e?.accounts || [])].map((a) => ({ ...blank(), steam: a?.steam_id ? steamUrl(a.steam_id) : '', bm: a?.bm_id ? bmUrl(a.bm_id) : '' })));
   const edit = (key, patch) => setList(list.map((a) => (a.key === key ? { ...a, ...patch } : a)));
   const save = () => attempt(async () => {
@@ -66,11 +80,12 @@ export function EnemyForm({ e, label, onSave, onCancel, aside, nicks: withNicks 
     if (lost) throw new Error(`Steam не знает профиля ${lost}`);
     const [main, ...rest] = parsed.map((a) => ({ steam_id: a.s?.id || found[a.s?.name] || null, bm_id: a.b.id }));
     const accounts = rest.filter((a) => a.steam_id || a.bm_id).map((a) => Object.fromEntries(Object.entries(a).filter(([, v]) => v)));
-    await onSave({ id: e?.id, name: name.trim(), reason: notes.trim(), ...main, accounts, ...(withNicks && { nicks: others.split('\n').map((x) => x.trim()).filter(Boolean) }) });
+    await onSave({ id: e?.id, name: name.trim(), reason: notes.trim(), ...main, accounts, nicks: others.split('\n').map((x) => x.trim()).filter(Boolean), ...(kinds && { kind }) });
   });
   return html`<div class="enemy-form">
     <label class="field field-full"><span>Ник</span><input maxlength="80" value=${name} onInput=${(x) => setName(x.target.value)} /></label>
-    ${withNicks && html`<label class="field field-full"><span>Другие ники, каждый с новой строки</span><textarea rows="3" value=${others} onInput=${(x) => setOthers(x.target.value)}></textarea></label>`}
+    <label class="field field-full"><span>Другие ники, каждый с новой строки</span><textarea rows="3" value=${others} onInput=${(x) => setOthers(x.target.value)}></textarea></label>
+    ${kinds && html`<div class="field field-full"><span id="kind-label">Кто это</span><div class="segments" role="group" aria-labelledby="kind-label">${KINDS.map(([k,, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k} onClick=${() => setKind(k)}>${label}</button>`)}</div></div>`}
     ${list.map((a, i) => html`<fieldset class="enemy-account" key=${a.key}><legend>${i ? `Дополнительный аккаунт ${i}` : 'Основной аккаунт'}</legend>
       <label class="field"><span>Ссылка на Steam</span><input inputmode="url" placeholder="https://steamcommunity.com/id/…" value=${a.steam} onInput=${(x) => edit(a.key, { steam: x.target.value })} /></label>
       <label class="field"><span>Ссылка на BattleMetrics</span><input inputmode="url" placeholder="https://www.battlemetrics.com/players/…" value=${a.bm} onInput=${(x) => edit(a.key, { bm: x.target.value })} /></label>
@@ -82,13 +97,14 @@ export function EnemyForm({ e, label, onSave, onCancel, aside, nicks: withNicks 
   </div>`;
 }
 
-function EnemyCard({ e, isAdmin, isOwner, onClose }) {
+function EnemyCard({ e, words, isAdmin, isOwner, onClose }) {
   const [editing, setEditing] = useState(false);
   if (editing) return html`<${Dialog} title=${`Изменить: ${e.name}`} onClose=${() => setEditing(false)} wide>
     <${EnemyForm} e=${e} label="Сохранить" onCancel=${() => setEditing(false)} onSave=${async (x) => { await store.saveEnemy(x); toast('Карточка сохранена'); setEditing(false); }} /></${Dialog}>`;
   return html`<${Dialog} title=${e.name} onClose=${onClose} wide>
     <div class="card-top"><${Avatar} src=${e.avatar_url} name=${e.name} />
       <dl class="facts">
+        <div><dt>Кто это</dt><dd>${kindTag(e) || 'Враг народа'}</dd></div>
         ${e.steam_name && html`<div><dt>Ник в Steam</dt><dd>${e.steam_name}</dd></div>`}
         ${e.discord_name && html`<div><dt>Ник в Discord</dt><dd>${e.discord_name}</dd></div>`}
         ${e.steam_id && html`<div><dt>SteamID</dt><dd><${CopyId} id=${e.steam_id} /></dd></div>`}
@@ -96,9 +112,10 @@ function EnemyCard({ e, isAdmin, isOwner, onClose }) {
         <div><dt>Добавлен</dt><dd>${fmtFull(e.banned_at)}${e.banned_by ? `, внёс ${e.banned_by}` : ''}</dd></div>
       </dl></div>
     ${(e.steam_id || e.bm_id || e.discord_id) && html`<p class="card-links"><${Links} e=${e} /></p>`}
+    <${NickList} e=${e} words=${words} />
     ${e.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${e.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />
       ${a.steam_id && html`<${CopyId} id=${a.steam_id} />`}</li>`)}</ul></section>`}
-    <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Linkify} text=${e.reason} />` : html`<span class="muted">Пусто</span>`}</p></section>
+    <section class="alts"><h3>Заметки</h3><p class="note">${e.reason ? html`<${Hit} text=${e.reason} words=${words} links />` : html`<span class="muted">Пусто</span>`}</p></section>
     ${isAdmin && html`<div class="actions"><div class="actions-left">${isOwner && html`<${Confirm} ask="Убрать из врагов" sure="Точно убрать из врагов" onYes=${async () => { if (await attempt(() => store.remove('blacklist', { id: e.id }), 'Убран из врагов. Бан в Discord снимается отдельно: Управление → Статусы')) onClose(); }} />`}</div>
       <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}
   </${Dialog}>`;

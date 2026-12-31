@@ -2467,5 +2467,10 @@ mark { background: rgb(240 182 60 / .28); color: inherit; border-radius: 2px; bo
 .known .who-sub { overflow-wrap: anywhere; }
 .tag { flex: none; padding: 1px 7px; border-radius: 3px; background: rgb(143 209 122 / .16); color: #a9dd97; font-size: 13px; font-weight: 500; line-height: 1.5; }
 .tag-red { background: rgb(205 65 43 / .24); color: #f3a797; }
+.tag-doubt { background: rgb(214 160 60 / .2); color: #efca86; }
 .known-nick { --rank: var(--edge); max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .hit { min-width: 0; overflow-wrap: anywhere; }
+.who-name .tag { display: inline-block; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.enemy-form .field { min-width: 0; }
+.enemy-form .segments { display: flex; width: 100%; }
+.enemy-form .segments button { flex: 1 1 auto; padding-inline: 8px; }

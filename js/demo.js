@@ -31,8 +31,8 @@ export class DemoStore extends Base {
       ...(i % 2 ? {} : { discord_id: id(i), discord_nick: n, in_discord: i !== 10 }),
     }));
     const blacklist = [
-      { id: 'e1', steam_id: '76561190000060007', discord_id: null, name: 'Брут', steam_name: 'Brutus', discord_name: 'Брут', avatar_url: null, bm_id: '1000001', accounts: [{ steam_id: '76561190000070001', bm_id: '1000002' }, { bm_id: '1000003' }], reason: 'Пример: открыл дверь чужому клану и унёс лут. Видео: https://www.youtube.com/watch?v=example', banned_at: back(900), banned_by: 'Маркус' },
-      { id: 'e2', steam_id: '76561190000060738', discord_id: id(40), name: 'Катилина', steam_name: 'catilina', discord_name: null, avatar_url: null, bm_id: null, accounts: [], reason: 'Пример: подговаривал уйти и забрать базу.', banned_at: back(4200), banned_by: 'Децим' }];
+      { id: 'e1', steam_id: '76561190000060007', discord_id: null, name: 'Брут', steam_name: 'Brutus', discord_name: 'Брут', avatar_url: null, bm_id: '1000001', accounts: [{ steam_id: '76561190000070001', bm_id: '1000002' }, { bm_id: '1000003' }], nicks: ['Старый Брут', 'brutus_2'], kind: 'enemy', reason: 'Пример: открыл дверь чужому клану и унёс лут. Видео: https://www.youtube.com/watch?v=example', banned_at: back(900), banned_by: 'Маркус' },
+      { id: 'e2', steam_id: '76561190000060738', discord_id: id(40), name: 'Катилина', steam_name: 'catilina', discord_name: null, avatar_url: null, bm_id: null, accounts: [], nicks: [], kind: 'doubt', reason: 'Пример: подговаривал уйти и забрать базу.', banned_at: back(4200), banned_by: 'Децим' }];
     Object.assign(players[1], { bm_id: '101', bm_name: 'Децим', bm_servers: servers(1), bm_synced_at: back(0.1) });
     const buildings = [{ id: 'b1', name: 'Главный дом', created_at: back(70) }, { id: 'b2', name: 'Ферма', created_at: back(50) }, { id: 'b3', name: 'Передовая база', created_at: back(9) }];
     const authorizations = [];
@@ -188,7 +188,7 @@ export class DemoStore extends Base {
   async ban(who, reason) {
     const s = this.state, p = s.players.find((x) => x.steam_id === who.steam_id), m = s.discord_members.find((x) => x.id === who.discord_id);
     if (s.blacklist.some((e) => (who.steam_id && e.steam_id === who.steam_id) || (who.discord_id && e.discord_id === who.discord_id))) throw new AppError('Этот человек уже в списке врагов народа');
-    this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, bm_id: null, accounts: [], reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
+    this.set({ blacklist: [...s.blacklist, { id: crypto.randomUUID(), steam_id: who.steam_id || null, discord_id: who.discord_id || null, name: who.name, steam_name: p?.nickname, discord_name: m?.nick, avatar_url: null, bm_id: null, accounts: [], nicks: [], kind: 'enemy', reason, banned_at: new Date().toISOString(), banned_by: 'Ты' }] });
     if (p) await this.removePlayer(p.id);
   }
   async refreshMe() {
@@ -200,7 +200,7 @@ export class DemoStore extends Base {
     const s = this.state, ids = [e.steam_id, ...e.accounts.map((a) => a.steam_id)].filter(Boolean);
     const other = s.blacklist.find((b) => b.id !== e.id && [b.steam_id, ...b.accounts.map((a) => a.steam_id)].some((x) => x && ids.includes(x)));
     if (other) throw new AppError(`Этот Steam уже записан у врага «${other.name}»`);
-    const row = { name: e.name, steam_id: e.steam_id, bm_id: e.bm_id, accounts: e.accounts, reason: e.reason };
+    const row = { name: e.name, steam_id: e.steam_id, bm_id: e.bm_id, accounts: e.accounts, reason: e.reason, nicks: e.nicks || [], kind: e.kind || 'enemy' };
     this.set({ blacklist: e.id ? s.blacklist.map((b) => (b.id === e.id ? { ...b, ...row } : b))
       : [...s.blacklist, { id: crypto.randomUUID(), discord_id: null, steam_name: null, discord_name: null, avatar_url: null, banned_at: new Date().toISOString(), banned_by: 'Ты', ...row }] });
     for (const p of s.players.filter((x) => ids.includes(x.steam_id))) await this.removePlayer(p.id);

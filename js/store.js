@@ -533,7 +533,7 @@ export class LiveStore extends Base {
   }
   // Карточка врага: новая или исправленная
   saveEnemy(e) {
-    return this.run(this.db.rpc('enemy_save', { p_id: e.id || null, p_name: e.name, p_steam: e.steam_id || '', p_bm: e.bm_id || '', p_accounts: e.accounts, p_notes: e.reason }),
+    return this.run(this.db.rpc('enemy_put', { p: { id: e.id || null, name: e.name, steam_id: e.steam_id || '', bm_id: e.bm_id || '', accounts: e.accounts, notes: e.reason, nicks: e.nicks || [], kind: e.kind || 'enemy' } }),
       'blacklist', 'players', 'authorizations', 'wipe_log', 'profiles');
   }
   async deleteWipe(id) {
