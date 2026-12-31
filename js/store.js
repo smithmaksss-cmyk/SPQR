@@ -609,7 +609,7 @@ export class LiveStore extends Base {
   }
   /* Штаб: приказ на вайп */
   // База игроков. null: раздел этому человеку закрыт
-  async loadKnown() { this.merge({ known: await this.run(this.db.rpc('known_list')) }); }
+  async loadKnown() { const [known, knownAll] = await Promise.all([this.run(this.db.rpc('known_list')), this.run(this.db.rpc('known_all'))]); this.merge({ known, knownAll }); }
   async saveKnown({ reason, ...e }) { await this.run(this.db.rpc('known_save', { p: { ...e, notes: reason } })); await this.loadKnown(); if (e.steam_id) setTimeout(() => this.loadKnown().catch(() => {}), 4000); }
   async dropKnown(p_id) { await this.run(this.db.rpc('known_drop', { p_id })); await this.loadKnown(); }
   async loadHq() { this.merge({ hq: await this.run(this.db.rpc('hq_board')) }); }
@@ -751,6 +751,11 @@ export class LiveStore extends Base {
     await this.loadPublic();
   }
   async resolveNames(names) {
+    if (!['owner', 'admin'].includes(this.state.me?.access)) {
+      const { data, error } = await this.db.functions.invoke('cards', { body: { names } });
+      if (error) throw new AppError('Steam сейчас не отвечает. Попробуй позже или вставь ссылку вида steamcommunity.com/profiles/…');
+      return data.found;
+    }
     const data = await this.steam({ action: 'resolve', names });
     if (data.no_key) throw new AppError('Короткие ссылки заработают после подключения ключа Steam. Пока добавь SteamID цифрами.');
     return data.found;

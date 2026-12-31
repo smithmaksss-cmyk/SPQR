@@ -3,7 +3,7 @@ import { store, attempt, fail, toast, PageHead, Dialog, Confirm, Avatar, Search,
 import { EnemyForm, Links, Nicks, NickList, also, idsOf } from './enemies.js';
 import { seek, snippet, people } from './logic.js';
 
-/* База игроков: кого клан встречал. Открыта сенату и админам, как и канал в Discord */
+/* База игроков: кого клан встречал. Добавляют все граждане, целиком видят сенат и админы, гражданин видит только своё */
 const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/ г\.$/, '');
 const parts = (k) => [k.name, ...also(k), k.notes, ...idsOf(k), k.added_by, day(k.noted_at), k.noted_at];
 
@@ -21,23 +21,23 @@ export function BasePage({ st, isAdmin }) {
   };
   const current = list.find((k) => k.id === card);
   return html`<section>
-    <${PageHead} title="База игроков" count=${list.length || null} lead="Видят сенат и админы.">
-      ${isAdmin && html`<button type="button" class="btn btn-main" onClick=${() => setAdding(true)}>Новая карточка</button>`}</${PageHead}>
+    <${PageHead} title="База игроков" count=${list.length || null} lead=${st.knownAll === false ? 'Здесь карточки, которые добавил ты. Всю базу видят сенат и админы.' : 'Видят сенат и админы.'}>
+      ${st.known && html`<button type="button" class="btn btn-main" onClick=${() => setAdding(true)}>Новая карточка</button>`}</${PageHead}>
     ${!st.known ? html`<p class="muted">Загрузка…</p>` : html`
-      <div class="filters find"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />${words.on && html`<p class="muted" role="status">${shown.length ? `Нашлось: ${people(shown.length)}` : 'Никого не нашлось. Попробуй часть слова или номера.'}</p>`}</div>
+      ${list.length > 0 && html`<div class="filters find"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />${words.on && html`<p class="muted" role="status">${shown.length ? `Нашлось: ${people(shown.length)}` : 'Никого не нашлось. Попробуй часть слова или номера.'}</p>`}</div>`}
       ${shown.length > 0 && html`<div class="panel list-panel"><ul class="rows people enemies known">${shown.map((k) => html`<li class="row enemy" key=${k.id}>
         <button class="who" title="Открыть карточку" onClick=${() => setCard(k.id)}><${Avatar} src=${k.avatar_url} name=${k.name} key=${k.avatar_url} />
           <span class="who-text"><span class="who-name"><${Hit} text=${k.name} words=${words} />${mark(k)}</span><span class="who-sub"><${Nicks} e=${k} words=${words} by=${k.added_by} /></span></span></button>
         <span class="enemy-reason"><${Hit} text=${snippet(k.notes, words)} words=${words} links /></span>
         <${Links} e=${k} /><span class="muted enemy-date"><${Hit} text=${day(k.noted_at)} words=${words} /></span></li>`)}</ul></div>`}
       ${!list.length && html`<div class="empty"><p>Карточек пока нет.</p></div>`}`}
-    ${current && html`<${KnownCard} key=${current.id} k=${current} words=${words} mark=${mark(current)} isAdmin=${isAdmin} onClose=${() => setCard(null)} />`}
+    ${current && html`<${KnownCard} key=${current.id} k=${current} canEdit=${st.knownAll || current.mine} words=${words} mark=${mark(current)} isAdmin=${isAdmin} onClose=${() => setCard(null)} />`}
     ${adding && html`<${Dialog} title="Новая карточка" onClose=${() => setAdding(false)} wide><${EnemyForm} label="Добавить в базу" kinds=${false} onCancel=${() => setAdding(false)}
-      onSave=${async (x) => { await store.saveKnown(x); toast(`${x.name}: в базе`); setAdding(false); }} /></${Dialog}>`}
+      onSave=${async (x) => { await store.saveKnown(x); toast(`${x.name}: в базе. Спасибо`); setAdding(false); }} /></${Dialog}>`}
   </section>`;
 }
 
-function KnownCard({ k, words, mark, isAdmin, onClose }) {
+function KnownCard({ k, words, mark, isAdmin, canEdit, onClose }) {
   const [editing, setEditing] = useState(false);
   if (editing) return html`<${Dialog} title=${`Изменить: ${k.name}`} onClose=${() => setEditing(false)} wide>
     <${EnemyForm} e=${{ ...k, reason: k.notes }} kinds=${false} label="Сохранить" onCancel=${() => setEditing(false)} onSave=${async (x) => { await store.saveKnown(x); toast('Карточка сохранена'); setEditing(false); }} /></${Dialog}>`;
@@ -50,14 +50,14 @@ function KnownCard({ k, words, mark, isAdmin, onClose }) {
         ${mark && html`<div><dt>Отметка</dt><dd>${mark}</dd></div>`}
         ${k.steam_name && html`<div><dt>Ник в Steam</dt><dd><${Hit} text=${k.steam_name} words=${words} /></dd></div>`}
         ${k.steam_id && html`<div><dt>SteamID</dt><dd><${CopyId} id=${k.steam_id} /></dd></div>`}
-        <div><dt>Записан</dt><dd>${day(k.noted_at)}${k.added_by ? `, внёс ${k.added_by}` : ''}</dd></div>
+        <div><dt>Записан</dt><dd>${day(k.noted_at)}${k.added_by ? `, внёс ${k.added_by}` : ''}${k.edited_by && k.edited_by !== k.added_by ? `, изменил ${k.edited_by}` : ''}</dd></div>
       </dl></div>
     ${(k.steam_id || k.bm_id) && html`<p class="card-links"><${Links} e=${k} /></p>`}
     <${NickList} e=${k} words=${words} />
     ${k.accounts.length > 0 && html`<section class="alts"><h3>Дополнительные аккаунты</h3><ul>${k.accounts.map((a, i) => html`<li key=${i}><span>${i + 1}</span><${Links} e=${a} />${a.steam_id && html`<${CopyId} id=${a.steam_id} />`}</li>`)}</ul></section>`}
     <section class="alts"><h3>Заметки</h3><p class="note">${k.notes ? html`<${Hit} text=${k.notes} words=${words} links />` : html`<span class="muted">Пусто</span>`}</p></section>
-    ${isAdmin && html`<div class="actions"><div class="actions-left"><${Confirm} ask="Удалить карточку" sure="Точно удалить" onYes=${async () => { if (await attempt(() => store.dropKnown(k.id), 'Карточка удалена')) onClose(); }} />
-      ${!mark && html`<${Confirm} ask="Во враги народа" sure="Точно объявить врагом" onYes=${enemy} />`}</div>
+    ${canEdit && html`<div class="actions"><div class="actions-left">${isAdmin && html`<${Confirm} ask="Удалить карточку" sure="Точно удалить" onYes=${async () => { if (await attempt(() => store.dropKnown(k.id), 'Карточка удалена')) onClose(); }} />`}
+      ${isAdmin && !mark && html`<${Confirm} ask="Во враги народа" sure="Точно объявить врагом" onYes=${enemy} />`}</div>
       <button class="btn btn-main" onClick=${() => setEditing(true)}>Изменить</button></div>`}
   </${Dialog}>`;
 }

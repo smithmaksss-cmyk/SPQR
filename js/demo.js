@@ -531,7 +531,9 @@ export class DemoStore extends Base {
   async loadPlayerGames(id) { this.set({ playerGames: { ...this.state.playerGames, [id]: this.gamesOf(this.state.players.find((p) => p.id === id)) } }); }
   async syncGames() {}
   async loadKnown() {
-    if (!['owner', 'admin'].includes(this.access) && this.role !== 'senator') return this.set({ known: null });
+    const all = ['owner', 'admin'].includes(this.access) || this.role === 'senator';
+    this.set({ knownAll: all });
+    if (!all) return this.set({ known: this.access === 'viewer' && this.role !== 'guest' ? this.state.known || [] : null });
     const one = (id, name, more) => ({ id, name, steam_id: null, bm_id: null, accounts: [], nicks: [], notes: '', steam_name: null, avatar_url: null, noted_at: '2026-05-10', added_by: 'Маркус', ...more });
     if (!this.state.known) this.set({ known: [
       one('k1', 'Югурта', { steam_id: '76561190000081111', bm_id: '1000777', nicks: ['Ｊｕｇｕｒｔｈａ', '[NUM] Югурта', 'Король Нумидии', 'numid', 'Песчаный Лис', 'yug'], steam_name: 'Jugurtha', notes: 'Пример: союзник на вайпе 05.2026, держал ферму у карьера. Потом ушёл к соседям и рассказал им, где стоит наш дом.' }),
@@ -539,7 +541,7 @@ export class DemoStore extends Base {
       one('k3', 'Брут', { steam_id: '76561190000060007', noted_at: '2026-03-14', nicks: ['Brutus'], notes: 'Пример: бывший офицер.' }),
       one('k4', 'Квинт Старый', { steam_id: this.state.players[4]?.steam_id, noted_at: '2024-08-20', notes: 'Пример: раньше играл отдельно, ссылка https://steamcommunity.com/id/example' })] });
   }
-  async saveKnown({ reason, ...e }) { const row = { ...e, notes: reason, nicks: e.nicks || [] }, { known } = this.state; this.set({ known: e.id ? known.map((k) => (k.id === e.id ? { ...k, ...row } : k)) : [{ ...row, id: crypto.randomUUID(), noted_at: '2026-12-31', added_by: 'Ты', steam_name: null, avatar_url: null }, ...known] }); }
+  async saveKnown({ reason, ...e }) { const row = { ...e, notes: reason, nicks: e.nicks || [] }, { known } = this.state; this.set({ known: e.id ? known.map((k) => (k.id === e.id ? { ...k, ...row } : k)) : [{ ...row, id: crypto.randomUUID(), noted_at: '2026-12-31', added_by: 'Ты', mine: true, steam_name: null, avatar_url: null }, ...known] }); }
   async dropKnown(id) { this.set({ known: this.state.known.filter((k) => k.id !== id) }); }
   // В примере с первого раза не находим, со второго находим
   async checkDota() {
