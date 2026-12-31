@@ -123,7 +123,7 @@ export function ChroniclePage({ st, isAdmin, sub }) {
   const go = (id) => document.getElementById(`entry-${id}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   useEffect(() => { if (sub) setTimeout(() => go(sub), 60); }, [sub]);
   return html`<section>
-    <${PageHead} title="Летопись" count=${list.length || null} lead="Что было на каждом вайпе. Пишут главы клана, комментируют все.">
+    <${PageHead} title="Летопись" count=${list.length || null}>
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setEdit({})}>Новая запись</button>`}</${PageHead}>
     ${!list.length ? html`<div class="empty"><p>${isAdmin ? 'Записей пока нет. После вайпа расскажи в двух-трёх абзацах, что было.' : 'Записей пока нет. Они появятся после вайпа.'}</p></div>`
       : html`<div class="chronicle"><div class="entries">${list.map((e) => html`<article class="panel entry" id=${`entry-${e.id}`} key=${e.id}>

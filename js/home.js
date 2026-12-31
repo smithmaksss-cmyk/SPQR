@@ -20,7 +20,15 @@ const Standard = ({ url }) => {
 const STILL = 'spqr-still';
 function HeroFilm() {
   const film = useRef(null), small = matchMedia('(max-width: 820px)').matches, m = small ? '-m' : '';
-  const [still, setStill] = useState(() => { try { const s = localStorage.getItem(STILL); if (s) return s === '1'; } catch { /* решит браузер */ } return matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true; });
+  const [still, setStill] = useState(() => { try { const s = localStorage.getItem(STILL); if (s) return s === '1'; } catch { /* решит браузер */ } return matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData === true || /2g|3g/.test(navigator.connection?.effectiveType || ''); });
+  // Видео начинаем качать, когда сама страница уже открылась. На медленной сети остаётся картинка
+  const [ready, setReady] = useState(document.readyState === 'complete');
+  useEffect(() => {
+    if (ready) return undefined;
+    const on = () => setReady(true);
+    addEventListener('load', on, { once: true });
+    return () => removeEventListener('load', on);
+  }, []);
   useEffect(() => {
     const v = film.current;
     if (!v) return;
@@ -28,11 +36,11 @@ function HeroFilm() {
     const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); });
     eye.observe(v);
     return () => { eye.disconnect(); v.pause(); };
-  }, [still]);
+  }, [still, ready]);
   const flip = () => { try { localStorage.setItem(STILL, still ? '0' : '1'); } catch { /* запомнить негде */ } setStill(!still); };
   return html`<div class="hero-art">${still ? html`<img src=${`img/hero-end${m}.webp`} alt="" />`
-      : html`<video ref=${film} poster=${`img/hero-start${m}.webp`} muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true">
-        ${!small && html`<source src="img/hero-av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />`}<source src=${`img/hero${m}.mp4`} type="video/mp4" /></video>`}</div>
+      : html`<video ref=${film} key=${ready} poster=${`img/hero-start${m}.webp`} muted loop playsinline preload="auto" disablepictureinpicture tabindex="-1" aria-hidden="true">
+        ${ready && !small && html`<source src="img/hero-av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />`}${ready && html`<source src=${`img/hero${m}.mp4`} type="video/mp4" />`}</video>`}</div>
     <button type="button" class="hero-stop" onClick=${flip} title=${still ? 'Включить видео' : 'Остановить видео'} aria-label=${still ? 'Включить видео на фоне' : 'Остановить видео на фоне'}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d=${still ? 'M4 2.5v11l9-5.5z' : 'M4 3h3v10H4zM9 3h3v10H9z'} fill="currentColor" /></svg></button>`;
 }
 

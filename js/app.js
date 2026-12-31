@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Busy, Avatar, Icon, Wordmark } from './ui.js';
+import { store, demo, steamBack, useStore, useRoute, attempt, Toasts, Avatar, Icon, Wordmark } from './ui.js';
 import { Home } from './home.js';
 import { PlayersPage, PlayerCard } from './people.js';
 import { EnemiesPage, BanDialog } from './enemies.js';

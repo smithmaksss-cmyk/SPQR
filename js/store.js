@@ -249,7 +249,7 @@ export class LiveStore extends Base {
       this.syncSteam();
       // Топ готовим заранее, когда страница уже показана
       this.warmChats();
-      setTimeout(() => { if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
+      setTimeout(() => { if (!this.state.mine) this.loadMine().catch(() => {}); if (!this.state.stats[this.state.wipes.find((w) => !w.ended_at)?.id]) this.loadStats().catch(() => {}); }, 800);
       clearInterval(this.steamTimer);
       this.loadTodo();
       this.homeAt(me.id);

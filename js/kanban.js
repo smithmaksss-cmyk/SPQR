@@ -31,7 +31,7 @@ export function KanbanPage({ st, area }) {
   const crew = [...new Set(b.tasks.map((t) => t.who).filter(Boolean))].map((id) => { const mine = b.tasks.filter((t) => t.who === id); return { id, name: man(id)?.nick || 'Нет на сервере', n: mine.length, d: mine.filter((t) => ends.has(t.col)).length }; }).sort((a, c) => c.n - a.n);
   const fits = (id) => !who || (byId.get(id)?.who || 'none') === who;
   const free = b.tasks.filter((t) => !t.who).length;
-  return html`<section class="kan"><${PageHead} title="Доска задач" area=${area} lead="Кто что делает для клана. Доску видят только админы.">
+  return html`<section class="kan"><${PageHead} title="Доска задач" area=${area} lead="Видят только админы.">
       <button type="button" class="btn" onClick=${() => setCol({})}>Новая колонка</button><button type="button" class="btn btn-main" onClick=${() => setEdit({})}>Новая задача</button></${PageHead}>
     <div class="kan-sum"><p><b>${all ? `Готово ${done} из ${all}` : 'Задач пока нет'}</b>${all > 0 && html` <span class="muted">${Math.round((done / all) * 100)}%</span>`}</p><progress value=${done} max=${all || 1}></progress>
       ${all > 0 && html`<div class="tally" role="group" aria-label="Чьи задачи показать"><button type="button" class="chip-btn" aria-pressed=${!who} onClick=${() => setWho('')}>Все <b>${all}</b></button>${crew.map((c) => html`<button type="button" class="chip-btn" key=${c.id} aria-pressed=${who === c.id} title=${`Готово ${c.d} из ${c.n}`} onClick=${() => setWho(who === c.id ? '' : c.id)}>${c.name} <b>${c.d}/${c.n}</b></button>`)}${free > 0 && crew.length > 0 && html`<button type="button" class="chip-btn" aria-pressed=${who === 'none'} onClick=${() => setWho(who === 'none' ? '' : 'none')}>Ничьи <b>${free}</b></button>`}</div>`}</div>

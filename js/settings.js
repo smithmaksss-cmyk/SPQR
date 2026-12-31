@@ -10,7 +10,7 @@ import { SeenPage } from './seen.js';
 import { people, fmtDate, fmtDay, parseChannel } from './logic.js';
 
 const PAGES = { '': 'Доступ', applications: 'Заявки', chats: 'Чаты Discord', status: 'Статусы', ranks: 'Ранги и права', home: 'Главная страница', upkeep: 'Надбавка', usage: 'Статистика' };
-const LEAD = { '': 'Все, кто входил на сайт. Нажми на человека, чтобы увидеть всё о нём.' };
+const LEAD = {};
 // Личные данные кандидатов и доступ к чатам: только владелец
 const OWNER = ['applications', 'chats'];
 

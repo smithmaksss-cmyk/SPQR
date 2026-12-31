@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, fail, hours } from './ui.js';
-import { fmtDate, fmtDay, ago, plural } from './logic.js';
+import { fmtDate, fmtDay, ago } from './logic.js';
 
 const DAY = 864e5, SHOWN = 14;
 const h1 = (ms) => hours(Math.round(ms / 36e4) / 10);

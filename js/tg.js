@@ -5,7 +5,7 @@ import { clanStatus } from './status.js';
 import { useBoard, Chat, Bot } from './notify.js';
 
 const at = (u) => (u ? `@${u}` : '');
-const LEAD = { '': 'Кто сидит в чатах клана. Отметь людей и исключи их сразу из нужных чатов.', gone: 'Кому закрыт вход и кто кого исключил.', main: 'Кто потерял гражданство и кого пора позвать в основной чат.', bot: 'Подключение бота Telegram.' };
+const LEAD = { '': 'Отметь людей и исключи их сразу из нужных чатов.' };
 const NONE = 'Не узнан';
 
 export function TgPage({ st, area, isOwner, sub, openMember }) {

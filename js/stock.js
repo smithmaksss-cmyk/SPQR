@@ -54,13 +54,13 @@ export function StockPage({ st }) {
   const key = JSON.stringify([stock, [...can]]);
   const log = st.stock?.log || [];
   return html`<section>
-    <${PageHead} title="Рейд" lead="Впиши, что есть у клана, и сайт подберёт, что выгоднее скрафтить. Склад общий: числа видят и меняют все граждане." nav=${NAV} current="raid/stock" />
+    <${PageHead} title="Рейд" lead="Склад общий: числа видят и меняют все граждане." nav=${NAV} current="raid/stock" />
     ${!stock ? html`<p class="muted">Загрузка…</p>` : html`<div class="depot"><div class="depot-items">
         ${GROUPS.map(([g, items]) => html`<section key=${g}><h2>${g}</h2><div class="tiles depot-tiles">${items.map(([id, name]) => html`<${Tile} key=${id} id=${id} name=${name} value=${stock[id] || 0} onSet=${(v) => put(id, v)} />`)}</div></section>`)}
         <p class="depot-tip"><span class="muted">Можно вписать точное число или написать +500 и −200, чтобы добавить и убрать.</span>
           ${Object.values(stock).some((x) => x > 0) && html`<${Confirm} ask="Обнулить склад" sure="Точно обнулить всё" onYes=${() => Object.entries(stock).forEach(([id, v]) => v > 0 && ITEMS.has(id) && put(id, 0))} />`}</p>
         <section class="depot-can"><h2>Что умеем крафтить</h2><div>${KINDS.map((k) => html`<button type="button" class="meet-role" key=${k} aria-pressed=${can.has(k)} onClick=${() => flip(k)}>${ITEMS.get(k).name}</button>`)}</div>
-          <p class="muted">Сними то, на что нет чертежа. Готовое со склада сайт всё равно учтёт.</p></section>
+          <p class="muted">Сними то, на что нет чертежа.</p></section>
         <${Lists} stock=${stock} can=${can} dep=${key} />
         ${log.length > 0 && html`<details class="depot-hist"><summary>Кто что менял</summary><ul class="depot-log">${log.map((l) => html`<li key=${l.id}><time title=${fmtFull(l.at)}>${ago(l.at)}</time><strong>${l.by_name}</strong><span class=${l.delta > 0 ? 'plus' : 'minus'}>${l.delta > 0 ? '+' : '−'}${n(Math.abs(l.delta))}</span><span>${ITEMS.get(l.item)?.name || l.item}</span><span class="muted">стало ${n(l.qty)}</span></li>`)}</ul></details>`}
       </div>
@@ -105,7 +105,7 @@ function Make({ stock, can, dep }) {
   return html`<aside class="panel depot-goal"><h2>Что выгоднее скрафтить</h2>
     ${!any(mix.craft) ? html`<p class="muted">Пока ничего. Впиши серу, уголь, металл и остальное, что лежит у клана.</p>` : html`<${Kit} set=${mix.craft} />
       ${mix.steps.length > 0 && html`<p class="muted">Сначала сделай: ${list(mix.steps)}.</p>`}
-      <p class="muted">Если пустить в дело весь склад, такой набор даст больше всего урона по камню и металлу.</p>
+      <p class="muted">Больше всего урона по камню и металлу.</p>
       <details><summary>Сколько уйдёт и останется</summary><${Bill} rows=${mix.bill} /></details>`}</aside>`;
 }
 

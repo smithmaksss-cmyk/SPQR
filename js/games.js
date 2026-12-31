@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, fail, PageHead, smooth } from './ui.js';
-import { fmt, plural, playerName, people, OPEN_STATS, roster, sumStats, accountsWord } from './logic.js';
+import { fmt, plural, OPEN_STATS, roster, sumStats, accountsWord } from './logic.js';
 import { Board } from './board.js';
 import { PlayerStats } from './wipe.js';
 import { DotaGuide, DotaHelp } from './dota.js';
@@ -42,9 +42,9 @@ const show = (k, v) => (k === 'rank' ? medal(v) : PCT.has(k) ? share(v) : k === 
 
 const DOTA_OPEN = 'Чтобы открыть: Dota 2 → шестерёнка → «Настройки» → «Сообщество» → «Общедоступная история матчей».';
 const PAGES = {
-  cs: { title: 'Топ по CS2', lead: 'Статистика за всё время из Steam.', cols: CS_COLS, start: 'kills', of: csOf, min: 'cs_minutes', name: 'CS2', foot: 'Steam складывает все режимы вместе, включая бой насмерть и CS:GO, поэтому цифры отличаются от сайтов, которые считают только рейтинговые матчи.', hidden: OPEN_STATS },
-  dota: { title: 'Топ по Dota 2', lead: 'Звание, победы и средние цифры за матч.', cols: DOTA_COLS, start: 'rank', of: dotaOf, min: 'dota_minutes', name: 'Dota 2', foot: 'Матчи считает OpenDota: Steam статистику Dota 2 не отдаёт. Входят все режимы, и Turbo тоже: там золото и опыт идут быстрее, поэтому GPM и XPM выше.', hidden: DOTA_OPEN },
-  all: { title: 'Топ по часам', lead: 'Сколько каждый наиграл во всех играх Steam.', cols: ALL_COLS, start: 'total' },
+  cs: { title: 'Топ по CS2', cols: CS_COLS, start: 'kills', of: csOf, min: 'cs_minutes', name: 'CS2', foot: 'Steam считает все режимы вместе.' },
+  dota: { title: 'Топ по Dota 2', cols: DOTA_COLS, start: 'rank', of: dotaOf, min: 'dota_minutes', name: 'Dota 2', foot: 'Все режимы вместе с Turbo, по данным OpenDota.' },
+  all: { title: 'Топ по часам', cols: ALL_COLS, start: 'total' },
 };
 
 const together = (l) => (l.length === 1 ? l[0] : { ...sumStats(l), played: Math.max(...l.map((x) => x.played || 0)) });
@@ -70,19 +70,13 @@ export function GamesTop({ st, kind, open }) {
   const unseen = kind === 'dota' && data ? crew.filter((x) => !list.some((y) => y.p === x.p)) : [];
   const self = st.me.steam_id && crew.find((x) => x.own.some((o) => o.steam_id === st.me.steam_id)), out = kind === 'dota' && data && (!self || unseen.includes(self) || closed.some((x) => x.p === self.p));
   const [help, setHelp] = useState(false);
-  const noHours = crew.filter((x) => !x.lib && x.own.some((o) => libs.get(o.id)?.hidden)).map((x) => x.p);
   return html`<section>
-    <${PageHead} title=${page.title} lead=${page.lead} nav=${TOPS} current=${`wipe/${kind}`}>${kind === 'dota' && html`<button type="button" class="btn" onClick=${() => setHelp(true)}>Как попасть в топ</button>`}</${PageHead}>
+    <${PageHead} title=${page.title} nav=${TOPS} current=${`wipe/${kind}`}>${kind === 'dota' && html`<button type="button" class="btn" onClick=${() => setHelp(true)}>Как попасть в топ</button>`}</${PageHead}>
     ${out && html`<${DotaGuide} own=${self?.own || []} />`}
     ${help && html`<${DotaHelp} own=${self?.own || []} out=${out} onClose=${() => setHelp(false)} />`}
     <${Board} key=${kind} all=${list} cols=${page.cols} valueOf=${(g, k) => g[k]} show=${show} start=${page.start} open=${open} unknown="Данные закрыты"
       empty=${!data ? 'Загрузка…' : kind === 'all' ? 'Пока никого. Часы появятся, когда в Steam откроют игровую информацию.' : `Пока никто из списка не играл в ${page.name}, или часы скрыты в Steam.`} />
-    <div class="stats-foot">
-      <p class="muted">${page.foot ? `${page.foot} ` : ''}Обновляется несколько раз в день.</p>
-      ${closed.length > 0 && html`<p><strong>Статистика ${page.name} закрыта: ${people(closed.length)}.</strong> ${closed.slice(0, 30).map((x) => playerName(x.p)).join(', ')}. ${page.hidden}</p>`}
-      ${unseen.length > 0 && html`<p><strong>Матчей не видно: ${people(unseen.length)}.</strong> ${unseen.slice(0, 30).map((x) => playerName(x.p)).join(', ')}. Либо человек не играет в Dota 2 с этого Steam, либо закрыл историю матчей. ${closed.length ? '' : page.hidden}</p>`}
-      ${kind === 'all' && noHours.length > 0 && html`<p><strong>Нет в топе, часы скрыты: ${people(noHours.length)}.</strong> ${noHours.slice(0, 30).map(playerName).join(', ')}. ${OPEN_STATS}</p>`}
-    </div>
+    ${page.foot && html`<p class="muted stats-foot">${page.foot}</p>`}
   </section>`;
 }
 

@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { PageHead, Icon, ic } from './ui.js';
+import { PageHead, ic } from './ui.js';
 
 /* Разработчику: сайт глазами других людей. Внутри рамки тот же сайт с вымышленными данными, ничего настоящего он не меняет */
 const WHO = [['guest', 'Гость'], ['new', 'Новичок'], ['recruit', 'Рекрут'], ['reserve', 'Резервист'], ['viewer', 'Гражданин'], ['senator', 'Сенатор'], ['admin', 'Админ'], ['owner', 'Глава']];
@@ -22,7 +22,7 @@ export function DevPage() {
   const pick = (k, label) => html`<button type="button" key=${k} class="dev-pick" aria-pressed=${who === k} onClick=${() => setWho(k)}>${label}</button>`;
   const scale = phone ? 1 : Math.min(1, width / WIDE), high = phone ? PHONE[1] : Math.round(820 / (scale || 1));
   return html`<section class="dev">
-    <${PageHead} title="Разработчику" lead="Сайт глазами других людей. Люди внутри вымышленные, можно нажимать всё." />
+    <${PageHead} title="Разработчику" lead="Люди внутри вымышленные, нажимать можно всё." />
     <div class="dev-who">
       <div class="panel"><h2>Роль</h2><div class="dev-picks">${WHO.map(([k, l]) => pick(k, l))}</div></div>
       <div class="panel"><h2>Чего не хватает</h2><div class="dev-nets">${NETS.map(([k, l]) => html`<div key=${k}><h3>Без ${l}</h3>${pick(`no-${k}`, 'Из клана')}${pick(`no-${k}-out`, 'Чужой')}</div>`)}

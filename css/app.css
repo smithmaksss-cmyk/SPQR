@@ -1123,7 +1123,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .howto { margin-top: 36px; max-width: 84ch; }
 .howto ol { list-style: decimal; padding-left: 22px; margin: 12px 0 14px; display: grid; gap: 8px; }
 @media (max-width: 1180px) { .raid, .genes, .step-in, .crossing { grid-template-columns: minmax(0, 1fr); } .raid-plan { position: static; max-height: none; } .plants { grid-template-columns: repeat(5, 1fr); } }
-@media (max-width: 900px) { .eco-tiles { grid-template-columns: repeat(3, 1fr); } .sides { grid-template-columns: 1fr; } .plants { grid-template-columns: repeat(3, 1fr); } .ways { grid-template-columns: 1fr; } .answer > header, .eco-head { flex-wrap: wrap; } }
+@media (max-width: 900px) { .eco-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sides { grid-template-columns: 1fr; } .plants { grid-template-columns: repeat(3, 1fr); } .ways { grid-template-columns: 1fr; } .answer > header, .eco-head { flex-wrap: wrap; } }
 /* Рассылка и чат Telegram */
 .tick { appearance: none; width: 24px !important; height: 24px; min-height: 0 !important; padding: 0 !important; margin: 0; flex: none; display: grid; place-items: center; background: var(--field); border: 1px solid var(--edge); border-radius: 5px; cursor: pointer; }
 .tick:checked, .tick:indeterminate { background: var(--gold); border-color: var(--gold); }
@@ -2067,7 +2067,7 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .gift-form { display: grid; gap: 18px; }
 .gift-form input:not([type=checkbox]), .gift-form textarea { width: 100%; }
 .gift-acts { display: flex; flex-wrap: wrap; gap: 10px; }
-.support { display: grid; gap: 20px; }
+.support { display: grid; gap: 20px 0; }
 .gifts { width: 100%; border-collapse: collapse; }
 .gifts th { text-align: left; font-weight: 500; color: var(--dim); font-size: 15px; }
 .gifts th, .gifts td { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -2499,3 +2499,14 @@ dialog.shout[open] { display: grid; place-content: center; justify-items: center
 .shout .btn { min-height: 60px; padding: 0 44px; font-size: 22px; }
 @keyframes shout { 25% { transform: translateX(-10px) rotate(-1deg); } 75% { transform: translateX(10px) rotate(1deg); } }
 @media (prefers-reduced-motion: reduce) { .shout h2 { animation: none; } }
+/* Телефон: крупнее цель для пальца, меньше лишнего */
+@media (pointer: coarse) { .name { padding-block: 9px; margin-block: -7px; } .run-go .btn, .run-go .act { min-height: 38px; height: 38px; } }
+@media (max-width: 760px) {
+  .wipe-top:not(.wipe-top-solo) > :not(.podium):not(.empty) { display: none; }
+  :is(.muted, .notice) > .act { margin-left: 0; }
+  .gifts :is(th, td):nth-child(n + 4) { display: none; }
+  .gifts :is(th, td):nth-child(3) { text-align: right; padding-right: 0; }
+  .gift-sum > p:first-child > .muted:first-child { flex-basis: 100%; }
+  .gifts th, .gifts td { padding-right: 12px; }
+  .eco-tiles .tile { padding-inline: 3px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
+}

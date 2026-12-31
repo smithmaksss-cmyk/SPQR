@@ -55,7 +55,7 @@ export function TicketsPage({ st, isAdmin, sub, third }) {
   const current = (all || []).find((t) => t.id === sub) || (!sub && list[0]);
   const shut = (all || []).filter((t) => t.status === 'closed').length;
   return html`<section>
-    <${PageHead} title="Тикеты" lead=${isAdmin ? 'Обращения игроков к администрации: баги, вопросы, жалобы и просьбы.' : 'Нашёл баг, есть вопрос, жалоба или идея? Напиши администрации. Твои тикеты видишь ты и админы.'}>
+    <${PageHead} title="Тикеты" lead=${isAdmin ? null : 'Видишь ты и админы.'}>
       <a class="btn btn-main" href="#/tickets/new">Создать тикет</a></${PageHead}>
     ${!all ? html`<p class="muted">Загрузка…</p>` : !all.length ? html`<div class="empty"><p>${isAdmin ? 'Обращений пока нет.' : 'Ты ещё не писал администрации.'}</p></div>`
       : html`<div class="filters"><div class="segments" role="group" aria-label="Какие тикеты">${[[false, `Открытые ${all.length - shut}`], [true, `Закрытые ${shut}`]].map(([v, l]) => html`<button type="button" key=${l} aria-pressed=${done === v} onClick=${() => { setDone(v); location.hash = '#/tickets'; }}>${l}</button>`)}</div>

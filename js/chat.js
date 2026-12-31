@@ -200,11 +200,12 @@ function Composer({ chat, can, emojis, people, reply, clearReply, onSend, isAdmi
     if (e.key === 'Escape' && reply) clearReply();
     if (e.key === 'Enter' && !e.shiftKey && !touch.matches) { e.preventDefault(); send(); }
   };
+  // Кнопки не забирают фокус у поля: иначе на телефоне клавиатура прячется, кнопка уезжает из-под пальца и нажатие пропадает
   return html`<div class="dc-composer" onDrop=${pics.onDrop} onDragOver=${pics.onDragOver}>
     ${tip && html`<ul class="dc-tip" role="listbox" aria-label="Участники">${tip.list.map((p, i) => html`<li key=${p.id}><button type="button" role="option" aria-selected=${i === tip.i} class=${i === tip.i ? 'on' : ''} onMouseDown=${(e) => { e.preventDefault(); choose(p); }}><${Avatar} src=${p.avatar_url} name=${p.nick} /><span>${p.nick}</span><small class="muted">${p.username}</small></button></li>`)}</ul>`}
     ${reply && html`<p class="dc-replying"><span>Ответ для <strong>${reply.name}</strong></span><button type="button" class="icon-btn" aria-label="Не отвечать" onClick=${clearReply}><${Cross} /></button></p>`}
     <${Picked} pics=${pics} />
-    <div class="dc-input">${can.files && html`<${PickButton} pics=${pics} />`}
+    <div class="dc-input" onMouseDown=${(e) => { if (e.target.closest('.dc-send, [aria-label="Эмодзи"]')) e.preventDefault(); }}>${can.files && html`<${PickButton} pics=${pics} />`}
       <textarea ref=${area} rows="1" maxlength="1900" value=${text} placeholder=${`Написать в #${chat.name}`} aria-label=${`Сообщение в канал ${chat.name}`} onPaste=${can.files ? pics.onPaste : null}
         onInput=${(e) => { setText(e.target.value); suggest(e.target.value, e.target.selectionStart); }} onKeyDown=${key} onBlur=${() => setTimeout(() => setTip(null), 150)}></textarea>
       <button type="button" class="icon-btn" title="Эмодзи" aria-label="Эмодзи" aria-expanded=${picker} onClick=${() => setPicker(!picker)}><${Ic} n="smile" size=${22} /></button>
@@ -546,7 +547,7 @@ export function ChatSettings({ st }) {
   const save = (c, patch) => attempt(() => store.update('chats', { id: c.id }, patch), 'Сохранено');
   const add = (id) => attempt(() => store.insert('chats', { channel_id: id, name: channelOf.get(id).name.slice(0, 60), role_ids: [], sort: st.chats.length }), 'Чат добавлен. Теперь выбери, каким ролям он виден');
   return html`<div class="block">
-    <p class="muted">Чат на сайте видит только тот, у кого в Discord есть хотя бы одна из выбранных ролей. Это относится и к тебе. Писать с сайта может тот, кому это разрешено в самом канале Discord. Тексты на сайте не хранятся.</p>
+    <p class="muted">Чат видит тот, у кого в Discord есть одна из выбранных ролей. Это относится и к тебе.</p>
     ${error && html`<p class="notice">${error}</p>`}
     ${info?.channels.some((c) => used.has(c.id) && c.writable === false) && html`<${ChannelRights} channel=${info.channels.find((c) => used.has(c.id) && c.writable === false).name} />`}
     ${info && !info.content_on && html`<p class="notice">${INTENT}</p>`}

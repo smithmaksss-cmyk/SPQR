@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { useBoard, usePick, Recipients, PickNames, pickLine, bestVia, going, Care, MessageForm, Log } from './notify.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Busy, Confirm, Avatar, Search, Linkify, ic } from './ui.js';
+import { store, attempt, fail, toast, PageHead, Dialog, Busy, Avatar, Search, Linkify, ic } from './ui.js';
 import { plural, people, fmtMsk, fmtFull } from './logic.js';
 import { toPeople } from './notify.js';
 import { clanStatus } from './status.js';
@@ -28,8 +28,8 @@ function until(t) {
 const away = () => new Date().getTimezoneOffset() !== -180;
 const nickOf = (st, id) => st.discord_members.find((m) => m.id === id);
 
-const LEAD = { '': 'Когда играем и кто будет. Ответить можно здесь или кнопкой под сообщением бота.', past: 'Что было и кто пришёл.', came: 'Кто ходит на сборы, а кто только обещает. Видят админы.',
-  new: 'Обычно хватает чата. В личку пиши, только если без человека никак.', send: 'Сообщение от бота клана. Обычно хватает чата, в личку пиши только важное.', edit: 'Поправь сбор и отметь, кому об этом сообщить.', call: 'Отметь, кого позвать ещё.',
+const LEAD = { came: 'Видят только админы.',
+  send: 'Придёт от бота клана.',
   log: 'Последние 30 отправок. Любую можно убрать у всех, кому она пришла.' };
 export function MeetsPage({ st, area, isAdmin, isOwner, sub, third, openMember }) {
   useEffect(() => {

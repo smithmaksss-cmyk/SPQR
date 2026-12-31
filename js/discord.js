@@ -12,7 +12,7 @@ const Chip = ({ role, onRemove }) => html`<span class="chip" style=${{ '--rank':
   ${onRemove && html`<${Busy} class="chip-x" title="Снять роль" aria-label=${`Снять роль: ${role.name}`} onClick=${onRemove}><${Cross} /></${Busy}>`}</span>`;
 
 const LEAD = {
-  members: (st) => `Копия сервера ${st.settings.discord_guild_name || 'Discord'}, обновляется каждую минуту.`,
+  members: (st) => null,
   recruits: () => 'Испытательный срок. На сайте им открыт только чат рекрутов.',
   reserve: () => 'Проверенные люди, у которых сейчас нет времени. Вернуть можно одной кнопкой.',
 };

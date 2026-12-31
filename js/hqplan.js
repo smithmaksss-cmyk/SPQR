@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, Dialog, Busy, ic } from './ui.js';
+import { store, attempt, fail, Dialog, Busy, ic } from './ui.js';
 import { MARKS, LAYERS, glyph } from './marks.js';
 import { usePictures, PickButton, Picked } from './pictures.js';
 

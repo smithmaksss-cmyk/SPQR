@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import { store, attempt, fail, toast, PageHead, Dialog, Confirm, Avatar, Search, CopyId, Hit, ic } from './ui.js';
+import { store, attempt, fail, toast, PageHead, Dialog, Confirm, Avatar, Search, CopyId, Hit } from './ui.js';
 import { EnemyForm, Links, Nicks, NickList, also, idsOf } from './enemies.js';
 import { seek, snippet, people } from './logic.js';
 
@@ -21,7 +21,7 @@ export function BasePage({ st, isAdmin }) {
   };
   const current = list.find((k) => k.id === card);
   return html`<section>
-    <${PageHead} title="База игроков" count=${list.length || null} lead="Кого клан встречал: бывшие свои, союзники, соседи и подозрительные. Видят сенат и админы.">
+    <${PageHead} title="База игроков" count=${list.length || null} lead="Видят сенат и админы.">
       ${isAdmin && html`<button type="button" class="btn btn-main" onClick=${() => setAdding(true)}>Новая карточка</button>`}</${PageHead}>
     ${!st.known ? html`<p class="muted">Загрузка…</p>` : html`
       <div class="filters find"><${Search} value=${q} onInput=${setQ} label="Ник, слово из заметки, номер, дата" />${words.on && html`<p class="muted" role="status">${shown.length ? `Нашлось: ${people(shown.length)}` : 'Никого не нашлось. Попробуй часть слова или номера.'}</p>`}</div>

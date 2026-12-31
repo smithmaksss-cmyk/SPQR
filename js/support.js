@@ -86,7 +86,7 @@ export function SupportPage({ st, isAdmin, isOwner, sub, openMember }) {
   const s = useSupport(st), [edit, setEdit] = useState(null), [conf, setConf] = useState(false), [q, setQ] = useState('');
   useEffect(() => { if (BACK[sub]) { toast(...BACK[sub]); location.replace('#/support'); } }, [sub]);
   const list = s ? helpers(s.gifts) : [], t = q.trim().toLowerCase(), shown = list.map((x, i) => ({ ...x, no: i + 1 })).filter((x) => !t || x.name.toLowerCase().includes(t));
-  return html`<section class="support"><${PageHead} title="Помощники" count=${list.length || null} lead="Кто помог сайту деньгами. Спасибо каждому.">
+  return html`<section class="support"><${PageHead} title="Помощники" count=${list.length || null} lead="Спасибо каждому.">
       ${isOwner && s && html`<button type="button" class="btn" onClick=${() => setConf(true)}>Настроить сбор</button>`}${isAdmin && s && html`<button type="button" class="btn" onClick=${() => setEdit({})}>Добавить запись</button>`}
       ${s?.link && html`<${Pay} s=${s} />`}</${PageHead}>
     ${!s ? html`<p class="muted">Загрузка…</p>` : html`<div class="panel support-top"><${Goal} s=${s} />${s.note && html`<p class="gift-note">${s.note}</p>`}${s.link && html`<${How} s=${s} />`}<p class="muted">Помощь добровольная, ранги и доступ она не даёт.</p></div>

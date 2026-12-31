@@ -75,14 +75,14 @@ export function MyLogins({ st }) {
     ${st.linkError && html`<p class="notice">${st.linkError}</p>`}
     <dl class="facts"><div><dt>Google</dt><dd>${l.google ? 'Привязан' : 'Не привязан'}</dd></div></dl>
     ${!l.google && html`<div class="links-act"><${LinkGoogle} st=${st} /></div>`}
-    <p class="muted">${l.on ? 'Потеряешь доступ к Google, войдёшь через привязанный Discord.' : 'Новый вход пока выключен для всех. Привяжи Google здесь, проверь, что вход работает, и включи его в настройках доступа.'}</p></section>`;
+    ${!l.on && html`<p class="muted">Новый вход пока выключен для всех. Привяжи Google здесь, проверь, что вход работает, и включи его в настройках доступа.</p>`}</section>`;
 }
 
 /* Настройки доступа: переключатель нового входа. Видит только владелец */
 export function NewLogin({ st }) {
   const on = st.logins?.on === true, ready = st.logins?.google;
   return html`<section class="panel new-login"><div><h2>Вход через Google</h2>
-      <p class="muted">${on ? 'Обязателен для всех. Без Google человек видит только экран с кнопкой привязки, а новый профиль через один Discord не создаётся. Без Discord, Steam и Telegram открыты YouTube, тикеты и профиль. Если у кого-то не работает Telegram, его можно пустить без него кнопкой в списке ниже.'
+      <p class="muted">${on ? 'Обязателен для всех. Если у человека не работает Telegram, пусти без него кнопкой в списке выше.'
       : 'Выключен, все входят через Discord. Когда включишь, для доступа к базе понадобятся Google, Discord, Steam и Telegram. У кого чего-то нет, видно в списке ниже. Тебя это не закроет.'}</p>
       ${!on && !ready && html`<p class="notice">Сначала привяжи Google <a href="#/me">в своём профиле</a>: так проверим, что вход работает.</p>`}</div>
     <${Confirm} cls="" ask=${on ? 'Выключить' : 'Включить'} sure=${on ? 'Точно выключить' : 'Точно включить'} disabled=${!on && !ready} onYes=${() => attempt(() => store.setNewLogin(!on), on ? 'Новый вход выключен' : 'Новый вход включён')} /></section>`;

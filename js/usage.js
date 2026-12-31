@@ -140,6 +140,6 @@ export function UsagePage() {
     <div class="use-top"><div class="segments" role="group" aria-label="Что показать">${[['all', 'Общее'], ['people', `Люди ${folks.length}`]].map(([k, label]) => html`<button key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${label}</button>`)}</div>
       <div class="segments" role="group" aria-label="Период">${SPANS.map(([n, label]) => html`<button key=${n} aria-pressed=${span === n} onClick=${() => setSpan(n)}>${label}</button>`)}</div></div>
     ${!total && !folks.length ? html`<div class="empty"><p>${d.since ? 'За этот период на сайт никто не заходил.' : 'Сбор только начался. Первые числа появятся через минуту после того, как кто-нибудь из участников походит по разделам.'}</p></div>` : view === 'all' ? all : people}
-    <p class="muted">Владельца и админов здесь нет. По именам данные хранятся 90 дней, общие числа дольше. События за сегодня копятся в журнале и видны сразу, в 00:05 МСК день переезжает в итоги.</p>
+    <p class="muted">Владельца и админов здесь нет.</p>
   </div>`;
 }

@@ -25,7 +25,7 @@ export function Board({ all, cols, valueOf, show, start, open, side, empty, unkn
   const top = places.slice(0, 3).filter((x) => valueOf(x.g, by) != null);
   return html`
     <div class=${side ? 'wipe-top' : 'wipe-top wipe-top-solo'}><${Podium} top=${top} label=${cols.find(([, k]) => k === by)[0]} text=${(x) => show(by, valueOf(x.g, by))} open=${open} />${side}</div>
-    <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /><p class="muted filters-hint">Нажми на столбец, чтобы отсортировать</p></div>
+    <div class="filters"><${Search} value=${q} onInput=${setQ} label="Ник или SteamID" /></div>
     <div class="table-wrap panel list-panel"><table class="stats"><thead><tr><th scope="col">Игрок</th>${cols.map(([label, k]) => html`<th scope="col" key=${k} aria-sort=${k === by ? (sort.up ? 'ascending' : 'descending') : null}>
         <button onClick=${() => pick(k)} title="Сортировать">${label}${k === by && html`<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d=${sort.up ? 'M1 7l4-5 4 5z' : 'M1 3l4 5 4-5z'} fill="currentColor" /></svg>`}</button></th>`)}</tr></thead>
       <tbody>${rows.map(({ p, g, sub, place }) => html`<tr key=${p.id}><th scope="row"><div class="placed"><span class=${`place ${place < 4 && valueOf(g, by) != null ? 'place-top' : ''}`}>${valueOf(g, by) == null ? '–' : place}</span><button class="who" onClick=${() => open(p.id)} title="Открыть карточку"><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />

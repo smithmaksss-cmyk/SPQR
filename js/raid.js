@@ -3,7 +3,7 @@ import { PageHead, Cross, ic } from './ui.js';
 import { plural } from './logic.js';
 import { StockPage, StockHint } from './stock.js';
 import { usePlan } from './plan.js';
-import { CHECKED, TARGETS, targetOf, BOOMS, boomCount, cheapest, planCost, planWith, melee, ECO_IMG, RES } from './raid-data.js';
+import { TARGETS, targetOf, BOOMS, boomCount, cheapest, planCost, planWith, melee, ECO_IMG, RES } from './raid-data.js';
 
 const n = (x) => x.toLocaleString('ru-RU');
 export const NAV = [['raid', 'Взрывчатка'], ['raid/eco', 'Экорейд'], ['raid/stock', 'Склад']];
@@ -24,7 +24,7 @@ export function Step({ value, onChange, min = 0, max = 99, label }) {
     <b aria-live="polite">${value}</b><button type="button" aria-label=${`Больше: ${label}`} disabled=${value >= max} onClick=${() => onChange(value + 1)}>+</button></span>`;
 }
 
-const Foot = () => html`<p class="muted raid-foot">Цифры для обычного сервера, цель целая, все попадания точные. Проверено ${CHECKED}. Картинки предметов принадлежат Facepunch Studios, сайт неофициальный.</p>`;
+const Foot = () => html`<p class="muted raid-foot">Картинки: Facepunch Studios.</p>`;
 
 export function RaidPage({ st, sub }) {
   return sub === 'eco' ? html`<${Eco} />` : sub === 'stock' ? html`<${StockPage} st=${st} />` : html`<${Boom} st=${st} />`;
@@ -34,7 +34,7 @@ function Boom({ st }) {
   const { plan, put, clear } = usePlan();
   const count = (id) => plan.find(([x]) => x === id)?.[1] || 0;
   return html`<section>
-    <${PageHead} title="Рейд" lead="Сколько взрывчатки и серы нужно. Нажимай на цели." nav=${NAV} current="raid" />
+    <${PageHead} title="Рейд" nav=${NAV} current="raid" />
     <div class="raid">
       <div class="raid-targets">${GROUPS.map((g) => html`<section key=${g}><h2>${g}</h2><div class="tiles">
         ${TARGETS.filter((t) => t.group === g).map((t) => html`<button type="button" key=${t.id} class=${`tile ${count(t.id) ? 'tile-on' : ''}`} disabled=${count(t.id) >= 99} onClick=${() => put(t.id, count(t.id) + 1)}>
@@ -51,7 +51,7 @@ function Boom({ st }) {
     <div class="panel list-panel raid-table"><table><thead><tr><th>Цель</th>${BOOMS.map((b) => html`<th key=${b.id}><${Pic} src=${b.img} name=${b.name} />${b.many}</th>`)}<th>Дешевле всего</th></tr></thead>
       <tbody>${TARGETS.map((t) => { const c = cheapest(t); return html`<tr key=${t.id}><th><${Pic} src=${t.img} name=${t.name} />${t.name}</th>${BOOMS.map((b) => html`<td key=${b.id}>${n(boomCount(t, b))}</td>`)}
         <td class="best"><b>${n(c.sulfur)} серы</b><small>${c.parts.map(([b, k]) => `${b.name} × ${k}`).join(' + ')}</small></td></tr>`; })}</tbody></table></div>
-    <p class="muted">Полы, потолки и фундаменты считаются как стена того же материала, двойные двери как одинарные, ворота как забор. Патроны посчитаны для стрельбы ближе 20 метров. Сатчель в 20% случаев гаснет, бобовка в 15%, поэтому бери запас.</p>
+    <p class="muted">Двойные двери считаются как одинарные, ворота как забор. Сатчель гаснет в 20% случаев, бобовка в 15%, бери запас.</p>
     <${Foot} />
   </section>`;
 }
@@ -77,7 +77,7 @@ function Eco() {
   const by = t.soft && html`<div class="sides"><figure><img src=${t.img} alt="" /><figcaption><b>Наружная сторона</b>Инструменты почти не берут, в 10 раз слабее</figcaption></figure>
     <figure class="soft"><img src=${`img/raid/${SIDES[t.id]}.svg`} alt="" /><figcaption><b>Мягкая сторона</b>Бей сюда, обычно она смотрит внутрь базы</figcaption></figure></div>`;
   return html`<section>
-    <${PageHead} title="Рейд" lead="Как пробить без взрывчатки: инструментом, огнём, тараном." nav=${NAV} current="raid/eco" />
+    <${PageHead} title="Рейд" nav=${NAV} current="raid/eco" />
     <div class="tiles eco-tiles" role="group" aria-label="Цель">${ECO.map((x) => html`<button type="button" key=${x.id} class="tile" aria-pressed=${x.id === id} onClick=${() => setId(x.id)}><${Pic} src=${x.img} name=${x.name} /><span>${x.name}</span></button>`)}</div>
     <div class="eco-head"><h2>${t.name}, ${n(t.hp)} HP</h2><span>Сколько штук <${Step} value=${k} min=${1} label=${t.name} onChange=${setK} /></span></div>
     ${by}
@@ -89,7 +89,7 @@ function Eco() {
       : html`<p class="notice">Инструментом эту цель не взять за разумное время${all[0] ? `. Быстрее всего ${all[0].tool.name.toLowerCase()}: ${n(all[0].count)} шт. и ${time(all[0].time)}` : ''}. Возьми взрывчатку.</p>`}
     ${fast.length > 0 && slow > 0 && html`<p class="muted">Ещё ${slow} ${plural(slow, 'инструмент не показан', 'инструмента не показаны', 'инструментов не показаны')}: дольше получаса на одну цель.</p>`}
     ${!t.molotov && html`<${Fire} t=${t} k=${k} />`}
-    <p class="muted">Время без пауз и смены инструмента. Если чинить на верстаке, инструментов нужно меньше. Несколько человек бьют быстрее во столько же раз.</p>
+    <p class="muted">Время на одного человека, без пауз.</p>
     <${Foot} />
   </section>`;
 }

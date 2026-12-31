@@ -9,7 +9,7 @@ const whose = (st, p) => (p.main_id ? `аккаунт ${playerName(mainOf(st.pla
 export function AuthPage(props) {
   const wipe = props.sub === 'wipe';
   return html`<section>
-    <${PageHead} title="Авторизация" nav=${[['auth', 'Постройки'], ['auth/wipe', 'За вайп']]} current=${wipe ? 'auth/wipe' : 'auth'} lead="Кто авторизован в каждой постройке и сколько процентов это добавляет к содержанию." />
+    <${PageHead} title="Авторизация" nav=${[['auth', 'Постройки'], ['auth/wipe', 'За вайп']]} current=${wipe ? 'auth/wipe' : 'auth'} />
     ${wipe ? html`<${Wipe} ...${props} />` : html`<${Buildings} ...${props} />`}
   </section>`;
 }

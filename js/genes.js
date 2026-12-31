@@ -61,18 +61,17 @@ function Breeder() {
     <div class="genes">
       <div class="panel genes-in"><h2>Мои клоны${clones.length > 0 && html` <span class="head-count">${clones.length}</span>`}</h2>
         <label class="field"><span>Гены, шесть букв</span><input value=${draft} autocomplete="off" spellcheck="false" placeholder="Например, GGYXHW" onInput=${(e) => { e.target.value = type(e.target.value); }} />
-          <small>После шестой буквы клон добавится сам. Русская раскладка тоже подходит, можно вставить сразу список.</small></label>
+          <small>Можно вставить сразу список.</small></label>
         <div class="keys" role="group" aria-label="Ввести ген">${[...'GYHWX'].map((c) => html`<button type="button" key=${c} class=${'GYH'.includes(c) ? 'good' : 'bad'} onClick=${() => type(draft + c)}>${c}</button>`)}<button type="button" class="act act-icon" title="Стереть букву" aria-label="Стереть букву" disabled=${!draft} onClick=${() => setDraft(draft.slice(0, -1))}>${ic('left')}</button></div>
         ${clones.length > 0 && html`<ul class="clones">${clones.map((g) => html`<li key=${g}><${Genome} g=${g} /><button class="icon-btn" aria-label=${`Убрать ${g}`} onClick=${() => setClones(clones.filter((x) => x !== g))}><${Cross} /></button></li>`)}</ul>
           <button class="act" onClick=${() => { const old = saved; setClones([]); toast('Список очищен', { undo: () => keep(old) }); }}>${ic('x')}Очистить список</button>`}
         <dl class="legend"><div><dt><${Genome} g="G" /></dt><dd>растёт быстрее</dd></div><div><dt><${Genome} g="Y" /></dt><dd>больше урожая</dd></div><div><dt><${Genome} g="H" /></dt><dd>выносливее</dd></div><div><dt><${Genome} g="W" /></dt><dd>пьёт больше воды</dd></div><div><dt><${Genome} g="X" /></dt><dd>пустой</dd></div></dl>
-        <p class="muted">Список хранится в этом браузере.</p>
       </div>
       <div class="genes-out">
         <div class="panel goal"><h2>Что хочу получить</h2>
           <div class="goal-row"><div class="segments" role="group" aria-label="Готовые цели">${GOALS.map(([g, hint]) => html`<button type="button" key=${g} title=${hint} aria-pressed=${g === word} onClick=${() => aim({ G: g.split('G').length - 1, Y: g.split('Y').length - 1, H: 0 })}>${g}</button>`)}</div>
             <div class="goal-own">${['G', 'Y', 'H'].map((c) => html`<span key=${c}><${Genome} g=${c} /><${Step} value=${goal[c]} max=${6} label=${`ген ${c}`} onChange=${(v) => aim({ ...goal, [c]: v })} /></span>`)}</div></div>
-          <p class="muted">${sum === 6 ? 'Порядок букв не важен, важно только количество.' : `Всего должно быть 6 генов, сейчас ${sum}.`}</p></div>
+          ${sum !== 6 && html`<p class="muted">Всего должно быть 6 генов, сейчас ${sum}.</p>`}</div>
         ${sum === 6 && html`<${Answer} state=${state} clones=${clones} />`}
       </div>
     </div>
@@ -121,7 +120,7 @@ function Check() {
   const box = (value, set, label) => html`<label class=${label === 'Центр' ? 'mid' : ''}><b>${label}</b><input value=${value} aria-label=${label} placeholder="GGYYHX" autocomplete="off" spellcheck="false" maxlength="12" onInput=${(e) => { const v = clean(e.target.value).slice(0, 6); e.target.value = v; set(v); }} /></label>`;
   const cell = (k) => box(near[k], (v) => setNear(near.map((x, j) => (j === k ? v : x))), String(k + 1));
   return html`<section>
-    <${PageHead} title="Селекционер" lead="Впиши, что уже стоит в грядке, и увидишь, чем станет растение в центре." nav=${NAV} current="genes/check" />
+    <${PageHead} title="Селекционер" nav=${NAV} current="genes/check" />
     <div class="crossing"><div class="planter planter-in">${[0, 1, 2, 3].map(cell)}${box(center, setCenter, 'Центр')}${[4, 5, 6, 7].map(cell)}</div>
       <div class="panel"><h2>Результат</h2>${ok ? html`<p class="turn"><${Genome} g=${center} /><span>станет</span><${Genome} g=${out} marks=${res.map((x) => (x.changed ? 'new' : ''))} /></p>
           <p class="muted">${out === center ? 'Гены не изменятся.' : 'Обведены гены, которые поменяются.'}${res.some((x) => x.tie) ? ' На спорных местах гены набрали поровну, поэтому результат верен только при посадке соседей по номерам.' : ''}</p>`
@@ -135,5 +134,5 @@ function HowTo() {
     <li><b>Большая грядка, растения одного вида.</b> Центр скрещивается со всеми восемью соседями, угол только с тремя.</li>
     <li><b>Сначала посади центр.</b> Соседей сажай примерно через 16 минут, а если у центра три гена G, то через 9. Так центр скрестится первым, пока у соседей ещё свои гены.</li>
     <li><b>Дождись стадии скрещивания.</b> Она наступает примерно через 21 минуту при хороших условиях и бывает один раз. Затем проверь гены и сними клоны.</li></ol>
-    <p class="muted">У красных генов W и X вес 1, у зелёных G, Y и H вес 0,6. Ген меняется, только если сумма соседей больше его веса: два одинаковых зелёных перебивают один красный. При равной сумме решает порядок посадки. Это правило действует с марта 2026 года и взято из разбора кода игры, сами мы его на сервере пока не проверяли.</p></div>`;
+    <p class="muted">Два одинаковых зелёных гена перебивают один красный. Расчёт взят из кода игры, на сервере мы его не проверяли.</p></div>`;
 }

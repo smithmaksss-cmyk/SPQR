@@ -86,7 +86,7 @@ export function YoutubePage({ st, sub, third }) {
   const news = tubeNews(st);
   useEffect(() => { if (news || !st.seen.open) store.markSeen(['open']); }, [news]);
   return html`<section class="youtube">
-    <${PageHead} title="YouTube" lead="Каналы клана. Новые ролики появляются здесь сами." />
+    <${PageHead} title="YouTube" />
     ${!st.pub ? html`<p class="muted">Загрузка…</p>` : !channels.length ? html`<div class="empty"><p>Каналы ещё не добавлены.</p></div>` : html`<div>
       <nav class="tube-pick" aria-label="Каналы"><a href="#/youtube" aria-current=${current ? null : 'page'}>Все каналы</a>
         ${channels.map((c) => html`<a key=${c.id} href=${`#/youtube/${c.id}`} aria-current=${current?.id === c.id ? 'page' : null}><${Avatar} src=${face(c)} name=${c.title || 'Y'} />${channelName(c)}<${Dot} n=${missed(st, c.id)} /></a>`)}</nav>

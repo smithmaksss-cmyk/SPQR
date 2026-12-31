@@ -72,14 +72,11 @@ function RustTop({ st, isAdmin, isOwner, open }) {
   }).filter(Boolean);
   // Счётчик серы у Rust заявлен, но на проверенном профиле Steam его не отдаёт. Столбец появится сам, если придут данные
   const cols = TOP.filter(([, k]) => k !== 'harvest.sulfur_ore' || all.some((x) => statOf(x.g, k) > 0));
-  const have = new Set(all.map((x) => x.p.id));
-  const hidden = roster(st.players).filter((p) => p.stats_hidden && !have.has(p.id) && !noRust(p));
-  const absent = roster(st.players).filter((p) => p.stats_hidden && !have.has(p.id) && noRust(p));
   const { last } = forceWipes(st.pub?.site?.wipe_time);
   const missed = last > new Date(cur.started_at).getTime();
   const due = isAdmin && recapDue(st);
   return html`<section>
-    <${PageHead} title="Топ" lead="Кто сколько убил, добыл и наиграл в Rust." nav=${TOPS} current="wipe">
+    <${PageHead} title="Топ" nav=${TOPS} current="wipe">
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAsking(true)}>Начать новый вайп</button>`}</${PageHead}>
     ${missed && isAdmin && html`<p class="notice">Глобальный вайп прошёл ${fmtMsk(last)}, а на сайте идёт прошлый. Начни новый, чтобы топ считался заново.</p>`}
     ${due && html`<p class="notice">Итоги прошлого вайпа готовы. <a class="act" href=${`#/wipe/recap/${due.id}`}>${ic('chronicle')}Посмотреть и опубликовать</a></p>`}
@@ -93,9 +90,7 @@ function RustTop({ st, isAdmin, isOwner, open }) {
     <${Board} all=${all} cols=${cols} valueOf=${statOf} show=${show} start="kill_player" open=${open} unknown="Часы скрыты в Steam" side=${html`<${Countdown} time=${st.pub?.site?.wipe_time} />`}
       empty=${st.stats[wipe.id] ? 'Пока никого. Сюда попадают игроки, у которых в Steam открыта игровая информация.' : 'Загрузка…'} />
     <div class="stats-foot">
-      <p class="muted">Данные Steam, обновляются раз в полчаса. Считается игра на всех серверах Rust, поэтому цифры примерные. ${isAdmin && isNow && html`<${Busy} class="act" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>${ic('redo')}Обновить сейчас</${Busy}>`}</p>
-      ${isNow && hidden.length > 0 && html`<p><strong>Нет в топе, статистика скрыта: ${people(hidden.length)}.</strong> ${hidden.slice(0, 30).map(playerName).join(', ')}${hidden.length > 30 ? ' и другие' : ''}. ${OPEN_STATS}</p>`}
-      ${isNow && absent.length > 0 && html`<p><strong>Нет в топе, Steam не показывает Rust: ${people(absent.length)}.</strong> ${absent.slice(0, 30).map(playerName).join(', ')}. Причину покажет «Проверить Steam» в карточке игрока, её видят админы.</p>`}
+      <p class="muted">По данным Steam со всех серверов Rust. ${isAdmin && isNow && html`<${Busy} class="act" onClick=${() => attempt(() => store.syncStats(true), 'Статистика обновлена')}>${ic('redo')}Обновить сейчас</${Busy}>`}</p>
     </div>
     ${asking && html`<${StartWipe} st=${st} onClose=${() => { setAsking(false); setId(null); }} />`}
     ${removing && html`<${DeleteWipe} wipe=${removing} onClose=${() => setRemoving(null)} onDone=${() => { setRemoving(null); setId(null); }} />`}
@@ -111,7 +106,7 @@ export function TopBlock({ st, open }) {
   const now = make(gain), list = now.length ? now : make((r) => r.last), max = list[0]?.n;
   return html`<section class="panel"><header class="home-block-head"><h2>${now.length || !list.length ? 'Топ вайпа' : 'Топ за всё время'}</h2><a class="act" href="#/wipe">${ic('wipe')}Весь топ</a></header>
     ${now.length > 0 && html`<p class="muted home-period"><${WipeClock} wipe=${cur} /></p>`}
-    ${!rows ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Пока никто не отличился.</p>` : html`<ol class="home-top5">${list.map(({ p, n }, i) => html`<li key=${p.id}><span class="place-n">${i + 1}</span><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} /><button type="button" class="name" onClick=${() => open(p.id)}>${playerName(p)}</button><b>${whole(n)}</b><i style=${{ width: `${(n / max) * 100}%` }}></i></li>`)}</ol><p class="muted">Убийства игроков по данным Steam.</p>`}</section>`;
+    ${!rows ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Пока никто не отличился.</p>` : html`<ol class="home-top5">${list.map(({ p, n }, i) => html`<li key=${p.id}><span class="place-n">${i + 1}</span><${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} /><button type="button" class="name" onClick=${() => open(p.id)}>${playerName(p)}</button><b>${whole(n)}</b><i style=${{ width: `${(n / max) * 100}%` }}></i></li>`)}</ol>`}</section>`;
 }
 
 function Period({ ever, onPick }) {

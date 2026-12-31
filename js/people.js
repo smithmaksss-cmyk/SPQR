@@ -3,7 +3,7 @@ import {
   store, attempt, fail, toast, byName, PageHead, Dialog, Busy, Confirm, Avatar, Title, Status, Who, Where, Bans, Search, hours, CopyId, WriteTo, ic,
 } from './ui.js';
 import {
-  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, tgLine, matchPerson, roster, mainOf, accountsWord, plural, fmt, ago,
+  parseSteamList, parseDiscord, parseBattlemetrics, playerName, playerAvatar, tgLine, matchPerson, roster, mainOf, accountsWord, ago,
 } from './logic.js';
 import { SteamDesk } from './steam.js';
 import { PlayHistory } from './sessions.js';
@@ -37,7 +37,7 @@ export function PlayersPage({ st, isAdmin, open }) {
   const fits = (p) => !rank || inRank(p, rank), num = (r) => clan.filter((p) => inRank(p, r)).length;
   const shown = clan.filter((p) => matchPerson(p, q) && fits(p)).sort((a, b) => (a.side === 'guest') - (b.side === 'guest') || byName(a, b));
   return html`<section>
-    <${PageHead} title="Игроки" count=${clan.length} lead=${isAdmin ? 'Все, кто играет с кланом. Статус и сервер видят только админы.' : 'Все, кто играет с кланом. Часы обновляются из Steam.'}>
+    <${PageHead} title="Игроки" count=${clan.length} lead=${isAdmin ? 'Статус и сервер видят только админы.' : null}>
       ${isAdmin && html`<button class="btn btn-main" onClick=${() => setAdding(true)}>Добавить игроков</button>`}</${PageHead}>
     ${!st.steamKey && isAdmin && html`<p class="notice">Ключ Steam ещё не подключён, поэтому ники и аватары не загружаются. SteamID уже можно добавлять.</p>`}
     <div class="with-feed"><div class="feed-main">${clan.length > 0 && html`<div class="filters">

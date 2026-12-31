@@ -1,4 +1,4 @@
-import { html, useEffect } from '../vendor/preact-htm.js';
+import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { store, attempt, fail, toast, Busy, Avatar, Title, Status, hours, CopyId, ic } from './ui.js';
 import { PlayerGames } from './games.js';
 import { MyTelegram } from './notify.js';
@@ -13,7 +13,7 @@ function MyAccounts({ list }) {
   return html`<div class="my-accounts"><h3>Другие мои аккаунты</h3>
     ${list.length > 0 && html`<ul>${list.map((a) => html`<li key=${a.id}><${Avatar} src=${a.avatar_url} name=${a.nickname || a.steam_id} key=${a.avatar_url} /><span class="who-text"><a class="who-name" href=${`https://steamcommunity.com/profiles/${a.steam_id}`} target="_blank" rel="noopener noreferrer">${a.nickname || a.steam_id}</a>
       <${CopyId} id=${a.steam_id} /><span class="who-sub">${a.rust_hours != null ? `${hours(a.rust_hours)} в Rust` : a.steam_hours != null ? 'Steam не показывает Rust' : 'Часы появятся в течение получаса, если они открыты'}</span></span></li>`)}</ul>`}
-    ${list.length < 5 && html`<p class="muted">Играешь ещё с одного Steam? Добавь его, часы и статистика сложатся. На странице Steam войди в другой аккаунт. Убрать его потом сможет только админ.</p>
+    ${list.length < 5 && html`<p class="muted">Часы и статистика сложатся. Убрать аккаунт потом сможет только админ.</p>
       <p><button class="btn" onClick=${() => attempt(async () => store.linkSteam(true))}>Добавить ещё аккаунт</button></p>`}</div>`;
 }
 
@@ -28,13 +28,16 @@ async function refresh() {
 }
 
 export function MePage({ st, waiting }) {
-  useEffect(() => { store.loadMine().catch(() => {}); }, []);
+  const [asked, setAsked] = useState(!!st.mine);
+  useEffect(() => { store.loadMine().catch(() => {}).then(() => setAsked(true)); }, []);
   const me = st.me;
   const mine = st.mine || {};
   const p = mine.player, m = mine.member;
   // synced_at меняется, только если в профиле Steam что-то стало другим. Время самой проверки лежит в hours_synced_at
   const checked = p && [p.synced_at, p.hours_synced_at].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0];
   const name = m?.nick || (p ? playerName(p) : me?.display_name) || 'Профиль';
+  // Пока карточка не пришла, не показываем «Steam не привязан» тому, у кого он привязан
+  if (!asked && !st.mine) return html`<section class="me-page"><header class="band"><div class="band-in me-head"><${Avatar} src=${me?.avatar_url} name=${name} /><div><h1>${name}</h1></div></div></header><p class="muted">Загрузка…</p></section>`;
   // Роли приходят от старшей к младшей
   const title = topTitle(m?.roles || []) || mine.rank;
   return html`<section class="me-page">

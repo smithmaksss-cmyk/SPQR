@@ -83,7 +83,7 @@ export function RecapPage({ st, isAdmin, open, third }) {
   useEffect(() => { store.loadMeets().catch(() => {}); }, []);
   useEffect(() => { if (wipe && !st.stats[wipe.id]) store.loadStats(wipe.id).catch(fail); }, [id]);
   const r = wipe && st.stats[wipe.id] && recapOf(st, wipe);
-  return html`<section><${PageHead} title="Итоги вайпа" lead="Кто чем отличился и что наиграл весь клан." nav=${TOPS} current="wipe/recap">
+  return html`<section><${PageHead} title="Итоги вайпа" nav=${TOPS} current="wipe/recap">
       ${isAdmin && r?.players > 0 && html`<button class="btn btn-main" onClick=${() => setSend(true)}>Опубликовать</button>`}</${PageHead}>
     ${!wipe ? html`<p class="muted">Вайп ещё не начат.</p>` : html`
       ${list.length > 1 && html`<label class="recap-pick"><span>Какой вайп</span><select value=${id} onChange=${(e) => setId(e.target.value)}>${list.map((w) => html`<option key=${w.id} value=${w.id}>${w.ended_at ? dates(w) : 'Текущий вайп'}</option>`)}</select></label>`}
@@ -92,8 +92,8 @@ export function RecapPage({ st, isAdmin, open, third }) {
         <dl class="recap-totals">${[['Игроков', r.players], ...(r.meets ? [['Сборов', r.meets]] : []), ...r.totals].map(([t, v]) => html`<div key=${t}><dd>${n(v)}</dd><dt>${t}</dt></div>`)}</dl>
         ${r.best.length > 0 && html`<div class="recap-best panel"><span class="recap-faces">${r.best.map((p) => html`<${Avatar} src=${playerAvatar(p)} name=${playerName(p)} key=${playerAvatar(p)} />`)}</span><div><h3>Больше всего первых мест</h3><p>${r.best.map((p, i) => html`${i > 0 && ', '}<button type="button" class="name" key=${p.id} onClick=${() => open(p.id)}>${playerName(p)}</button>`)}</p></div><b>${r.most}</b></div>`}
         ${r.groups.map((x) => html`<section class="recap-group" key=${x.name}><h3>${x.name}</h3><div>${x.list.map((y) => html`<${Nom} key=${y.title} x=${y} open=${open} />`)}</div></section>`)}
-        ${r.late.length > 0 && html`<p class="muted recap-late">Считаются не с начала вайпа, статистика открылась позже: ${r.late.map((x) => `${playerName(x.p)} (с ${fmtMsk(x.at).replace(/,.*/, '')})`).join(', ')}.</p>`}`}
-      <p class="muted">Считается игра на всех серверах Rust по данным Steam, поэтому цифры примерные. Кто скрыл статистику, в итоги не попадает.</p>`}
+        ${r.late.length > 0 && html`<p class="muted recap-late">Считаются не с начала вайпа: ${r.late.map((x) => `${playerName(x.p)} (с ${fmtMsk(x.at).replace(/,.*/, '')})`).join(', ')}.</p>`}`}
+      <p class="muted">По данным Steam со всех серверов Rust.</p>`}
     ${send && html`<${Publish} st=${st} wipe=${wipe} r=${r} onClose=${() => setSend(false)} />`}
   </section>`;
 }

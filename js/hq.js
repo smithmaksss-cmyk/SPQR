@@ -35,7 +35,7 @@ export function HqPage({ st, sub, third }) {
   useEffect(() => { if (now) { try { localStorage.setItem(SEEN, now.id); } catch { /* без сохранения */ } } }, [now?.id]);
   const page = sub === 'old' || sub === 'plan' ? sub : h?.can && (sub === 'new' || (sub === 'edit' && now)) ? sub : '';
   const nav = [['hq', 'Приказ'], ['hq/plan', 'План'], ['hq/old', 'Прошлые']];
-  return html`<section class="hq"><${PageHead} title="Штаб" lead=${{ plan: 'Выбираем на карте, где будем жить, ещё до вайпа.', '': 'Где играем, какая цель и какие пароли.', old: 'На каких серверах играли раньше. Пароли из старых приказов удалены.', new: 'Новый приказ заменит нынешний. Бот отправит его в Discord.', edit: 'Правка появится и в сообщении Discord, повторного тега не будет.' }[page]} nav=${nav} current=${page === 'old' || page === 'plan' ? `hq/${page}` : 'hq'}>
+  return html`<section class="hq"><${PageHead} title="Штаб" lead=${{ new: 'Новый приказ заменит нынешний. Бот отправит его в Discord.', edit: 'Правка появится и в сообщении Discord, повторного тега не будет.' }[page]} nav=${nav} current=${page === 'old' || page === 'plan' ? `hq/${page}` : 'hq'}>
       ${h?.can && page === '' && html`<a class="btn btn-main" href="#/hq/new">Новый приказ</a>`}</${PageHead}>
     ${!h ? html`<p class="muted">Загрузка…</p>`
       : page === 'plan' ? html`<${PlanPage} st=${st} id=${third} />`
@@ -88,7 +88,7 @@ function Order({ o, can }) {
         ${o.server_addr && html`<p class="hq-connect"><code>client.connect ${o.server_addr}</code><button class="btn" onClick=${() => copy(`client.connect ${o.server_addr}`, 'Скопировано. Вставь в консоль Rust, она открывается по F1')}>Скопировать</button><a class="btn" href=${`steam://connect/${o.server_addr}`}>Зайти</a></p>`}
         ${start && html`<p class="hq-start"><b>${start > new Date() ? 'Начинаем' : 'Начали'} ${fmtMsk(start)}</b>${zone() && html` <span class="muted">у тебя ${start.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>`}</p>`}
         ${o.server_addr && (!d ? html`<p class="muted">Узнаю, что на сервере…</p>` : d.server ? html`<${Facts} s=${d.server} w=${d.map} />` : html`<p class="muted">Сервер сейчас не отвечает. Возможно, он вайпается.</p>`)}</section>
-      <div class="hq-pair">${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим. Когда выйдет новый приказ, исчезнут.</p></section>`}
+      <div class="hq-pair">${o.passes.length > 0 && html`<section class="panel"><h2>Пароли</h2><ul class="hq-codes">${o.passes.map((x, i) => html`<${Code} key=${i} x=${x} />`)}</ul><p class="muted">Скрыты, чтобы не попали на стрим.</p></section>`}
         <${Home} home=${o.home} can=${can} /></div>
       ${o.goal && html`<section class="panel hq-goal"><h2>Цель на вайп</h2><p>${o.goal}</p></section>`}
       ${o.body && html`<section class="panel"><h2>Игрокам</h2><p class="hq-body"><${Linkify} text=${o.body} /></p></section>`}
@@ -172,7 +172,6 @@ function Form({ h, order }) {
         <button type="button" class="btn" onClick=${() => code(x.key, 'code', newCode(codes.map((y) => y.code)))}>Сгенерировать</button>
         <button type="button" class="icon-btn" aria-label="Убрать пароль" onClick=${() => setCodes(codes.filter((y) => y.key !== x.key))}><${Cross} /></button></li>`)}</ul>
       ${codes.length < 8 && html`<button type="button" class="btn" onClick=${() => setCodes([...codes, { name: '', code: '', key: Math.max(-1, ...codes.map((x) => x.key)) + 1 }])}>Добавить пароль</button>`}
-      <p class="muted">«Сгенерировать» даёт случайный код из 4 цифр для кодового замка. Простые вроде 1234 и 2020 не выпадут.</p>
       <label class="check"><input type="checkbox" checked=${passDiscord} onChange=${(e) => setPassDiscord(e.target.checked)} /><span>Написать пароли и в Discord. Там они откроются по клику</span></label></section>
     <section class="panel"><h2>Карта</h2><${PickMap} addr=${ADDR.test(server?.addr || '')} d=${d} link=${link} setLink=${setLink} map=${map} setMap=${setMap} /></section>
     <section class="panel"><h2>Задача</h2>
