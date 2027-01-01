@@ -1,4 +1,5 @@
 // Бот Telegram: привязка людей, учёт людей в чатах клана, удаление и приглашения по решению админа,
+// вход и уведомления трекера игроков,
 // рассылка уведомлений в личку и чаты Telegram и Discord, ответы на сборы кнопками. Тексты сообщений из чата не читает и не хранит.
 // Ключи лежат в секретах TELEGRAM_BOT_TOKEN и DISCORD_BOT_TOKEN и в браузер не попадают.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -317,6 +318,45 @@ async function seatNow(s: any, user: any) {
 // Отметка «последний раз в сети». Боту Telegram этого не говорит, поэтому судим по тому, что человек делает сам
 const active = (id: number, how: string) => sql("tg_active", { p_tg: id, p_how: how }).catch(() => null);
 
+/* ---------- Трекер игроков: вход через бота и уведомления ---------- */
+// Отдельный сайт со своей базой. Мы только проверяем роль в клане и передаём сообщения
+const TRACKER = "https://rlhlyzhqyvzfaqqrbokh.supabase.co/functions/v1/api";
+async function toTracker(body: Record<string, unknown>): Promise<any> {
+  const k = await sql("tracker_key");
+  const res = await fetch(TRACKER, { method: "POST", headers: { "Content-Type": "application/json", "x-bot": k.secret }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) { await res.body?.cancel(); throw new Error(`tracker ${res.status}`); }
+  return await res.json();
+}
+async function trackerEnter(s: any, m: any, code: string) {
+  const say = (text: string, more: Record<string, unknown> = {}) => tg("sendMessage", { chat_id: m.chat.id, text, ...more });
+  const [who] = await sql("tracker_access", { p_tgs: [m.from.id] });
+  if (!who) return void await say(`Трекер открыт гражданам и сенаторам SPQR, а твой Telegram к клану не привязан. ${s.site_links === true ? `Привяжи его в своём профиле: ${SITE}#/me` : "Попроси админа клана привязать его"} и попробуй ещё раз.\n\nТвой Telegram ID: ${m.from.id}`);
+  let r: any;
+  try { r = await toTracker({ action: "start", code, tg_id: String(m.from.id), name: who.nick || nameOf(m.from) }); } catch (e) { console.error("tracker failed", (e as Error)?.message ?? "unknown"); return void await say("Трекер сейчас не отвечает. Попробуй через пару минут."); }
+  await say(r.text, { parse_mode: "HTML", ...(r.button ? { reply_markup: { inline_keyboard: [[r.button]] } } : {}) });
+}
+// Запросы самого трекера: у кого остался доступ и кому что отправить
+async function onTracker(req: Request) {
+  const body: any = await req.json().catch(() => null), isTg = (x: unknown) => /^\d{1,16}$/.test(String(x));
+  if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every(isTg)) return reply({ ok: await sql("tracker_access", { p_tgs: body.ids }) });
+  if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isTg(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
+  if (!token()) return reply({ error: "Бот не подключён" }, 503);
+  // Пишем только своим: даже с ключом трекера посторонним ничего не отправить
+  const ours = new Set((await sql("tracker_access", { p_tgs: body.list.map((x: any) => x.to) })).map((x: any) => x.id)), closed: string[] = [], failed: string[] = [];
+  for (const { to, text } of body.list) {
+    if (!ours.has(String(to))) { failed.push(String(to)); continue; }
+    try { await tg("sendMessage", { chat_id: to, text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } }); }
+    catch (e) { ((e as TgError).code === 403 || /chat not found|deactivated/i.test((e as Error).message) ? closed : failed).push(String(to)); }
+    await sleep(TELEGRAM_PAUSE);
+  }
+  return reply({ closed, failed });
+}
+async function trackerOk(key: string) {
+  const mark = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const k = await sql("tracker_key").catch(() => null);
+  return !!k?.peer && same(mark, k.peer);
+}
+
 // Нажали кнопку под сообщением о сборе
 async function onButton(c: any) {
   await active(c.from.id, "button");
@@ -365,6 +405,8 @@ async function onUpdate(u: any) {
   }
 
   const say = (text: string) => tg("sendMessage", { chat_id: m.chat.id, text });
+  const enter = String(m.text ?? "").match(/^\/start(?:@\w+)?\s+t_([0-9a-f]{32})\s*$/);
+  if (enter) { await active(m.from.id, "bot"); return void await trackerEnter(s, m, enter[1]); }
   const start = String(m.text ?? "").match(/^\/start(?:@\w+)?(?:\s+([0-9a-f]{32}))?\s*$/);
   if (start) {
     const r = await sql("tg_start", { p_code: start[1] ?? null, p_tg: m.from.id, p_name: nameOf(m.from), p_username: m.from.username ?? null });
@@ -379,7 +421,13 @@ async function onUpdate(u: any) {
   }
   await active(m.from.id, "bot");
   if (/^\/id\b/.test(m.text ?? "")) return void await say(`Твой Telegram ID: ${m.from.id}`);
-  if (/^\/stop\b/.test(m.text ?? "")) { await sql("tg_silent", { p_tg: m.from.id }); await say("Уведомления отключены. Включить снова: /start"); return; }
+  if (/^\/stop\b/.test(m.text ?? "")) {
+    await sql("tg_silent", { p_tg: m.from.id });
+    // Отключил бота, значит, и из трекера писать не нужно
+    await toTracker({ action: "stop", tg_id: String(m.from.id) }).catch(() => {});
+    await say("Уведомления отключены. Включить снова: /start");
+    return;
+  }
   await say("Я только присылаю уведомления и ответов не читаю. По делу пиши главам клана.");
 }
 
@@ -535,6 +583,12 @@ Deno.serve(async (req) => {
     const update = await req.json().catch(() => null);
     if (update && token()) later(onUpdate(update));
     return reply({ ok: true });
+  }
+
+  const tracker = req.headers.get("x-tracker");
+  if (tracker !== null) {
+    if (!await trackerOk(tracker)) return reply({ error: "Нет доступа" }, 403);
+    try { return await onTracker(req); } catch (e) { console.error("tracker request failed", (e as Error)?.message ?? "unknown"); return reply({ error: "Не получилось" }, 502); }
   }
 
   const cron = req.headers.get("x-cron-token");
