@@ -329,20 +329,25 @@ async function toTracker(body: Record<string, unknown>): Promise<any> {
 }
 async function trackerEnter(s: any, m: any, code: string) {
   const say = (text: string, more: Record<string, unknown> = {}) => tg("sendMessage", { chat_id: m.chat.id, text, ...more });
-  const [who] = await sql("tracker_access", { p_tgs: [m.from.id] });
+  const [who] = await sql("tracker_people", { p_tgs: [m.from.id] });
   if (!who) return void await say(`Трекер открыт гражданам и сенаторам SPQR, а твой Telegram к клану не привязан. ${s.site_links === true ? `Привяжи его в своём профиле: ${SITE}#/me` : "Попроси админа клана привязать его"} и попробуй ещё раз.\n\nТвой Telegram ID: ${m.from.id}`);
   let r: any;
-  try { r = await toTracker({ action: "start", code, tg_id: String(m.from.id), name: who.nick || nameOf(m.from) }); } catch (e) { console.error("tracker failed", (e as Error)?.message ?? "unknown"); return void await say("Трекер сейчас не отвечает. Попробуй через пару минут."); }
+  try { r = await toTracker({ action: "start", code, who: { ...who, nick: who.nick || nameOf(m.from) } }); } catch (e) { console.error("tracker failed", (e as Error)?.message ?? "unknown"); return void await say("Трекер сейчас не отвечает. Попробуй через пару минут."); }
   await say(r.text, { parse_mode: "HTML", ...(r.button ? { reply_markup: { inline_keyboard: [[r.button]] } } : {}) });
 }
-// Запросы самого трекера: у кого остался доступ и кому что отправить
+// Запросы самого трекера: чей это вход на сайт, у кого остался доступ и кому что отправить
 async function onTracker(req: Request) {
   const body: any = await req.json().catch(() => null), isTg = (x: unknown) => /^\d{1,16}$/.test(String(x));
-  if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every(isTg)) return reply({ ok: await sql("tracker_access", { p_tgs: body.ids }) });
+  if (body?.action === "who" && typeof body.jwt === "string" && body.jwt.length < 5000) {
+    const { data } = await db.auth.getUser(body.jwt).catch(() => ({ data: null as any }));
+    if (!data?.user) return reply({ signed: false });
+    return reply({ signed: true, who: (await sql("tracker_people", { p_user: data.user.id }))[0] ?? null });
+  }
+  if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }) });
   if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isTg(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
   if (!token()) return reply({ error: "Бот не подключён" }, 503);
   // Пишем только своим: даже с ключом трекера посторонним ничего не отправить
-  const ours = new Set((await sql("tracker_access", { p_tgs: body.list.map((x: any) => x.to) })).map((x: any) => x.id)), closed: string[] = [], failed: string[] = [];
+  const ours = new Set((await sql("tracker_people", { p_tgs: body.list.map((x: any) => x.to) })).map((x: any) => x.tg)), closed: string[] = [], failed: string[] = [];
   for (const { to, text } of body.list) {
     if (!ours.has(String(to))) { failed.push(String(to)); continue; }
     try { await tg("sendMessage", { chat_id: to, text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } }); }
