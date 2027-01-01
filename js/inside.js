@@ -18,6 +18,10 @@ function Face({ st, id, name, openMember, brief, children }) {
 }
 const Head = ({ title, count, href, more }) => html`<header class="home-block-head"><h2>${title}${count > 0 && html` <span class="head-count">${count}</span>`}</h2>${href && html`<a class="act" href=${href} ...${/^http/.test(href) ? blank : {}}>${more}</a>`}</header>`;
 
+// Сколько человек уже на сервере
+const howLong = (since) => { const m = Math.max(1, Math.floor((Date.now() - new Date(since)) / 60_000)); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч${m % 60 ? ` ${m % 60} мин` : ''}`; };
+const hhmm = (x) => new Date(x).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+
 /* Кто в игре: сначала люди, потом во что играют. Раст собираем по серверам: видно, к кому можно зайти */
 function Thumb({ app }) {
   const [broken, setBroken] = useState(false);
@@ -33,7 +37,7 @@ function Play({ st, openMember }) {
   for (const p of b.playing) { if (p.rust && p.addr) put(servers, p.addr, p); else if (p.rust) idle.push(p); else put(games, p.game || 'Другая игра', p); }
   const most = (x, y) => y[1].length - x[1].length;
   const ours = st.hq?.now?.server_addr, list = [...servers].sort((a, c) => (c[0] === ours) - (a[0] === ours) || most(a, c));
-  const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} brief />`)}</div>`;
+  const faces = (l) => html`<div class="faces">${l.map((p) => html`<${Face} key=${p.id} st=${st} id=${p.discord_id} name=${st.players.find((x) => x.id === p.id)?.nickname} openMember=${openMember} brief>${p.since && html`<small title=${`Зашёл в ${hhmm(p.since)}`}>${howLong(p.since)}</small>`}</${Face}>`)}</div>`;
   return html`<section class="panel"><${Head} title="Кто в игре" count=${b.playing.length} />
     ${!b.playing.length ? html`<p class="muted">Сейчас никто не играет.</p>` : html`<ul class="runs">
       ${list.map(([addr, l]) => html`<li class="run is-rust" key=${addr}>${faces(l)}<${Server} name=${l[0].server || addr} ours=${addr === ours} />

@@ -43,7 +43,7 @@ export function PlayHistory({ st, p }) {
   if (!d) return box(html`<p class="muted">Загрузка…</p>`);
   if (!d.linked) return box(html`<p class="muted">Игрок ещё не привязал Steam на сайте сам, поэтому история не ведётся.</p>`);
   if (!d.since && !d.sessions.length) return box(html`<p class="muted">Игрок ещё не дал согласие. Запись начнётся, когда он зайдёт на сайт и отметит оба пункта.</p>`);
-  if (!d.sessions.length && !d.servers.length) return box(html`<p class="muted">Запись идёт с ${fmtDate(d.since)}, сеансов пока нет. Если игрок сидит в Steam «невидимкой» или Rust у него отмечен как приватная игра, серверы не запишутся.</p>`);
+  if (!d.sessions.length && !d.servers.length) return box(html`<p class="muted">Запись идёт с ${fmtDate(d.since)}, сеансов пока нет. Невидимку находим по BattleMetrics. Если не нашли, добавь в карточку ссылку на его профиль там.</p>`);
   const names = new Map(st.players.map((x) => [x.id, x.nickname || x.steam_id])), many = new Set(d.sessions.map((s) => s.player_id)).size > 1;
   const days = byDays(d.sessions), now = Date.now();
   const last = (n) => d.sessions.reduce((t, s) => t + Math.max(0, Date.parse(s.to) - Math.max(Date.parse(s.from), now - n * DAY)), 0);
@@ -60,5 +60,5 @@ export function PlayHistory({ st, p }) {
       ${days.length > limit && html`<button class="btn" onClick=${() => setLimit(limit + SHOWN)}>Показать раньше</button>`}</div>`}
     <div class="servers play-servers"><h4>Серверы за всё время записи</h4><table><thead><tr><th>Сервер</th><th>Наиграно</th><th>Сеансов</th><th>Последний раз</th></tr></thead>
       <tbody>${d.servers.slice(0, 25).map((s) => html`<tr key=${s.addr || 'none'}><td>${nameOf(s)}</td><td>${hours(Math.round(s.minutes / 6) / 10)}</td><td>${s.times}</td><td>${ago(s.last)}</td></tr>`)}</tbody></table></div>
-    <p class="muted">${d.since ? `Запись идёт с ${fmtDay(d.since)}.` : 'Игрок отозвал согласие, запись остановлена.'} Время твоё местное, точность одна-две минуты. Игра «невидимкой» в Steam сюда не попадает.</p>`);
+    <p class="muted">${d.since ? `Запись идёт с ${fmtDay(d.since)}.` : 'Игрок отозвал согласие, запись остановлена.'} Время твоё местное, точность одна-две минуты. Игру «невидимкой» в Steam берём из BattleMetrics.</p>`);
 }
