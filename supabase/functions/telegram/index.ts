@@ -363,14 +363,13 @@ async function onTracker(req: Request) {
 }
 // Игрока убрали из трекера: удаляем сообщения о нём или переписываем без него. Только в личках, чужие чаты не трогаем
 async function trackerErase(list: { via?: string; to: string; id: string; text?: string }[]): Promise<boolean[]> {
-  const done = list.map(() => false), until = Date.now() + 25_000, gone = (e: unknown) => /not found|not modified|MESSAGE_ID_INVALID|deactivated/i.test((e as Error).message) || (e as TgError).code === 403;
+  const done = list.map(() => false), until = Date.now() + 25_000, gone = (e: unknown) => /not found|not modified|can't be deleted|MESSAGE_ID_INVALID|deactivated/i.test((e as Error).message) || (e as TgError).code === 403;
   const edit = (x: { to: string; id: string }, text: string) => tg("editMessageText", { chat_id: x.to, message_id: Number(x.id), text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } });
   const inTg = async () => { for (const [i, x] of list.entries()) {
     if (x.via === "discord" || Date.now() > until) continue;
     try {
       if (x.text) await edit(x, x.text);
-      // Старше двух суток Telegram удалить не даёт: оставляем одну короткую строку
-      else await tg("deleteMessage", { chat_id: x.to, message_id: Number(x.id) }).catch((e) => { if (gone(e) || (e as TgError).code !== 400) throw e; return edit(x, "Удалено"); });
+      else await tg("deleteMessage", { chat_id: x.to, message_id: Number(x.id) });
       done[i] = true;
     } catch (e) { done[i] = gone(e); }
     await sleep(TELEGRAM_PAUSE);
