@@ -1400,14 +1400,18 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
 .meet-when b { font-size: 20px; }
 .meet-tools { display: flex; }
 .meet-body { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 76ch; }
-.meet-answers { display: flex; gap: 10px; flex-wrap: wrap; }
-.meet-say { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 20px; background: var(--raised); border: 1px solid var(--edge); border-radius: 4px; color: var(--text); font-weight: 600; }
-.meet-say b { font: 800 26px/1 var(--display); color: var(--dim); }
-.meet-say:hover:not(:disabled) { background: #343945; }
-.meet-say[aria-pressed=true] { background: var(--gold); border-color: var(--gold); color: #1b1508; }
-.meet-say[aria-pressed=true] b { color: #1b1508; }
-.meet-no[aria-pressed=true] { background: var(--red); border-color: var(--red); color: #fff; }
-.meet-no[aria-pressed=true] b { color: #fff; }
+.vote { display: grid; gap: 8px; max-width: 620px; }
+.meet-say { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 14px; width: 100%; min-height: 52px; padding: 8px 14px 11px; background: var(--raised); border: 1px solid transparent; border-radius: 4px; color: var(--text); font-weight: 600; text-align: left; }
+button.meet-say:hover:not(:disabled) { background: #343945; }
+.meet-say[aria-pressed=true], .meet-say.on { border-color: var(--gold); }
+.vote-name { display: inline-flex; align-items: center; gap: 8px; }
+.vote-name svg { color: var(--gold); }
+.vote-n { display: inline-flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.vote-n small { min-width: 4ch; color: var(--dim); font-size: 14px; font-weight: 400; text-align: right; }
+.vote-bar { grid-column: 1 / -1; height: 6px; background: var(--field); border-radius: 3px; overflow: hidden; }
+.vote-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; transform-origin: left; transition: transform .45s ease-out; }
+.meet-maybe .vote-bar i { background: var(--dim); }
+.meet-no .vote-bar i { background: #d8452f; }
 .meet-main h3 { font: 500 14px/1.4 Golos, sans-serif; color: var(--dim); margin-bottom: 8px; }
 .meet-roles > div, .meet-who > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .meet-role { min-height: 38px; padding: 0 14px; background: none; border: 1px solid var(--edge); border-radius: 4px; color: var(--text); }
@@ -1878,9 +1882,6 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .meet-main header > .btn { width: 100%; }
   .meet-tools { gap: 4px; }
   .meet-tools .btn { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
-  .meet-answers { display: grid; grid-template-columns: 1fr 1.35fr 1.1fr; gap: 8px; }
-  .meet-say { justify-content: center; gap: 7px; min-height: 50px; padding: 0 4px; font-size: 15px; white-space: nowrap; }
-  .meet-say b { font-size: 22px; }
   .came-table th, .came-table td { padding: 9px 8px; }
   .came-table th { line-height: 1.25; }
   .came-table td { white-space: nowrap; }
@@ -2000,9 +2001,6 @@ dialog.leaving::backdrop { animation: shade-in .13s reverse forwards; }
   .meet-main { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .meet-tools { flex-wrap: wrap; }
   .meet-tools .btn { flex: 1 1 30%; font-size: 14px; }
-  .meet-answers { gap: 6px; }
-  .meet-say { gap: 5px; font-size: 13px; }
-  .meet-say b { font-size: 19px; }
   .depot-goal, .depot-side { grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .depot-bill { font-size: 14px; }
   .depot-bill { font-size: 13px; }
@@ -2341,8 +2339,6 @@ p > .act { margin-block: 3px; }
 .home-news p { white-space: pre-line; overflow-wrap: anywhere; margin-top: 4px; }
 .home-meet { display: grid; gap: 10px; }
 .home-meet + .home-meet { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
-.home-meet .meet-answers { flex-wrap: wrap; margin: 0; }
-.home-meet .meet-say { flex: 1 1 auto; justify-content: center; padding-inline: 10px; }
 .home-top5 { display: grid; gap: 4px; margin-bottom: 12px; }
 .home-top5 li { position: relative; display: grid; grid-template-columns: 18px 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0 10px; }
 .home-top5 .avatar { width: 32px; height: 32px; font-size: 18px; }
@@ -2393,7 +2389,7 @@ p > .act { margin-block: 3px; }
   .run.is-rust { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 0 8px; }
   .run-srv { grid-row: 2; grid-column: 1 / -1; }
 }
-@container (max-width: 330px) { .run-game img { display: none; } .home-meet .meet-say { padding-inline: 6px; font-size: 14px; } .home-meet .meet-answers { gap: 6px; } }
+@container (max-width: 330px) { .run-game img { display: none; } }
 @container (min-width: 600px) {
   .home-news { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 24px; }
   .home-news li + li { border-top: 0; padding-top: 0; }

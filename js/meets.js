@@ -67,6 +67,17 @@ function WithBoard(props) {
 
 const Face = ({ st, id, openMember, note }) => { const m = nickOf(st, id); return html`<button class="face" onClick=${() => m && openMember(id)} title=${m ? 'Открыть карточку' : 'Нет на сервере'}><${Avatar} src=${m?.avatar_url} name=${m?.nick || '?'} key=${m?.avatar_url} /><span>${m?.nick || 'Участник'}${note && html`<small>${note}</small>`}</span></button>`; };
 
+/* Голоса шкалой: каждая строка сама и кнопка. Доля считается от всех ответивших */
+function Vote({ st, m, live }) {
+  const mine = myAnswer(st, m), all = m.answers.length;
+  return html`<div class="vote" role="group" aria-label="Твой ответ">${ANSWERS.map(([k, t]) => {
+    const n = m.answers.filter((a) => a.answer === k).length, part = all ? n / all : 0, on = mine?.answer === k;
+    const row = html`<span class="vote-name">${on && ic('done')}${t}</span><span class="vote-n"><b>${n}</b><small>${Math.round(part * 100)}%</small></span><span class="vote-bar"><i style=${{ transform: `scaleX(${part})` }}></i></span>`;
+    return live ? html`<${Busy} key=${k} class=${`meet-say meet-${k}`} aria-pressed=${on} disabled=${!st.meets.me} onClick=${() => attempt(() => store.answerMeet(m.id, k, k === 'yes' ? mine?.role : null))}>${row}</${Busy}>`
+      : html`<div key=${k} class=${`meet-say meet-${k} ${on ? 'on' : ''}`}>${row}</div>`;
+  })}</div>`;
+}
+
 function Meet({ st, m, isAdmin, openMember }) {
   const [cancel, setCancel] = useState(false);
   const [mark, setMark] = useState(false);
@@ -83,8 +94,8 @@ function Meet({ st, m, isAdmin, openMember }) {
         ${isAdmin && live && html`<div class="meet-tools">${time(m) > Date.now() && html`<a class="btn" href=${`#/meets/call/${m.id}`}>Позвать ещё</a><a class="btn btn-quiet" href=${`#/meets/edit/${m.id}`}>Изменить</a>`}<button class="btn btn-quiet" onClick=${() => setCancel(true)}>Отменить</button></div>`}
         ${isAdmin && !m.canceled_at && time(m) <= Date.now() && html`<button class="btn" onClick=${() => setMark(true)}>${m.came?.length ? 'Изменить явку' : 'Отметить явку'}</button>`}</header>
       ${m.body && html`<p class="meet-body"><${Linkify} text=${m.body} /></p>`}
-      ${live ? html`<div class="meet-answers" role="group" aria-label="Твой ответ">${ANSWERS.map(([k, t]) => html`<${Busy} key=${k} class=${`meet-say meet-${k}`} aria-pressed=${mine?.answer === k} disabled=${!st.meets.me} onClick=${() => say(k)}>${t}<b>${by(k).length}</b></${Busy}>`)}</div>`
-        : !m.canceled_at && html`<p class="muted">${ANSWERS.map(([k, t]) => `${t}: ${by(k).length}`).join(', ')}${m.i_came ? '. Ты был на этом сборе' : ''}</p>`}
+      ${!m.canceled_at && html`<${Vote} st=${st} m=${m} live=${live} />`}
+      ${m.i_came && html`<p class="muted">Ты был на этом сборе.</p>`}
       ${m.roles.length > 0 && html`<div class="meet-roles"><h3>Роли</h3><div>${m.roles.map((r) => { const n = busy(r), my = mine?.answer === 'yes' && mine.role === r.name; return html`<${Busy} key=${r.name} class="meet-role" aria-pressed=${my} disabled=${!live || (!my && n >= r.need) || !st.meets.me} title=${my ? 'Освободить роль' : 'Занять роль'} onClick=${() => say('yes', my ? null : r.name)}>${r.name} <b>${n} из ${r.need}</b></${Busy}>`; })}</div></div>`}
       ${ANSWERS.map(([k, t]) => by(k).length > 0 && html`<div class="meet-who" key=${k}><h3>${t}</h3><div>${by(k).map((a) => html`<${Face} key=${a.id} st=${st} id=${a.id} openMember=${openMember} note=${a.role} />`)}</div></div>`)}
       ${silent.length > 0 && html`<details class="meet-silent"><summary>Не ответили: ${people(silent.length)}</summary><p class="muted">${silent.map((x) => x.nick).sort((a, b) => a.localeCompare(b, 'ru')).join(', ')}</p></details>`}
@@ -100,8 +111,8 @@ export function MeetsBlock({ st, isAdmin }) {
   const list = (st.meets?.list || []).filter((m) => isLive(m)).slice(0, 2);
   return html`<section class="panel"><header class="home-block-head"><h2>Сборы</h2><a class="act" href="#/meets">${ic('meets')}Все сборы</a></header>
     ${!st.meets ? html`<p class="muted">Загрузка…</p>` : !list.length ? html`<p class="muted">Ближайших сборов нет.${isAdmin ? html` <a href="#/meets/new">Назначить</a>` : ''}</p>`
-      : html`<div class="home-meets">${list.map((m) => { const mine = myAnswer(st, m), yes = m.answers.filter((a) => a.answer === 'yes').length; return html`<div class="home-meet" key=${m.id}><h3>${m.title}</h3><p class="muted">${fmtMsk(m.starts_at)}. ${until(time(m)).replaceAll(' ', '\u00a0')}</p>
-        <div class="meet-answers" role="group" aria-label="Твой ответ">${ANSWERS.map(([k, t]) => html`<${Busy} key=${k} class=${`meet-say meet-${k}`} aria-pressed=${mine?.answer === k} disabled=${!st.meets.me} onClick=${() => attempt(() => store.answerMeet(m.id, k, k === 'yes' ? mine?.role : null))}>${t}</${Busy}>`)}</div><p class="muted">Идут: ${yes}</p></div>`; })}</div>`}</section>`;
+      : html`<div class="home-meets">${list.map((m) => html`<div class="home-meet" key=${m.id}><h3>${m.title}</h3><p class="muted">${fmtMsk(m.starts_at)}. ${until(time(m)).replaceAll(' ', '\u00a0')}</p>
+        <${Vote} st=${st} m=${m} live /></div>`)}</div>`}</section>`;
 }
 
 function CancelDialog({ st, m, onClose }) {
