@@ -326,6 +326,13 @@ async function toTracker(body: Record<string, unknown>): Promise<void> {
   const res = await fetch(TRACKER, { method: "POST", headers: { "Content-Type": "application/json", "x-bot": k.secret }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
   await res.body?.cancel();
 }
+const TRACKER_MENU = "https://rlhlyzhqyvzfaqqrbokh.supabase.co/functions/v1/bot-menu";
+async function trackerMenu(who: string, more: Record<string, unknown> = {}): Promise<any> {
+  const k = await sql("tracker_key");
+  const res = await fetch(TRACKER_MENU, { method: "POST", headers: { "Content-Type": "application/json", "x-bot": k.secret }, body: JSON.stringify({ via: "telegram", who, ...more }), signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) { await res.body?.cancel(); throw new Error(`tracker menu ${res.status}`); }
+  return await res.json();
+}
 // Запросы самого трекера: чей это вход на сайт, у кого остался доступ и кому что отправить
 async function onTracker(req: Request) {
   const body: any = await req.json().catch(() => null), isId = (x: unknown) => /^\d{1,25}$/.test(String(x));
@@ -350,11 +357,11 @@ async function onTracker(req: Request) {
     await sleep(TELEGRAM_PAUSE);
   } };
   // Discord медленнее, поэтому идёт отдельно и Telegram не задерживает
-  const toDc = async () => { for (const [i, x] of inDc.entries()) {
+  const toDc = async () => { const keys = inDc.length > 0 && await discordButtons(await state()).catch(() => false); for (const [i, x] of inDc.entries()) {
     const { to, text } = x;
     if (!discords.has(String(to))) { dcFailed.push(String(to)); continue; }
     if (i) await sleep(300);
-    const { state, msgs } = await toDiscord(String(to), text.slice(0, 1900), []);
+    const { state, msgs } = await toDiscord(String(to), text.slice(0, 1900), [], keys ? DC_MENU : undefined);
     if (msgs) ids[body.list.indexOf(x)] = String(msgs.m[0]);
     if (state !== "sent") (state === "closed" ? dcClosed : dcFailed).push(String(to));
   } };
@@ -399,9 +406,61 @@ async function trackerOk(key: string) {
   return !!k?.peer && same(mark, k.peer);
 }
 
-// Нажали кнопку под сообщением о сборе
+/* ---------- Меню ---------- */
+type Key = { text: string; callback_data?: string; url?: string; style?: string };
+// Под сообщением в Discord: там кнопки меню у поля ввода нет
+const DC_MENU = [{ type: 1, components: [{ type: 2, style: 2, label: "Меню", custom_id: "n:open" }] }];
+const MENU_TEXT = "Меню бота SPQR\n\nМешают уведомления об игроках? Отключи только их. Сборы и новости клана продолжат приходить.";
+// Остановка без цвета и вполовину уже: главное здесь игроки
+const MENU: Key[][] = [
+  [{ text: "🔔 Уведомления по игрокам", callback_data: "n:list", style: "primary" }],
+  [{ text: "🔕 Отключить по всем игрокам", callback_data: "n:none" }],
+  [{ text: "🌐 Сайт SPQR", url: SITE }, { text: "остановить бота", callback_data: "n:stop" }],
+];
+const NOBODY = "Сейчас уведомления не включены ни по одному игроку. Отметить, о ком сообщать, можно на трекере.";
+const listKeys = (r: any): Key[][] => [
+  ...r.items.map((x: any) => [{ text: `${x.on ? "🔔" : "🔕"} ${x.k[0] === "t" ? "👥 " : ""}${x.name}`.slice(0, 64), callback_data: `n:${x.on ? "off" : "on"}:${x.k}` }]),
+  ...(r.prev || r.next ? [[...(r.prev ? [{ text: "‹ Назад по списку", callback_data: `n:prev:${r.items[0].k}` }] : []), ...(r.next ? [{ text: "Ещё игроки ›", callback_data: `n:next:${r.items.at(-1).k}` }] : [])]] : []),
+  [{ text: "← Меню", callback_data: "n:menu" }],
+];
+const listText = (r: any) => (r.items.length ? `О ком приходят уведомления. Нажми на игрока, чтобы отключить или включить. Галочка на сайте изменится сама.${r.live ? "" : "\n\nСейчас отправка в Telegram выключена на трекере целиком."}` : NOBODY);
+const showMenu = (chat: number, text = MENU_TEXT) => tg("sendMessage", { chat_id: chat, text, reply_markup: { inline_keyboard: MENU } });
+
+async function onMenu(c: any) {
+  const m = String(c.data).match(/^n:(menu|list|none|stop|on|off|prev|next)(?::(yes|p\d{1,18}|t[0-9a-f]{16}))?$/), who = String(c.from.id), chat = c.message?.chat;
+  // Меню живёт только в личке, и нажимает его только её хозяин
+  if (!m || chat?.type !== "private") return void await tg("answerCallbackQuery", { callback_query_id: c.id }).catch(() => {});
+  const [, act, arg] = m;
+  let text = MENU_TEXT, keys = MENU, toast = "";
+  try {
+    if (act === "none" && arg === "yes") { await trackerMenu(who, { act: "none" }); text = "Уведомления по игрокам отключены, галочки на сайте сняты. Сборы и новости клана продолжат приходить."; toast = "Отключено"; }
+    else if (act === "none") { text = "Отключить уведомления по всем игрокам?\n\nГалочки снимутся и на сайте. Бот продолжит присылать сборы и новости клана."; keys = [[{ text: "Да, отключить", callback_data: "n:none:yes" }], [{ text: "← Меню", callback_data: "n:menu" }]]; }
+    else if (act === "stop" && arg === "yes") { await stopBot(c.from.id); text = STOPPED; keys = []; }
+    else if (act === "stop") { text = "Остановить бота совсем?\n\nНе придёт ничего: ни сборы, ни новости клана. Если мешают только игроки, отключи их."; keys = [[{ text: "🔕 Отключить только игроков", callback_data: "n:none", style: "primary" }], [{ text: "← Меню", callback_data: "n:menu" }, { text: "остановить", callback_data: "n:stop:yes" }]]; }
+    else if (act !== "menu") {
+      const press = act === "on" || act === "off", keep = press ? (c.message.reply_markup?.inline_keyboard ?? []).flat().map((x: any) => String(x.callback_data ?? "").match(/^n:(?:on|off):(.+)$/)?.[1]).filter(Boolean) : undefined;
+      const r = await trackerMenu(who, { act, item: arg, keep });
+      text = listText(r); keys = listKeys(r);
+      if (press) toast = `${r.name ? `${r.name}: ` : ""}уведомления ${act === "on" ? "включены" : "отключены"}${r.note ? `. ${r.note}` : ""}`;
+    }
+  } catch (e) {
+    console.error("menu failed", (e as Error)?.message ?? "unknown");
+    return void await tg("answerCallbackQuery", { callback_query_id: c.id, text: "Не получилось. Попробуй ещё раз", show_alert: true }).catch(() => {});
+  }
+  await tg("answerCallbackQuery", { callback_query_id: c.id, ...(toast ? { text: toast.slice(0, 190) } : {}) }).catch(() => {});
+  await tg("editMessageText", { chat_id: chat.id, message_id: c.message.message_id, text, reply_markup: { inline_keyboard: keys } }).catch((e) => { if (!/not modified/i.test((e as Error).message)) throw e; });
+}
+const STOPPED = "Бот остановлен. Включить снова: /start";
+async function stopBot(id: number) {
+  await sql("tg_silent", { p_tg: id });
+  // Отключил бота, значит, и из трекера писать не нужно
+  await toTracker({ action: "stop", tg_id: String(id) }).catch(() => {});
+}
+
+// Нажали кнопку под сообщением
 async function onButton(c: any) {
   await active(c.from.id, "button");
+  if (String(c.data ?? "").startsWith("n:")) return await onMenu(c);
   const m = String(c.data ?? "").match(/^m:([0-9a-f-]{36}):(yes|maybe|no)$/);
   const r = m ? await sql("meet_reply", { p_via: "telegram", p_who: String(c.from.id), p_id: m[1], p_answer: m[2] }).catch(() => null) : null;
   await tg("answerCallbackQuery", { callback_query_id: c.id, text: (r?.text ?? "Не получилось записать ответ. Попробуй ещё раз").slice(0, 190), show_alert: !r?.ok });
@@ -455,37 +514,47 @@ async function onUpdate(u: any) {
     const site = s.site_links === true;
     if (r.bad_code) return void await say(site ? `Ссылка устарела. Открой свой профиль на сайте и нажми «Привязать Telegram» ещё раз: ${SITE}#/me\nЕсли ссылку дал админ, попроси у него новую.` : "Ссылка устарела. Попроси у админа клана новую.");
     if (!r.on) return void await say(site ? `Привет! Это бот клана SPQR. Чтобы получать уведомления, открой свой профиль на сайте и нажми «Привязать Telegram»: ${SITE}#/me\n\nИли отправь админу клана свой Telegram ID, он привяжет сам: ${m.from.id}` : "Привет! Это бот клана SPQR. Уведомления подключает админ клана.");
-    await say(`Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Отключить их можно командой /stop${consentLine(s)}`);
+    await showMenu(m.chat.id, `Готово, ${r.nick ?? nameOf(m.from)}! Сюда будут приходить уведомления клана SPQR. Настроить их можно здесь или командой /menu${consentLine(s)}`);
     await seatNow(s, m.from);
     return;
   }
   await active(m.from.id, "bot");
   if (/^\/id\b/.test(m.text ?? "")) return void await say(`Твой Telegram ID: ${m.from.id}`);
   if (/^\/stop\b/.test(m.text ?? "")) {
-    await sql("tg_silent", { p_tg: m.from.id });
-    // Отключил бота, значит, и из трекера писать не нужно
-    await toTracker({ action: "stop", tg_id: String(m.from.id) }).catch(() => {});
-    await say("Уведомления отключены. Включить снова: /start");
-    return;
+    await stopBot(m.from.id);
+    return void await say(STOPPED);
   }
-  await say("Я только присылаю уведомления и ответов не читаю. По делу пиши главам клана.");
+  await showMenu(m.chat.id, /^\/menu\b/.test(m.text ?? "") ? MENU_TEXT : "Я только присылаю уведомления и ответов не читаю. По делу пиши главам клана.");
 }
 
 /* ---------- Действия с сайта ---------- */
 // Список событий, которые присылает Telegram. Добавил новое, подними версию: бот подпишется сам
-const HOOK = 3;
+const HOOK = 4;
+// Команда /stop работает, но в списке её нет: случайно нажать не получится
+const COMMANDS = [{ command: "menu", description: "Меню: уведомления и сайт" }, { command: "start", description: "Включить уведомления" }, { command: "id", description: "Узнать свой Telegram ID" }];
+// Команда /menu в Discord. Ответ на неё видит только тот, кто её вызвал
+async function discordCommand() {
+  const call = async (path: string, body?: unknown) => {
+    const res = await fetch(DISCORD + path, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000), headers: { Authorization: `Bot ${Deno.env.get("DISCORD_BOT_TOKEN")?.trim()}`, "User-Agent": `DiscordBot (${SITE}, 1.0)`, "Content-Type": "application/json" } });
+    if (!res.ok) { await res.body?.cancel(); throw new Error(`discord command ${res.status}`); }
+    return await res.json();
+  };
+  const app = await call("/applications/@me");
+  await call(`/applications/${app.id}/commands`, { name: "menu", type: 1, description: "Меню бота: уведомления и сайт", integration_types: [0], contexts: [0, 1] });
+}
 async function hook(s: any) {
   await tg("setWebhook", {
     url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/telegram`, secret_token: s.secret, max_connections: 10,
     allowed_updates: ["message", "my_chat_member", "chat_member", "callback_query", "message_reaction"], drop_pending_updates: !s.connected_at,
   });
+  await tg("setMyCommands", { commands: COMMANDS, scope: { type: "all_private_chats" } }).catch((e) => console.error("commands failed", (e as Error).message));
+  await discordCommand().catch((e) => console.error((e as Error).message));
   await sql("tg_hooked", { p_version: HOOK });
   known = null;
 }
 async function setup() {
   const me = await tg("getMe");
   await hook(await state(true));
-  await tg("setMyCommands", { commands: [{ command: "start", description: "Включить уведомления" }, { command: "stop", description: "Отключить уведомления" }, { command: "id", description: "Узнать свой Telegram ID" }], scope: { type: "all_private_chats" } }).catch(() => {});
   await sql("tg_connected", { p_bot: me.id, p_username: me.username });
   known = null;
   return reply({ ok: true, bot: me.username });
@@ -584,7 +653,7 @@ async function link(user: string, who: string, discord: string) {
   if (r.error) return reply({ error: r.error }, 409);
   const s = await state();
   await seatNow(s, { id: Number(id), first_name: chat?.first_name, last_name: chat?.last_name, username: chat?.username });
-  if (r.started) await tg("sendMessage", { chat_id: Number(id), text: `Готово, ${r.nick}! Админ клана SPQR привязал твой Telegram, сюда будут приходить уведомления. Отключить их можно командой /stop${consentLine(s)}` }).catch(() => {});
+  if (r.started) await tg("sendMessage", { chat_id: Number(id), text: `Готово, ${r.nick}! Админ клана SPQR привязал твой Telegram, сюда будут приходить уведомления. Настроить их можно командой /menu${consentLine(s)}` }).catch(() => {});
   return reply({ ok: true, started: r.started, known: !!chat });
 }
 
