@@ -318,43 +318,42 @@ async function seatNow(s: any, user: any) {
 // Отметка «последний раз в сети». Боту Telegram этого не говорит, поэтому судим по тому, что человек делает сам
 const active = (id: number, how: string) => sql("tg_active", { p_tg: id, p_how: how }).catch(() => null);
 
-/* ---------- Трекер игроков: вход через бота и уведомления ---------- */
+/* ---------- Трекер игроков: вход аккаунтом сайта и уведомления ---------- */
 // Отдельный сайт со своей базой. Мы только проверяем роль в клане и передаём сообщения
 const TRACKER = "https://rlhlyzhqyvzfaqqrbokh.supabase.co/functions/v1/api";
-async function toTracker(body: Record<string, unknown>): Promise<any> {
+async function toTracker(body: Record<string, unknown>): Promise<void> {
   const k = await sql("tracker_key");
   const res = await fetch(TRACKER, { method: "POST", headers: { "Content-Type": "application/json", "x-bot": k.secret }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) { await res.body?.cancel(); throw new Error(`tracker ${res.status}`); }
-  return await res.json();
-}
-async function trackerEnter(s: any, m: any, code: string) {
-  const say = (text: string, more: Record<string, unknown> = {}) => tg("sendMessage", { chat_id: m.chat.id, text, ...more });
-  const [who] = await sql("tracker_people", { p_tgs: [m.from.id] });
-  if (!who) return void await say(`Трекер открыт гражданам и сенаторам SPQR, а твой Telegram к клану не привязан. ${s.site_links === true ? `Привяжи его в своём профиле: ${SITE}#/me` : "Попроси админа клана привязать его"} и попробуй ещё раз.\n\nТвой Telegram ID: ${m.from.id}`);
-  let r: any;
-  try { r = await toTracker({ action: "start", code, who: { ...who, nick: who.nick || nameOf(m.from) } }); } catch (e) { console.error("tracker failed", (e as Error)?.message ?? "unknown"); return void await say("Трекер сейчас не отвечает. Попробуй через пару минут."); }
-  await say(r.text, { parse_mode: "HTML", ...(r.button ? { reply_markup: { inline_keyboard: [[r.button]] } } : {}) });
+  await res.body?.cancel();
 }
 // Запросы самого трекера: чей это вход на сайт, у кого остался доступ и кому что отправить
 async function onTracker(req: Request) {
-  const body: any = await req.json().catch(() => null), isTg = (x: unknown) => /^\d{1,16}$/.test(String(x));
+  const body: any = await req.json().catch(() => null), isId = (x: unknown) => /^\d{1,25}$/.test(String(x));
   if (body?.action === "who" && typeof body.jwt === "string" && body.jwt.length < 5000) {
     const { data } = await db.auth.getUser(body.jwt).catch(() => ({ data: null as any }));
     if (!data?.user) return reply({ signed: false });
     return reply({ signed: true, who: (await sql("tracker_people", { p_user: data.user.id }))[0] ?? null });
   }
   if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }) });
-  if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isTg(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
-  if (!token()) return reply({ error: "Бот не подключён" }, 503);
+  if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isId(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
   // Пишем только своим: даже с ключом трекера посторонним ничего не отправить
-  const ours = new Set((await sql("tracker_people", { p_tgs: body.list.map((x: any) => x.to) })).map((x: any) => x.tg)), closed: string[] = [], failed: string[] = [];
-  for (const { to, text } of body.list) {
-    if (!ours.has(String(to))) { failed.push(String(to)); continue; }
+  const inTg = body.list.filter((x: any) => x.via !== "discord"), inDc = body.list.filter((x: any) => x.via === "discord"), ours = await sql("tracker_people", { p_tgs: inTg.map((x: any) => x.to), p_discords: inDc.map((x: any) => x.to) });
+  const tgs = new Set(ours.map((x: any) => x.tg)), discords = new Set(ours.map((x: any) => x.discord)), closed: string[] = [], failed: string[] = [], dcClosed: string[] = [], dcFailed: string[] = [];
+  const toTg = async () => { for (const { to, text } of inTg) {
+    if (!tgs.has(String(to)) || !token()) { failed.push(String(to)); continue; }
     try { await tg("sendMessage", { chat_id: to, text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } }); }
     catch (e) { ((e as TgError).code === 403 || /chat not found|deactivated/i.test((e as Error).message) ? closed : failed).push(String(to)); }
     await sleep(TELEGRAM_PAUSE);
-  }
-  return reply({ closed, failed });
+  } };
+  // Discord медленнее, поэтому идёт отдельно и Telegram не задерживает
+  const toDc = async () => { for (const [i, { to, text }] of inDc.entries()) {
+    if (!discords.has(String(to))) { dcFailed.push(String(to)); continue; }
+    if (i) await sleep(300);
+    const { state } = await toDiscord(String(to), text.slice(0, 1900), []);
+    if (state !== "sent") (state === "closed" ? dcClosed : dcFailed).push(String(to));
+  } };
+  await Promise.all([toTg(), toDc()]);
+  return reply({ closed, failed, dcClosed, dcFailed });
 }
 async function trackerOk(key: string) {
   const mark = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -410,8 +409,6 @@ async function onUpdate(u: any) {
   }
 
   const say = (text: string) => tg("sendMessage", { chat_id: m.chat.id, text });
-  const enter = String(m.text ?? "").match(/^\/start(?:@\w+)?\s+t_([0-9a-f]{32})\s*$/);
-  if (enter) { await active(m.from.id, "bot"); return void await trackerEnter(s, m, enter[1]); }
   const start = String(m.text ?? "").match(/^\/start(?:@\w+)?(?:\s+([0-9a-f]{32}))?\s*$/);
   if (start) {
     const r = await sql("tg_start", { p_code: start[1] ?? null, p_tg: m.from.id, p_name: nameOf(m.from), p_username: m.from.username ?? null });
