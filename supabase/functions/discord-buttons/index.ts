@@ -21,6 +21,11 @@ async function appKey() {
   return key;
 }
 
+const ANSWERS = [["yes", "Буду", "✅", 3], ["maybe", "Может быть", "🤔", 2], ["no", "Не буду", "❌", 4]] as const;
+// Тот же вид, что рисует meet-view: в личке отмечен выбор, в чате на кнопках счёт
+const keys = (id: string, f: any) => [{ type: 1, components: ANSWERS.map(([k, name, mark, style]) => ({
+  type: 2, custom_id: `m:${id}:${k}`, style: f.mine && f.mine !== k ? 2 : f.mine === k && k === "maybe" ? 1 : style, label: f.count ? `${name} · ${f.count[k]}` : f.mine === k ? `${mark} ${name}` : name })) }];
+
 Deno.serve(async (req) => {
   const sign = req.headers.get("x-signature-ed25519") ?? "", time = req.headers.get("x-signature-timestamp") ?? "";
   if (req.method !== "POST" || !/^[0-9a-f]{128}$/i.test(sign) || !/^\d{1,12}$/.test(time)) return reply({ error: "Нет доступа" }, 401);
@@ -36,7 +41,9 @@ Deno.serve(async (req) => {
   const m = x.type === 3 ? String(x.data?.custom_id ?? "").match(/^m:([0-9a-f-]{36}):(yes|maybe|no)$/) : null;
   const who = x.member?.user?.id ?? x.user?.id;
   if (!m || !who) return say("Эта кнопка больше не работает.");
-  const { data, error } = await db.rpc("meet_reply", { p_via: "discord", p_who: String(who), p_id: m[1], p_answer: m[2] });
-  if (error) console.error("meet_reply failed", error.code ?? "error");
-  return say(error ? "Не получилось записать ответ. Попробуй ещё раз." : data.text);
+  const { data, error } = await db.rpc("meet_press", { p_who: String(who), p_id: m[1], p_answer: m[2], p_chat: String(x.channel_id ?? ""), p_msg: String(x.message?.id ?? "") });
+  if (error) console.error("meet_press failed", error.code ?? "error");
+  if (error || !data?.ok || !data.face) return say(error ? "Не получилось записать ответ. Попробуй ещё раз." : data.text);
+  // 7: меняем само сообщение, под которым нажали
+  return reply({ type: 7, data: { content: data.face.text, components: keys(m[1], data.face), allowed_mentions: { parse: [] } } });
 });
