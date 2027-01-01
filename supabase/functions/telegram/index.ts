@@ -335,25 +335,64 @@ async function onTracker(req: Request) {
     return reply({ signed: true, who: (await sql("tracker_people", { p_user: data.user.id }))[0] ?? null });
   }
   if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }) });
+  if (body?.action === "erase" && Array.isArray(body.list) && body.list.length <= 60 && body.list.every((x: any) => isId(x?.to) && isId(x.id) && (x.text === undefined || typeof x.text === "string" && x.text))) return reply({ done: await trackerErase(body.list) });
   if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isId(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
   // Пишем только своим: даже с ключом трекера посторонним ничего не отправить
   const inTg = body.list.filter((x: any) => x.via !== "discord"), inDc = body.list.filter((x: any) => x.via === "discord"), ours = await sql("tracker_people", { p_tgs: inTg.map((x: any) => x.to), p_discords: inDc.map((x: any) => x.to) });
   const tgs = new Set(ours.map((x: any) => x.tg)), discords = new Set(ours.map((x: any) => x.discord)), closed: string[] = [], failed: string[] = [], dcClosed: string[] = [], dcFailed: string[] = [];
-  const toTg = async () => { for (const { to, text } of inTg) {
+  // Номера отправленного в том же порядке: по ним сообщение потом можно убрать
+  const ids: (string | null)[] = body.list.map(() => null);
+  const toTg = async () => { for (const x of inTg) {
+    const { to, text } = x;
     if (!tgs.has(String(to)) || !token()) { failed.push(String(to)); continue; }
-    try { await tg("sendMessage", { chat_id: to, text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } }); }
+    try { ids[body.list.indexOf(x)] = String((await tg("sendMessage", { chat_id: to, text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } })).message_id); }
     catch (e) { ((e as TgError).code === 403 || /chat not found|deactivated/i.test((e as Error).message) ? closed : failed).push(String(to)); }
     await sleep(TELEGRAM_PAUSE);
   } };
   // Discord медленнее, поэтому идёт отдельно и Telegram не задерживает
-  const toDc = async () => { for (const [i, { to, text }] of inDc.entries()) {
+  const toDc = async () => { for (const [i, x] of inDc.entries()) {
+    const { to, text } = x;
     if (!discords.has(String(to))) { dcFailed.push(String(to)); continue; }
     if (i) await sleep(300);
-    const { state } = await toDiscord(String(to), text.slice(0, 1900), []);
+    const { state, msgs } = await toDiscord(String(to), text.slice(0, 1900), []);
+    if (msgs) ids[body.list.indexOf(x)] = String(msgs.m[0]);
     if (state !== "sent") (state === "closed" ? dcClosed : dcFailed).push(String(to));
   } };
   await Promise.all([toTg(), toDc()]);
-  return reply({ closed, failed, dcClosed, dcFailed });
+  return reply({ closed, failed, dcClosed, dcFailed, ids });
+}
+// Игрока убрали из трекера: удаляем сообщения о нём или переписываем без него. Только в личках, чужие чаты не трогаем
+async function trackerErase(list: { via?: string; to: string; id: string; text?: string }[]): Promise<boolean[]> {
+  const done = list.map(() => false), until = Date.now() + 25_000, gone = (e: unknown) => /not found|not modified|MESSAGE_ID_INVALID|deactivated/i.test((e as Error).message) || (e as TgError).code === 403;
+  const edit = (x: { to: string; id: string }, text: string) => tg("editMessageText", { chat_id: x.to, message_id: Number(x.id), text: text.slice(0, 4000), parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  const inTg = async () => { for (const [i, x] of list.entries()) {
+    if (x.via === "discord" || Date.now() > until) continue;
+    try {
+      if (x.text) await edit(x, x.text);
+      // Старше двух суток Telegram удалить не даёт: оставляем одну короткую строку
+      else await tg("deleteMessage", { chat_id: x.to, message_id: Number(x.id) }).catch((e) => { if (gone(e) || (e as TgError).code !== 400) throw e; return edit(x, "Удалено"); });
+      done[i] = true;
+    } catch (e) { done[i] = gone(e); }
+    await sleep(TELEGRAM_PAUSE);
+  } };
+  const call = (path: string, method: string, body?: unknown) => fetch(DISCORD + path, { method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000), headers: { Authorization: `Bot ${Deno.env.get("DISCORD_BOT_TOKEN")?.trim()}`, "User-Agent": `DiscordBot (${SITE}, 1.0)`, "Content-Type": "application/json" } });
+  const inDc = async () => {
+    const rooms = new Map<string, string>();
+    for (const [i, x] of list.entries()) {
+      if (x.via !== "discord" || Date.now() > until) continue;
+      try {
+        if (!rooms.has(x.to)) { const r = await call("/users/@me/channels", "POST", { recipient_id: x.to }); rooms.set(x.to, r.ok ? String((await r.json()).id) : ""); }
+        if (!rooms.get(x.to)) continue;
+        const r = await call(`/channels/${rooms.get(x.to)}/messages/${x.id}`, x.text ? "PATCH" : "DELETE", x.text ? { content: x.text.slice(0, 1900), allowed_mentions: { parse: [] } } : undefined);
+        await r.body?.cancel();
+        done[i] = r.ok || r.status === 404;
+        if (r.status === 429) await sleep(Math.min(10, Number(r.headers.get("retry-after") ?? 1)) * 1000);
+      } catch { /* попробуем в следующий раз */ }
+      await sleep(250);
+    }
+  };
+  await Promise.all([inTg(), inDc()]);
+  return done;
 }
 async function trackerOk(key: string) {
   const mark = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((x) => x.toString(16).padStart(2, "0")).join("");
