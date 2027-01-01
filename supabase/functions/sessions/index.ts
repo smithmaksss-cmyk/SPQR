@@ -43,7 +43,7 @@ async function serverNames(addrs: string[]) {
   return names;
 }
 
-type Seen = { s: string; rust: boolean; addr: string | null; name: string | null; since: string | null };
+type Seen = { s: string; bm: string | null; rust: boolean; addr: string | null; name: string | null; since: string | null };
 const CLAN = "https://rlhlyzhqyvzfaqqrbokh.supabase.co/functions/v1/clan";
 // Трекер не ответил: обходимся тем, что сказал Steam
 async function onServers(people: any[], due: any[]): Promise<Map<string, Seen>> {
@@ -73,6 +73,8 @@ Deno.serve(async (req) => {
     const inRust = people.filter((p) => String(p.gameid ?? "") === RUST);
     const names = await serverNames([...new Set(inRust.map(addrOf).filter((a): a is string => !!a))]);
     const seen = people.length ? await onServers(people, data ?? []) : new Map<string, Seen>();
+    // Трекер нашёл профиль BattleMetrics, а в карточке его нет: записываем
+    for (const x of data ?? []) { const bm = seen.get(x.steam_id)?.bm; if (bm && !x.bm_id) await db.from("players").update({ bm_id: bm }).eq("steam_id", x.steam_id).is("bm_id", null); }
     const rows = people.map((p) => {
       const rust = String(p.gameid ?? "") === RUST, addr = rust ? addrOf(p) : null, t = seen.get(p.steamid);
       const row = { steam_id: p.steamid, rust, addr, name: addr ? names.get(addr) ?? null : null, since: null as string | null };
