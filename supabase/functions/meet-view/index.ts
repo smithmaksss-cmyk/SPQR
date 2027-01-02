@@ -18,12 +18,16 @@ const label = (t: any, k: string, name: string, mark: string) => t.count ? `${na
 
 // true: готово или править уже нечего, false: попробовать ещё раз
 async function telegram(t: any): Promise<boolean> {
-  const body = { chat_id: t.msgs.c, message_id: t.msgs.m.at(-1), [t.caption ? "caption" : "text"]: t.text, reply_markup: { inline_keyboard: [ANSWERS.map(([k, name, mark]) => ({ text: label(t, k, name, mark), callback_data: `m:${t.meet}:${k}` }))] } };
+  // Метка времени: Telegram сам показывает её по часам того, кто читает. Старые приложения покажут исходный текст
+  const at = t.when ? t.text.indexOf(`\n${t.when.text}`) : -1;
+  const marks = at < 0 ? {} : { [t.caption ? "caption_entities" : "entities"]: [{ type: "date_time", offset: at + 1, length: t.when.text.length, unix_time: t.when.unix, date_time_format: "wDt" }] };
+  const body = { chat_id: t.msgs.c, message_id: t.msgs.m.at(-1), [t.caption ? "caption" : "text"]: t.text, ...marks, reply_markup: { inline_keyboard: [ANSWERS.map(([k, name, mark]) => ({ text: label(t, k, name, mark), callback_data: `m:${t.meet}:${k}` }))] } };
   for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim()}/${t.caption ? "editMessageCaption" : "editMessageText"}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
     }).then((x) => x.json()).catch(() => null);
     if (!r) return false;
+    if (r.ok && at >= 0 && !(r.result?.entities ?? r.result?.caption_entities ?? []).some((e: any) => e.type === "date_time")) console.error("telegram edit: no date mark");
     if (r.ok || r.error_code === 400 || r.error_code === 403) {
       if (!r.ok && !/not modified/i.test(r.description ?? "")) console.error("telegram edit", r.error_code, String(r.description ?? "").slice(0, 80));
       return true;
