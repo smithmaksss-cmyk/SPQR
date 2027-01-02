@@ -32,8 +32,8 @@ export function SettingsPage({ st, area, isOwner, sub, open, openMember }) {
 /* Статистика: заходы на сайт и последний раз в сети */
 function StatsPage() {
   const [view, setView] = useState('site');
-  return html`<div class="segments stats-view" role="group" aria-label="Что показать">${[['site', 'Посещения сайта'], ['seen', 'Последний раз в сети']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${t}</button>`)}</div>
-    ${view === 'seen' ? html`<${SeenPage} />` : html`<${UsagePage} />`}`;
+  return html`<div class="segments stats-view" role="group" aria-label="Что показать">${[['site', 'Сайт'], ['tracker', 'Трекер'], ['seen', 'Последний раз в сети']].map(([k, t]) => html`<button type="button" key=${k} aria-pressed=${view === k} onClick=${() => setView(k)}>${t}</button>`)}</div>
+    ${view === 'seen' ? html`<${SeenPage} />` : html`<${UsagePage} key=${view} site=${view} />`}`;
 }
 
 /* Ранги */

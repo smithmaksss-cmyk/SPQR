@@ -124,8 +124,8 @@ export class LiveStore extends Base {
     }
   }
   lastBoard() { return this.run(this.db.rpc('last_board')); }
-  usageBoard() { return this.run(this.db.rpc('usage_board')); }
-  usagePeople(p_days) { return this.run(this.db.rpc('usage_people', { p_days })); }
+  usageBoard(p_site) { return this.run(this.db.rpc('usage_board', { p_site })); }
+  usagePeople(p_days, p_site) { return this.run(this.db.rpc('usage_people', { p_days, p_site })); }
 
   async loadPublic() {
     try {

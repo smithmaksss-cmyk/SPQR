@@ -58,6 +58,8 @@ const TABS = [['home', 'Главная'], ['hq', 'Штаб'], ['chronicle', 'Л�
 // Трекер игроков живёт отдельным сайтом на том же адресе: вход у них общий, обратно ведёт его кнопка «Клановый сайт»
 const TRACKER = '/rust-tracker/';
 const hrefOf = (k) => (k === 'tracker' ? TRACKER : `#/${k}`);
+// Трекер на другой странице, свой адрес здесь он не меняет: открытие отмечаем по нажатию
+const leave = (k) => { if (k === 'tracker') store.emit('page_view', 'tracker/main'); };
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const MEETS = ['meets', 'Сборы'];
 const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram'], ['board', 'Доска задач']];
@@ -84,7 +86,7 @@ function More({ items, tab, badges }) {
   }, [open]);
   const here = items.some(([k]) => k === tab);
   return html`<div class="tab-more" ref=${box}><button type="button" class=${here ? 'on' : ''} aria-expanded=${open} onClick=${() => setOpen(!open)}>Ещё${sum > 0 && html`<span class="badge" title="Новое">${sum}</span>`}<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none" /></svg>${here && html`<i class="line"></i>`}</button>
-    ${open && html`<div class="tab-menu">${items.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}>${label}${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`)}</div>`}</div>`;
+    ${open && html`<div class="tab-menu">${items.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => { setOpen(false); leave(k); }}>${label}${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`)}</div>`}</div>`;
 }
 
 // Телефон: четыре раздела под пальцем, остальное в «Ещё»
@@ -95,7 +97,7 @@ function Dock({ tabs, tab, badges, area }) {
   const main = few ? [...tabs, ['me', 'Профиль']] : tabs.slice(0, 4), rest = few ? [] : tabs.slice(4);
   const badge = rest.reduce((n, [k]) => n + (badges[k] || 0), 0);
   const inRest = tab === 'me' || rest.some(([k]) => k === tab);
-  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
+  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null} onClick=${() => { setOpen(false); leave(k); }}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
   return html`<div class="dock-wrap">
     ${open && html`<button class="dock-shade" aria-label="Закрыть меню" onClick=${() => setOpen(false)}></button>
       <nav class="dock-more" aria-label="Остальные разделы">${rest.filter((t) => !area?.includes(t)).map((t) => link(t))}
@@ -193,7 +195,7 @@ function App() {
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} to=${full ? '#/home' : '#/'} />
-        <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null}>
+        <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null} onClick=${() => leave(k)}>
           ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/manage" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>

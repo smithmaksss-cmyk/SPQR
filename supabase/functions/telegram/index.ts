@@ -342,6 +342,8 @@ async function onTracker(req: Request) {
     return reply({ signed: true, who: (await sql("tracker_people", { p_user: data.user.id }))[0] ?? null });
   }
   if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }), clan: await sql("tracker_clan") });
+  // Нажатия в трекере для общей статистики
+  if (body?.action === "usage" && isId(body.who) && Array.isArray(body.records) && body.records.length <= 100) return reply({ taken: await sql("tracker_usage", { p_discord: String(body.who), p_records: body.records }) });
   if (body?.action === "erase" && Array.isArray(body.list) && body.list.length <= 60 && body.list.every((x: any) => isId(x?.to) && isId(x.id) && (x.text === undefined || typeof x.text === "string" && x.text))) return reply({ done: await trackerErase(body.list) });
   if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isId(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
   // Пишем только своим: даже с ключом трекера посторонним ничего не отправить

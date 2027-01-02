@@ -141,9 +141,9 @@ export class DemoStore extends Base {
     return { silent: ['Кассия', 'Друз'], people: [{ id: 'u2', name: 'Децим', avatar: null, has, seen: { telegram: at(190, 'reaction'), steam: at(2, 'rust'), discord: at(3000, 'voice') }, site: at(50).at }, { id: 'u3', name: 'Флавия', avatar: null, has, seen: { telegram: at(14, 'chat'), steam: at(700, 'online'), discord: at(9000, 'message') }, site: at(2900).at },
       { id: 'u5', name: 'Тит', avatar: null, has, seen: { steam: at(5200, 'rust'), telegram: at(7000, 'button') }, site: at(9100).at }, { id: 'u8', name: 'Агриппа', avatar: null, has: { telegram: false, steam: false, discord: false }, seen: {}, site: at(1500).at }] };
   }
-  async usageBoard() {
-    const W = { hq: 40, discord: 34, wipe: 26, players: 18, home: 22, raid: 14, meets: 12, chronicle: 9, youtube: 8, me: 6, tickets: 3, genes: 2 }, S = { hq: ['main', 'plan', 'old'], raid: ['main', 'stock', 'eco'], wipe: ['main', 'cs', 'recap'], discord: ['main', 'members'], meets: ['main', 'send'] };
-    const A = { message: 21, answer: 9, mark: 7, stock: 6, comment: 3, meet: 1 }, rows = [], day = (n) => new Date(Date.now() - n * 864e5 + 3 * 36e5).toISOString().slice(0, 10);
+  async usageBoard(site) {
+    const W = site === 'tracker' ? { players: 32, player: 40, servers: 12, events: 9, squads: 7, squad: 8, search: 11, alerts: 4 } : { tracker: 11, hq: 40, discord: 34, wipe: 26, players: 18, home: 22, raid: 14, meets: 12, chronicle: 9, youtube: 8, me: 6, tickets: 3, genes: 2 }, S = site === 'tracker' ? { players: ['main', 'all'], servers: ['main', 'top'], events: ['all', 'main'], squads: ['main', 'all'] } : { hq: ['main', 'plan', 'old'], raid: ['main', 'stock', 'eco'], wipe: ['main', 'cs', 'recap'], discord: ['main', 'members'], meets: ['main', 'send'] };
+    const A = site === 'tracker' ? { bell: 14, add: 9, chart: 12, bm: 6, poll: 8, team: 2, watch: 3 } : { message: 21, answer: 9, mark: 7, stock: 6, comment: 3, meet: 1 }, rows = [], day = (n) => new Date(Date.now() - n * 864e5 + 3 * 36e5).toISOString().slice(0, 10);
     for (let n = 39; n >= 0; n--) {
       const k = 0.55 + 0.45 * Math.abs(Math.sin(n * 0.7)) + (n % 7 === 4 ? 0.5 : 0), put = (part, c, p) => { if (Math.round(c)) rows.push([day(n), part, Math.round(c), Math.max(1, Math.round(p))]); };
       for (const [s, w] of Object.entries(W)) { const list = S[s] || ['main'], parts = list.map((t, i) => [t, w * k * [0.6, 0.3, 0.1][i] / (list.length === 1 ? 0.6 : 1)]); put(s, parts.reduce((a, [, c]) => a + Math.round(c), 0), 14 * k * (w / 40)); parts.forEach(([t, c], i) => put(`${s}/${t}`, c, (14 * k * (w / 40)) / (i + 1))); }
@@ -152,10 +152,11 @@ export class DemoStore extends Base {
     }
     return { today: day(0), since: day(39), rows };
   }
-  async usagePeople(days) {
+  async usagePeople(days, site) {
     const make = (id, name, k, last, parts) => ({ id, name, avatar: null, last: new Date(Date.now() - last * 36e5).toISOString(), parts: Object.fromEntries(Object.entries(parts).map(([p, n]) => [p, Math.max(1, Math.round(n * k * Math.min(days, 40) / 7))])),
       days: Object.fromEntries(Array.from({ length: Math.min(days, 40) }, (_, n) => [new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), 9]).filter((_, n) => n % (id === 'u5' ? 3 : 1) === 0)) });
-    return [make('u3', 'Флавия', 1, 0.3, { 'hq/main': 9, 'hq/plan': 14, 'discord/main': 12, 'wipe/main': 6, 'raid/stock': 5, 'home/main': 7, 'act/message': 8, 'act/mark': 6, 'act/answer': 2, 'dev/desk': 5, 'dev/phone': 2 }),
+    if (site === 'tracker') return [make('u3', 'Флавия', 1, 0.5, { 'players/main': 12, 'players/all': 6, 'player/main': 18, 'servers/main': 5, 'events/all': 4, 'act/add': 3, 'act/bell': 5, 'act/chart': 6, 'dev/desk': 4 }), make('u6', 'Секст', 0.6, 8, { 'players/main': 8, 'player/main': 6, 'search/main': 5, 'act/add': 4, 'act/bm': 3, 'dev/phone': 5 })];
+    return [make('u3', 'Флавия', 1, 0.3, { 'tracker/main': 4, 'hq/main': 9, 'hq/plan': 14, 'discord/main': 12, 'wipe/main': 6, 'raid/stock': 5, 'home/main': 7, 'act/message': 8, 'act/mark': 6, 'act/answer': 2, 'dev/desk': 5, 'dev/phone': 2 }),
       make('u5', 'Тит', 0.8, 5, { 'hq/main': 7, 'discord/main': 10, 'players/main': 6, 'raid/main': 4, 'raid/stock': 6, 'chronicle/main': 3, 'act/message': 11, 'act/stock': 4, 'dev/phone': 6 }),
       make('u6', 'Секст', 0.5, 27, { 'wipe/main': 9, 'wipe/cs': 5, 'youtube/main': 4, 'me/main': 3, 'act/answer': 3, 'dev/desk': 4 })];
   }
