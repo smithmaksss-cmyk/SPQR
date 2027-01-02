@@ -54,7 +54,10 @@ function Pending({ st, route }) {
 }
 
 const PLAYERS = ['players', 'Игроки'];
-const TABS = [['home', 'Главная'], ['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['youtube', 'YouTube']];
+const TABS = [['home', 'Главная'], ['hq', 'Штаб'], ['chronicle', 'Летопись'], ['discord', 'Discord'], ['wipe', 'Топ'], PLAYERS, ['tracker', 'Трекер'], ['youtube', 'YouTube']];
+// Трекер игроков живёт отдельным сайтом на том же адресе: вход у них общий, обратно ведёт его кнопка «Клановый сайт»
+const TRACKER = '/rust-tracker/';
+const hrefOf = (k) => (k === 'tracker' ? TRACKER : `#/${k}`);
 // «Управление» видят админы. У остальных граждан «Сборы» стоят в шапке на месте «Игроков», а «Игроки» лежат в «Ещё»
 const MEETS = ['meets', 'Сборы'];
 const AREA = [['manage', 'Обзор'], MEETS, ['settings', 'Люди и сайт'], ['telegram', 'Telegram'], ['board', 'Доска задач']];
@@ -92,7 +95,7 @@ function Dock({ tabs, tab, badges, area }) {
   const main = few ? [...tabs, ['me', 'Профиль']] : tabs.slice(0, 4), rest = few ? [] : tabs.slice(4);
   const badge = rest.reduce((n, [k]) => n + (badges[k] || 0), 0);
   const inRest = tab === 'me' || rest.some(([k]) => k === tab);
-  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
+  const link = ([k, label], cls) => html`<a key=${k} class=${cls} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null} onClick=${() => setOpen(false)}><${Icon} name=${iconOf(k)} size=${22} /><span>${label}</span>${badges[k] > 0 && html`<span class="badge">${badges[k]}</span>`}</a>`;
   return html`<div class="dock-wrap">
     ${open && html`<button class="dock-shade" aria-label="Закрыть меню" onClick=${() => setOpen(false)}></button>
       <nav class="dock-more" aria-label="Остальные разделы">${rest.filter((t) => !area?.includes(t)).map((t) => link(t))}
@@ -118,6 +121,7 @@ function App() {
   const [status, setStatus] = useState(null);
   useEffect(() => { store.start(); }, []);
   useEffect(() => { setCard(null); setBan(null); setStatus(null); }, [route]);
+  useEffect(() => { if (route[0] === 'tracker') location.replace(TRACKER); }, [route]);
   // Рассылка переехала в «Сборы»: старые закладки ведут туда же
   useEffect(() => { if (route[0] === 'notify') location.replace(`#/meets/${route[1] || 'send'}`); }, [route]);
   useEffect(() => { if (route[0] === 'meets' && ['chat', 'bot'].includes(route[1])) location.replace(route[1] === 'bot' ? '#/telegram/bot' : '#/telegram/main'); }, [route]);
@@ -185,11 +189,11 @@ function App() {
       st, isAdmin, isOwner, sub: route[1], third: route[2],
       open: (id) => setCard({ id }), openMember: (id) => setCard({ id, member: true }), openBan: setBan, openStatus: setStatus,
     };
-    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, base: BasePage, dev: DevPage, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
+    const Page = { home: InsidePage, board: KanbanPage, players: PlayersPage, wipe: WipePage, chronicle: ChroniclePage, discord: DiscordPage, youtube: YoutubePage, tickets: TicketsPage, support: SupportPage, raid: RaidPage, genes: GenesPage, recycle: RecyclePage, cams: CamsPage, manage: ManagePage, meets: MeetsPage, telegram: TgPage, hq: HqPage, enemies: EnemiesPage, base: BasePage, dev: DevPage, tracker: () => null, settings: SettingsPage, auth: AuthPage, me: MePage }[tab] || ChatApp;
     body = html`
       <header class="top"><div class="top-in">
         <${Wordmark} to=${full ? '#/home' : '#/'} />
-        <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${`#/${k}`} aria-current=${k === tab ? 'page' : null}>
+        <nav class="tabs" aria-label="Разделы">${line.map(([k, label]) => html`<a key=${k} href=${hrefOf(k)} aria-current=${k === tab ? 'page' : null}>
           ${label}${badges[k] > 0 && html`<span class="badge" title=${{ hq: 'Новый приказ', tickets: 'Новые сообщения', meets: 'Ждут твоего ответа' }[k] || 'Новые ролики'}>${badges[k]}</span>`}${k === tab && html`<i class="line"></i>`}</a>`)}${area && html`<a href="#/manage" class=${inArea ? 'on' : ''} aria-current=${inArea ? 'page' : null}>
           Управление${todo > 0 && !inArea && html`<span class="badge" title="Ждут твоего решения">${todo}</span>`}${inArea && html`<i class="line"></i>`}</a>`}${hidden.length > 0 && html`<${More} items=${hidden} tab=${tab} badges=${badges} />`}</nav>
         <div class="me"><a class="me-chip" href="#/me" title="Мой профиль" aria-current=${tab === 'me' ? 'page' : null}><${Avatar} src=${st.me.avatar_url} name=${st.me.display_name} key=${st.me.avatar_url} /><span>${st.me.display_name}</span></a>
