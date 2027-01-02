@@ -9,13 +9,14 @@ export function partOf(route) {
   const [a, b] = route;
   if (!a) return 'home/main';
   if (a === 'home') return 'home/inside';
-  if (['rules', 'consent', 'notify', 'manage', 'board'].includes(a)) return null;
+  if (['rules', 'consent', 'notify', 'manage', 'board', 'dev'].includes(a)) return null;
   return `${a}/${a !== 'chat' && /^[a-z]{2,14}$/.test(b || '') ? b : 'main'}`;
 }
 
+// Имя dev занято: dev/phone и dev/desk это устройство, с которого зашли, а не страница
 const NAMES = {
   home: 'Главная', hq: 'Штаб', chronicle: 'Летопись', discord: 'Discord', chat: 'Отдельные чаты', wipe: 'Топ', players: 'Игроки', youtube: 'YouTube', meets: 'Сборы', telegram: 'Telegram', settings: 'Настройки',
-  raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', base: 'База игроков', dev: 'Разработчику', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка', support: 'Помощники',
+  raid: 'Рейд', genes: 'Селекционер', recycle: 'Переработчик', cams: 'Камеры', enemies: 'Враги народа', base: 'База игроков', auth: 'Авторизация', tickets: 'Тикеты', me: 'Мой профиль', apply: 'Заявка', support: 'Помощники',
 };
 const TABS = {
   'home/main': 'Для гостей', 'home/inside': 'Для своих',
@@ -119,7 +120,7 @@ export function UsagePage() {
   const total = v.days.reduce((n, x) => n + x.clicks, 0), folk = v.days.reduce((n, x) => n + x.people, 0) / v.days.length;
   const phone = v.sum['dev/phone']?.clicks || 0, desk = v.sum['dev/desk']?.clicks || 0;
   const top = Math.max(1, ...v.sections.map((r) => r.clicks)), actTop = Math.max(1, ...v.acts.map((r) => r.clicks));
-  const idle = Object.keys(NAMES).filter((k) => !v.sum[k] && !['apply', 'chat', 'telegram', 'settings'].includes(k)).map((k) => NAMES[k]);
+  const idle = Object.keys(NAMES).filter((k) => !v.sum[k] && !['apply', 'chat', 'telegram', 'settings', 'enemies'].includes(k)).map((k) => NAMES[k]);
   const pick = (id) => { setView('people'); setQ(''); setWho(id); setTimeout(() => document.getElementById(`use-${id}`)?.scrollIntoView({ block: 'center' }), 60); };
   const shown = [...folks].sort((a, b) => b.last.localeCompare(a.last)).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
   const all = html`
