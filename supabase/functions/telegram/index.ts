@@ -341,7 +341,7 @@ async function onTracker(req: Request) {
     if (!data?.user) return reply({ signed: false });
     return reply({ signed: true, who: (await sql("tracker_people", { p_user: data.user.id }))[0] ?? null });
   }
-  if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }) });
+  if (body?.action === "access" && Array.isArray(body.ids) && body.ids.length <= 1000 && body.ids.every((x: unknown) => /^\d{5,25}$/.test(String(x)))) return reply({ ok: await sql("tracker_people", { p_discords: body.ids }), clan: await sql("tracker_clan") });
   if (body?.action === "erase" && Array.isArray(body.list) && body.list.length <= 60 && body.list.every((x: any) => isId(x?.to) && isId(x.id) && (x.text === undefined || typeof x.text === "string" && x.text))) return reply({ done: await trackerErase(body.list) });
   if (body?.action !== "send" || !Array.isArray(body.list) || body.list.length > 50 || !body.list.every((x: any) => isId(x?.to) && typeof x.text === "string" && x.text)) return reply({ error: "Неверный запрос" }, 400);
   // Пишем только своим: даже с ключом трекера посторонним ничего не отправить
